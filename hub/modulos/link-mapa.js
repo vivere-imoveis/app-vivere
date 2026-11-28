@@ -195,7 +195,7 @@
 
   // ------------------------------------------------------------ aba
   const QUAL = { completo: ['Completo', 'ok'], sem_cep: ['Sem CEP', 'warn'], aproximado: ['Aproximado', 'warn'], so_bairro: ['Só bairro', 'bad'], sem_endereco: ['Sem endereço', 'bad'] };
-  const ORIG = { imobibrasil: 'Imobibrasil', ficha: 'ficha do empreendimento', nome: 'nome do empreendimento', empreendimento: 'endereço do empreendimento', imoveis: 'endereço dos imóveis do empreendimento', hub: 'corrigido no HUB' };
+  const ORIG = { imobibrasil: 'cadastro do imóvel', ficha: 'ficha do empreendimento', nome: 'nome do empreendimento', empreendimento: 'endereço do empreendimento', imoveis: 'endereço dos imóveis do empreendimento', hub: 'corrigido no HUB' };
   const F = { vis: 'imoveis', qual: 'pend', st: 'ativos', q: '', pg: 0, edit: null, form: {}, foco: null, salvando: false, erro: '', link: null, linkTxt: '' };
   const pill = (q) => { const z = QUAL[q] || [q, '']; return `<span class="pill ${z[1]}">${esc(z[0])}</span>`; };
 
@@ -226,7 +226,7 @@
   function formulario(l) {
     const d = (H.S[COL] || {})[l.doc] || {};
     return `<tr><td colspan="6" style="background:var(--soft)">
-      <div class="nota" style="margin:0 0 6px">Correção do endereço usado no link (fica só no HUB; não altera o Imobibrasil nem a ficha). Deixe a unidade (apto/sala) de fora: o link aponta para o prédio.</div>
+      <div class="nota" style="margin:0 0 6px">Correção do endereço usado no link (fica só no HUB; não altera o cadastro do imóvel nem a ficha). Deixe a unidade (apto/sala) de fora: o link aponta para o prédio.</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${inp('logradouro', 'Logradouro (rua, avenida…)', '260px')}${inp('numero', 'Número', '90px')}${inp('cep', 'CEP', '110px')}${inp('bairro', 'Bairro', '170px')}${inp('cidade', 'Cidade', '150px')}
       <button class="btn" data-lm-salvar="${esc(l.doc)}">${F.salvando ? 'Salvando…' : 'Salvar'}</button><button class="btn" data-lm-cancelar="1">Cancelar</button>
       ${d.manual && !vazioM(d.manual) ? `<button class="btn" data-lm-desfazer="${esc(l.doc)}" title="Apaga a correção e volta ao endereço do cadastro">Desfazer correção</button>` : ''}</div>
@@ -267,7 +267,7 @@
         <td class="lnk">${r.url ? `<a class="lk site" href="${escUrl(r.url)}" target="_blank" rel="noopener" title="Abrir no Google Maps">Abrir no Maps</a><button class="btn" data-lm-copiar="${esc(r.url)}" style="margin:0 4px 3px 0">Copiar link</button>` : ''}${H.db() ? `<button class="btn" data-lm-corrigir="${esc(l.doc)}" data-lm-id="${esc(l.id)}" data-lm-tipo="${l.tipo}">${r.manual === 'vale' ? 'Editar correção' : 'Corrigir'}</button><button class="btn" data-lm-link="${esc(l.doc)}" style="margin-left:4px">${r.link_maps ? 'Trocar link do Maps' : 'Colar link do Maps'}</button>` : ''}</td></tr>`;
       return linha + (F.edit === l.doc ? formulario(l) : '') + (F.link === l.doc ? formLink(l) : ''); }).join('');
     setTimeout(restauraFoco, 0);
-    return `<p class="nota" style="margin-top:8px">Link do Google Maps colado em <b>Colar link do Maps</b> vale sobre todos os outros: o 📍 abre esse link e o ponto no mapa vai para ele. Sem link colado, vale o link montado do endereço do cadastro (Imobibrasil e ficha do empreendimento), apontando para o prédio. Completo = logradouro + número + CEP. Correções feitas aqui ficam só no HUB e valem enquanto forem mais completas, ou iguais e mais novas que a última edição do cadastro. Imóvel sem endereço usa o do empreendimento ligado a ele, e o empreendimento sem endereço usa o dos próprios imóveis quando todos coincidem.</p>
+    return `<p class="nota" style="margin-top:8px">Link do Google Maps colado em <b>Colar link do Maps</b> vale sobre todos os outros: o 📍 abre esse link e o ponto no mapa vai para ele. Sem link colado, vale o link montado do endereço do cadastro (base do HUB e ficha do empreendimento), apontando para o prédio. Completo = logradouro + número + CEP. Correções feitas aqui ficam só no HUB e valem enquanto forem mais completas, ou iguais e mais novas que a última edição do cadastro. Imóvel sem endereço usa o do empreendimento ligado a ele, e o empreendimento sem endereço usa o dos próprios imóveis quando todos coincidem.</p>
       <div class="grade" style="margin-bottom:14px">${resumo('Imóveis', cImv, 'imoveis')}${resumo('Empreendimentos', cEmp, 'emps')}</div>
       <div class="filtros" style="align-items:center">
         ${sel('qual', [['pend', 'A completar'], ['todos', 'Todos'], ['completo', 'Completos'], ['sem_cep', 'Sem CEP'], ['aproximado', 'Aproximados'], ['so_bairro', 'Só bairro'], ['sem_endereco', 'Sem endereço'], ['link', 'Com link do Maps']], F.qual)}

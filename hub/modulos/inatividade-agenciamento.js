@@ -205,7 +205,7 @@
     if (s.st === 'dividido') return `desde ${dt(s.div.divisao_em)}<span class="s">${s.div.pct_corretor}% corretor · ${s.div.pct_vivere}% Vivere · definitivo</span>`;
     const rel = s.dias === 0 ? 'hoje' : s.dias + ' dia' + (s.dias === 1 ? '' : 's');
     const prox = s.st === 'em_dia' ? `1º aviso em ${dt(s.aviso_em)}` : !s.vig ? `${c.dias_divisao} dias em ${dt(s.divisao_em)}` : s.st === 'aviso' ? `2º aviso em ${dt(s.aviso2_em)} · divide em ${dt(s.divisao_em)}` : s.st === 'aviso2' ? `divide em ${dt(s.divisao_em)}` : `divisão desde ${dt(s.divisao_em)}`;
-    const orig = s.vig ? (s.ev ? `último registro: ${EV_TXT[s.ev.tipo] || s.ev.tipo}${s.ev.origem && ORIG_TXT[s.ev.origem] ? ' ' + ORIG_TXT[s.ev.origem] : ''}` : 'sem registro desde a vigência') : 'atualização no Imobibrasil (prévia)';
+    const orig = s.vig ? (s.ev ? `último registro: ${EV_TXT[s.ev.tipo] || s.ev.tipo}${s.ev.origem && ORIG_TXT[s.ev.origem] ? ' ' + ORIG_TXT[s.ev.origem] : ''}` : 'sem registro desde a vigência') : 'atualização do anúncio (prévia)';
     return `${dt(s.base)} · ${rel}<span class="s">${esc(orig)} · ${esc(prox)}</span>`;
   }
   // aviso prévio sobre documentação do imóvel (Cleiton, 26/10/2026): vigora depois das definições do contrato de cessão da Lagoa
@@ -325,8 +325,8 @@
     const faixa = vig
       ? `<div class="aviso" style="margin:0 0 14px;background:var(--ok-bg);color:var(--ok)"><b>Regra vigente desde ${dt(c.vigencia_desde)}.</b> A contagem usa os registros do app, do CRM e da Vivian e não retroage antes dessa data. Avisos e divisões são registrados automaticamente${c.visivel_corretores ? '' : ' (por ora só aqui no HUB; os corretores ainda não veem)'}.</div>`
       : lig
-        ? `<div class="aviso" style="margin:0 0 14px;border:1px solid var(--ok)"><b>Regra ligada: começa a contar em ${dt(c.vigencia_desde)}.</b> Até lá esta aba é uma <b>prévia</b>: conta os dias pela última atualização do anúncio no Imobibrasil, não registra aviso nem divisão. Em ${dt(c.vigencia_desde)} a contagem de todos começa do zero. A coluna Comissão já vale.</div>`
-        : `<div class="aviso" style="margin:0 0 14px;border:1px solid var(--warn)"><b>Ainda não vigente.</b> A regra passa a valer em ${dt(c.vigencia_desde || '2026-11-25')}, quando ${esc(c.condicao_vigencia)}. Até lá esta aba é uma <b>prévia</b>: conta os dias pela última atualização do anúncio no Imobibrasil, não avisa ninguém e não divide nenhum agenciamento. A coluna Comissão já mostra a regra nova.</div>`;
+        ? `<div class="aviso" style="margin:0 0 14px;border:1px solid var(--ok)"><b>Regra ligada: começa a contar em ${dt(c.vigencia_desde)}.</b> Até lá esta aba é uma <b>prévia</b>: conta os dias pela última atualização do anúncio na base do HUB, não registra aviso nem divisão. Em ${dt(c.vigencia_desde)} a contagem de todos começa do zero. A coluna Comissão já vale.</div>`
+        : `<div class="aviso" style="margin:0 0 14px;border:1px solid var(--warn)"><b>Ainda não vigente.</b> A regra passa a valer em ${dt(c.vigencia_desde || '2026-11-25')}, quando ${esc(c.condicao_vigencia)}. Até lá esta aba é uma <b>prévia</b>: conta os dias pela última atualização do anúncio na base do HUB, não avisa ninguém e não divide nenhum agenciamento. A coluna Comissão já mostra a regra nova.</div>`;
     const n = (f) => L.filter((g) => f(g.s.st)).length, P = c.pct_por_situacao;
     const np = (p) => L.filter((g) => g.k.pct === p).length;
     const card = (rot, num, sub, al) => `<div class="card"${al ? ' style="border-color:var(--bad)"' : ''}><h2>${rot}</h2><div style="font-family:var(--display);font-size:26px${al ? ';color:var(--bad)' : ''}">${num}</div><p class="nota" style="margin:0">${sub}</p></div>`;
@@ -346,7 +346,7 @@
     const fil = `<div class="filtros">${[['todos', 'Todos'], ['em_dia', 'Em dia'], ['aviso', vig ? 'Em aviso' : 'Aviso'], ['divisao', vig ? 'Divididos' : 'Divisão']].map(([k, t]) => `<button class="btn" data-agc-st="${k}" aria-pressed="${F.st === k}">${t}</button>`).join('')}
       <select id="agc-cor" style="${css}">${optCor}</select><select id="agc-pct" style="${css}">${optPct}</select>
       <input id="agc-q" type="search" placeholder="Buscar ref., corretor ou bairro…" value="${esc(F.q)}" style="${css};flex:1 1 180px;padding:7px 10px"></div>`;
-    return `<h2>Agenciamentos e regras dos corretores</h2><p class="nota">Como funcionam, na Vivere, os leads, os clientes e os agenciamentos.</p>${pizzaHTML(L, pc)}${docHTML()}${leadsHTML()}${saidaHTML()}${valeHTML()}<h2 style="margin-top:22px">Agenciamento: comissão e atualização periódica</h2><p class="nota">Mostra a comissão de hoje de cada agenciamento (placa e exclusividade) e há quantos dias ele está sem atualização do corretor. Um agenciamento = uma ref. com anúncio ativo no Imobibrasil e agenciador cadastrado.</p>${faixaErro}${faixa}${regraHTML(c)}${cards}${tabCor}<h2 id="agc-lista" style="margin-top:24px">Agenciamentos</h2>${fil}<div id="agc-res">${blocoLista(c, L)}</div>${excHTML(L)}`;
+    return `<h2>Agenciamentos e regras dos corretores</h2><p class="nota">Como funcionam, na Vivere, os leads, os clientes e os agenciamentos.</p>${pizzaHTML(L, pc)}${docHTML()}${leadsHTML()}${saidaHTML()}${valeHTML()}<h2 style="margin-top:22px">Agenciamento: comissão e atualização periódica</h2><p class="nota">Mostra a comissão de hoje de cada agenciamento (placa e exclusividade) e há quantos dias ele está sem atualização do corretor. Um agenciamento = uma ref. com anúncio ativo no site e agenciador cadastrado.</p>${faixaErro}${faixa}${regraHTML(c)}${cards}${tabCor}<h2 id="agc-lista" style="margin-top:24px">Agenciamentos</h2>${fil}<div id="agc-res">${blocoLista(c, L)}</div>${excHTML(L)}`;
   }
   function blocoLista(c, L) {
     const q = semAc(F.q).trim();

@@ -34,12 +34,12 @@
     ['equipe', 'corretor', 'Corretor', 'Corretor de imóveis da equipe (CRECI): capta imóveis, atende leads e fecha negócios. Compete nas metas, salvo exceção registrada na ficha.'],
     ['equipe', 'juridico', 'Advogado / Jurídico', 'Contratos, notificações, cobranças e processos da imobiliária (aba Jurídico).'],
     ['equipe', 'gestor', 'Gestor imobiliário', 'Gestão da carteira de locação: contratos administrados, cobrança, repasses e relacionamento com locadores e locatários.'],
-    ['equipe', 'marketing', 'Marketing', 'Anúncios, site e portais (Imobibrasil, CanalPro), campanhas e materiais.'],
+    ['equipe', 'marketing', 'Marketing', 'Anúncios, site e portais (site próprio, CanalPro), campanhas e materiais.'],
     ['equipe', 'parceiro_corretor', 'Corretor parceiro', 'Agencia ou indica pela Vivere sem fazer parte das equipes; não compete nas metas.'],
     ['equipe', 'socio', 'Sócio de empresa do grupo', 'Consta no contrato social de uma das empresas do grupo (aba Empresas do grupo).'],
     ['equipe', 'clt', 'Empregado (CLT)', 'Empregado com carteira assinada.'],
-    ['equipe', 'fora_equipe', 'Agenciador fora da equipe', 'Aparece como agenciador no Imobibrasil, mas não está na equipe atual.'],
-    ['clientes', 'proprietario', 'Proprietário', 'Dono de imóvel cadastrado no Imobibrasil (site), ativo ou não.'],
+    ['equipe', 'fora_equipe', 'Agenciador fora da equipe', 'Aparece como agenciador no cadastro dos imóveis, mas não está na equipe atual.'],
+    ['clientes', 'proprietario', 'Proprietário', 'Dono de imóvel cadastrado na base do HUB (site), ativo ou não.'],
     ['clientes', 'locador', 'Locador', 'Dá o imóvel em locação, com contrato administrado pela Vivere (Carteira).'],
     ['clientes', 'locatario', 'Locatário', 'Aluga o imóvel no contrato de locação.'],
     ['clientes', 'fiador', 'Fiador', 'Garante o contrato de locação como fiador.'],
@@ -377,7 +377,7 @@
     const selF = `<select id="pp-ffun" aria-label="Função" style="padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit;min-width:0;max-width:100%"><option value="">Todas as funções</option>${GRUPOS_F.map(([g, t]) => `<optgroup label="${esc(t)}">${usadas.filter((k) => (cat[k] || {}).g === g).map((k) => `<option value="${esc(k)}"${F.fun === k ? ' selected' : ''}>${esc(funNome(k))} (${T.filter((p) => p.fun[k]).length})</option>`).join('')}</optgroup>`).join('')}</select>`;
     const fm = cfg().formulario || {};
     const form = fm.link_curto ? `<details class="card" style="margin-bottom:14px"><summary style="cursor:pointer"><b>Formulário de cadastro da equipe</b> — prazo ${dt(fm.prazo)}</summary><p class="nota" style="margin:8px 0">Corretores e Diretoria respondem pelo link; a importação para as fichas é feita numa sessão com o Claude ("importa o formulário dos corretores"), com quadro antes → depois. CPF, RG, telefone, e-mail e endereço vão para os dados pessoais do perfil (só leitura); conta e PIX ficam só na planilha de respostas.</p><div class="filtros" style="margin:0"><a class="btn" href="${escUrl(fm.link_curto)}" target="_blank" rel="noopener">Abrir formulário</a>${fm.planilha_id ? `<a class="btn" href="https://docs.google.com/spreadsheets/d/${esc(fm.planilha_id)}/edit" target="_blank" rel="noopener" title="Planilha das respostas (aba Cadastro) — só abre na sua conta Google">Abrir respostas</a>` : ''}<button class="btn" data-pp-convite="1">Copiar convite para o WhatsApp</button></div></details>` : '';
-    const topo = `<h2>Pessoas</h2><p class="nota">Cadastro único de cada pessoa: equipe, Diretoria, parceiros e clientes (PF e PJ), sempre pelo nome completo. Uma pessoa pode ter várias funções; clique no cartão para ver tudo o que a envolve. Clientes vêm das fontes — contratos lidos nas pastas (todas as partes, cônjuges, fiadores, procuradores, representantes e testemunhas), Imobibrasil, Carteira, Vendas e Institucional — nomes e vínculos. CPF, RG, telefones, e-mails e endereço ficam nos <b>Dados pessoais</b> do perfil, só leitura; conta bancária e PIX <b>não</b> ficam no HUB.</p>
+    const topo = `<h2>Pessoas</h2><p class="nota">Cadastro único de cada pessoa: equipe, Diretoria, parceiros e clientes (PF e PJ), sempre pelo nome completo. Uma pessoa pode ter várias funções; clique no cartão para ver tudo o que a envolve. Clientes vêm das fontes — contratos lidos nas pastas (todas as partes, cônjuges, fiadores, procuradores, representantes e testemunhas), cadastro dos imóveis, Carteira, Vendas e Institucional — nomes e vínculos. CPF, RG, telefones, e-mails e endereço ficam nos <b>Dados pessoais</b> do perfil, só leitura; conta bancária e PIX <b>não</b> ficam no HUB.</p>
       ${cards}${form}
       <div class="filtros">${bt('todos', 'Todos')}${bt('equipe', 'Equipe')}${bt('diretoria', 'Diretoria')}${bt('clientes', 'Clientes')}${bt('parceiros', 'Parceiros')}${bt('empresas', 'Empresas')}${bt('saiu', 'Saíram / fora')}${bt('duplicadas', 'Duplicadas?')}${bt('incompletos', 'Nome incompleto')}${selF}<input id="pp-fq" type="search" placeholder="Buscar nome, CRECI…" value="${esc(F.q)}" style="flex:1 1 180px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit"><button class="btn" data-pp-novo="1" style="margin-left:auto">+ Nova pessoa</button></div>
       ${F.erro ? `<p style="color:var(--bad)">${esc(F.erro)}</p>` : ''}${F.novo ? formNovo() : ''}`;
@@ -426,7 +426,7 @@
     return `<div class="pp-fcard ${esc(c.g)}"><h3>${esc(c.nome)}${L.length > 1 ? ` <span class="pill">${L.length}</span>` : ''}</h3><div class="s" title="Conceito da função (aba Funções)">${esc(c.conceito || '')}</div>${corpo}</div>`; }
   // dados pessoais (16/11/2026, hub-vivere-dados-pessoais-fontes F4): pessoas_dados (fatias d0..dN, {p:{id:{nome,cpf,cnpj,rg,telefones,
   // emails,enderecos,fontes}}}), só leitura. Casa pelo id (n-<nome>), pelo id do proprietário no Imobibrasil e pelo nome completo.
-  const FONTE_TXT = { contrato: 'contrato na pasta', imobibrasil: 'Imobibrasil', cadastro_corretores: 'formulário dos corretores', alude: 'Alude' };
+  const FONTE_TXT = { contrato: 'contrato na pasta', imobibrasil: 'cadastro do imóvel (carga do Imobibrasil)', cadastro_corretores: 'formulário dos corretores', alude: 'Alude' };
   let PDX = { s: null, m: {}, n: {} };
   function pdIdx() { const S0 = (H.S && H.S.pessoas_dados) || {}; if (PDX.s !== S0) { const m = {}, n = {};
       Object.values(S0).forEach((d) => Object.assign(m, (d && d.p) || {}));
@@ -488,7 +488,7 @@
         ${lab('Equipe', sel('equipe', x.equipe || '', [['', '—']].concat(EQ.map((e) => [e, EQ_TXT[e]]))))}
         ${lab('Situação', sel('situacao', x.situacao || 'ativo', Object.entries(SIT).map(([k, v]) => [k, v[0]])))}
         ${lab('CRECI', inp('creci', x.creci))}${lab('Entrada (AAAA-MM ou data)', inp('entrada', x.entrada))}${lab('Saída (AAAA-MM ou data)', inp('saida', x.saida))}
-        ${lab('Motivo da saída', inp('saida_motivo', x.saida_motivo))}${lab('Pasta no PC', inp('pasta', x.pasta, raiz ? raiz + '\\Nome' : ''))}${lab('Descrição do papel (texto livre)', inp('papel', x.papel, 'Ex.: Operação do Imobibrasil'))}</div>
+        ${lab('Motivo da saída', inp('saida_motivo', x.saida_motivo))}${lab('Pasta no PC', inp('pasta', x.pasta, raiz ? raiz + '\\Nome' : ''))}${lab('Descrição do papel (texto livre)', inp('papel', x.papel, 'Ex.: Operação do site'))}</div>
         ${lab('Observações (sem dados pessoais)', `<textarea id="pp-e-obs" data-pp-campo="obs" rows="2" style="${st}">${esc(dv('obs', x.obs))}</textarea>`)}`
       : `<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 14px;font-size:13px">
         <div><span class="s" style="display:block">Nome completo</span>${esc(x.nome_completo || '—')}</div><div><span class="s" style="display:block">Equipe</span>${esc(naDir(x) ? 'Diretoria' : (EQ_TXT[x.equipe] || x.equipe || '—'))}</div>

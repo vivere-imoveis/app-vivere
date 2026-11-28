@@ -431,7 +431,7 @@ window.MultiSel = window.MultiSel || (function () {
         <label>Corretor<select id="mp-cor"></select></label>
         <div class="mp-lab" style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)">Bairros<span id="mp-bai"></span></div>
         <label>Precisão do ponto<select id="mp-prec"></select></label>
-        <label>No Imobibrasil<select id="mp-dcampo"><option value="cad">Cadastrado</option><option value="atu">Atualizado</option></select></label>
+        <label>No cadastro<select id="mp-dcampo"><option value="cad">Cadastrado</option><option value="atu">Atualizado</option></select></label>
         <label>Período<select id="mp-dper"></select></label>
       </div>
       <div class="mp-campos"><span class="mp-grp">Empreendimentos</span>
@@ -695,7 +695,7 @@ window.MultiSel = window.MultiSel || (function () {
     const tipos = [...new Set(L.map((it) => it.tipo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     opcoes('mp-tipo', tipos.map((t) => [t, t]), F.tipo, 'Todos');
     const cs = corretores(); if (F.cor && !cs[F.cor]) F.cor = '';
-    const GR = [['atual', 'Equipe atual'], ['parceiro', 'Parceiros e gestão'], ['saiu', 'Saíram da Vivere'], ['fora', 'Outros cadastros do Imobibrasil (fora da equipe atual)']];
+    const GR = [['atual', 'Equipe atual'], ['parceiro', 'Parceiros e gestão'], ['saiu', 'Saíram da Vivere'], ['fora', 'Outros agenciadores (fora da equipe atual)']];
     const selCor = $('mp-cor'), hc = `<option value="">Todos</option>` + GR.map(([g, rot]) => { const L = Object.entries(cs).filter(([k]) => stCorretor(k) === g).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
       return L.length ? `<optgroup label="${esc(rot)}">${L.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</optgroup>` : ''; }).join('');
     if (selCor.dataset.h !== hc) { selCor.innerHTML = hc; selCor.dataset.h = hc; } selCor.value = F.cor;

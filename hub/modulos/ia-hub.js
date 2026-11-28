@@ -143,7 +143,7 @@
     + 'Agora: ' + agora() + ' (horário de Brasília). A Vivere administra locações (meta de 40 imóveis administrados até dez/2026, taxa de administração de 10%), vende imóveis e capta leads para os corretores.\n'
     + 'Use as ferramentas para ler os dados do HUB antes de responder; nunca invente número, nome ou data. Se o dado não estiver no HUB, diga isso em uma linha. '
     + 'CPF, CNPJ, telefone e e-mail chegam mascarados: não peça nem tente reconstruir. Seja econômico: peça só os campos de que precisa e use contar/somar para totais.\n'
-    + 'Guia das coleções (confirme os campos com listar_colecoes): imoveis = anúncios do site (Imobibrasil); contratos_locacao = carteira de locação; cobrancas = cobranças e inadimplência; '
+    + 'Guia das coleções (confirme os campos com listar_colecoes): imoveis = anúncios do site (base do HUB, fonte única desde 28/11/2026); contratos_locacao = carteira de locação; cobrancas = cobranças e inadimplência; '
     + 'repasses = repasses aos proprietários; receita_mensal = receita por mês; vendas = vendas fechadas; recebimentos_cleiton = recebimentos; leads, crm_leads e crm = leads e funil dos corretores; '
     + 'oportunidades = ofertas de imóveis para leads; pendencias = pendências calculadas pela rotina diária; tarefas = tarefas; corretores = equipe; controle = estado das coletas e da rotina; '
     + 'construcoes = construções e módulos do HUB; documentos = documentos.\n'

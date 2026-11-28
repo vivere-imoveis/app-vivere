@@ -66,7 +66,7 @@
       const pend = det.videos_saldo_estado === 'declarado' ? ' <span class="pill warn">saldo de vídeos a conferir</span>' : '';
       const fora = (x.status || 'ativo') !== 'ativo' ? ' <span class="pill info">fora</span>' : '';
       const semMeta = !Object.keys(M).some((k) => n0(M[k]) != null) ? ' <span class="pill warn">sem meta</span>' : '';
-      const semId = det.sem_id_imobibrasil ? ' <span class="pill warn" title="Sem código do corretor no Imobibrasil: os agenciamentos não contam">sem código IB</span>' : '';
+      const semId = det.sem_id_imobibrasil ? ' <span class="pill warn" title="Sem código do corretor no cadastro dos imóveis: os agenciamentos não contam">sem código</span>' : '';
       return `<tr id="mt-${esc(x._id)}"><td><b>${esc((H.nomeCorK && H.nomeCorK(x._id)) || x.nome || x._id)}</b>${fora}${semMeta}${semId}${pend}<span class="s">${esc(EQ[x.equipe] || '—')} · ${dt(x.de)} a ${dt(x.ate)}</span></td>
         ${CAMPOS.map(([k]) => cel(k, n0(M[k]), n0(R[k]) || 0, per)).join('')}
         <td><button class="btn" type="button" data-mt-edita="${esc(x._id)}">Editar</button></td></tr>${st.edita === x._id ? linhaEdicao(x) : ''}`;
