@@ -12,7 +12,7 @@
      painel, sem sair dele. Só no app: no PAINEL DO GESTOR do claude.ai (window.__artefatoLoja) seguem abrindo fora. */
   var DENTRO = !window.__artefatoLoja;
   function embutivel(href) { return DENTRO && /^(index\.html\?aba=|hub\/)/.test(href || ''); }
-  var NOMES = { acaptar: 'A CAPTAR', acm: 'Estudo de Mercado', senha: 'Minha senha', seguranca: 'Segurança (2FA)', acessos: 'Acessos', semresp: 'Imóveis sem responsável', destaques: 'Destaques' };
+  var NOMES = { acaptar: 'A CAPTAR', acm: 'Estudo de Mercado', senha: 'Minha senha', seguranca: 'Segurança (2FA)', acessos: 'Acessos', semresp: 'Imóveis sem responsável', destaques: 'Destaques', site: 'Gestão do site' };
   function fechaDentro() { var f = fechaAba(); var ov = document.getElementById('app-dentro'); if (!ov) return f; ov.remove(); document.documentElement.classList.remove('com-janela'); lerVivo(); return true; }
   /* 22/11/2026 (pedido do Cleiton: "tudo dentro de um único aplicativo"): Pendências, Prazos da Vivere, Vistorias, Estudo de
      Mercado, A CAPTAR, Sem responsável, Minha senha e Acessos abrem como ABA NORMAL na área de conteúdo — mesmo lugar das
@@ -95,7 +95,7 @@
   /* 22/11/2026 (pedido do Cleiton: "tudo dentro de um único aplicativo"): A CAPTAR, Estudo de Mercado e Imóveis sem
      responsável rodam NATIVOS dentro do painel (mesmos módulos do app: acaptar.js, acm.js, semresp.js, carregados na hora,
      com o CSS do app restrito à janela em app-nativo.css). Vale no app e no PAINEL DO GESTOR do claude.ai. */
-  var NATIVO = { acaptar: ['ACAPTAR', 'acaptar.js'], acm: ['ACM', 'acm.js'], semresp: ['SEMRESP', 'semresp.js'], senha: ['SENHA', 'senha.js'], seguranca: ['SEGURANCA', 'seguranca.js'], acessos: ['ACESSOS', 'acessos.js'] }; /* 22/11/2026: Minha senha e Acessos também nativos (no Gestor pela ponte do conector) */
+  var NATIVO = { acaptar: ['ACAPTAR', 'acaptar.js'], acm: ['ACM', 'acm.js'], semresp: ['SEMRESP', 'semresp.js'], senha: ['SENHA', 'senha.js'], seguranca: ['SEGURANCA', 'seguranca.js'], acessos: ['ACESSOS', 'acessos.js'], site: ['GESTAOSITE', 'gestao-site.js'] }; /* 22/11/2026: Minha senha e Acessos também nativos (no Gestor pela ponte do conector) */
   var carregados = {};
   /* 23/11/2026: as telas carregadas na hora (Acessos, Minha senha, A CAPTAR…) vinham sem ?v= e o navegador podia usar a
      cópia antiga depois de uma publicação; a versão de cada uma fica no <meta name="vivere-nativos"> do painel.html */
@@ -216,6 +216,9 @@
       var n = vivo != null ? String(vivo) : sel ? String(sel.textContent || '').trim() : '';
       var L = [{ id: 'acaptar', t: 'A CAPTAR', ic: 'alvo', href: URL_ACAP, n: n, dentro: true }, { id: 'acm', t: 'Estudo de Mercado', ic: 'grafico', href: 'index.html?aba=acm', apos: 'oportunidades', dentro: true }, { id: 'senha', t: 'Minha senha', ic: 'cadeado', href: 'index.html?aba=senha', dentro: true }, { id: 'seguranca', t: 'Segurança (2FA)', ic: 'escudo', href: 'index.html?aba=seguranca', dentro: true },
         est.hub ? { id: 'hub', t: 'HUB VIVERE', ic: 'casa', href: 'hub/', dentro: DENTRO, grupo: 'gestao' } : null,
+        /* 28/11/2026 (gestão do site, pedido do Cleiton): a Gestão do site (gestao-site.js, tela Site do app) também no menu do painel,
+           para a diretoria; quem pode gravar é o banco (site_gestao_*). */
+        est.papel === 'gestor' || est.papel === 'diretor' ? { id: 'site', t: 'Gestão do site', ic: 'predio', href: 'index.html?aba=site', dentro: true, grupo: 'gestao' } : null,
         est.papel === 'gestor' ? { id: 'acessos', t: 'Acessos', ic: 'escudo', href: 'index.html?aba=acessos', dentro: true, grupo: 'gestao' } : null];
       /* 22/11/2026: no PAINEL DO GESTOR (claude.ai) cada atalho do app vira link de verdade (url), que abre fora */
       if (!DENTRO) L.forEach(function (x) { if (x && nativo(x.href)) { x.href = '#' + abaDe(x.href); return; } if (x) x.url = /^hub\//.test(x.href) ? 'https://claude.ai/artifact/LR3j38He26qquNQHKunkMx' : 'https://vivere-imoveis.github.io/app-vivere/' + x.href; });
