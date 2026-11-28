@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-11-28.7'; // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-11-28.8'; // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -157,7 +157,7 @@
       return String(va).localeCompare(String(vb), 'pt-BR', { numeric: true }) * o.d;
     });
   }
-  var COLS = [['ref', 'Anúncio'], ['bairro', 'Bairro'], ['valor', 'Valor'], ['corretor', 'Agenciador'], ['ativo', 'Situação'], ['atualizado_em', 'Atualizado']];
+  var COLS = [['ref', 'Anúncio'], ['bairro', 'Bairro'], ['valor', 'Valor'], ['corretor', 'Agenciador'], ['ativo', 'Situação'], ['cadastrado_em', 'Cadastro'], ['atualizado_em', 'Atualizado']];
   function seta(k) { return G.ordem.k === k ? (G.ordem.d === 1 ? ' ▲' : ' ▼') : ' ↕'; }
   function sitHtml(x) { return x.ativo ? '<span class="gs-sit no">No site</span>' : '<span class="gs-sit fora">Fora do site</span>'; }
 
@@ -177,7 +177,7 @@
       return '<tr' + (x.ativo ? '' : ' class="desligado"') + '><td class="c-nome"><div class="gs-nome">' + capa(x, 'gs-th') + '<div><b>' + esc(x.ref || x.id) + '</b><span class="s">' + esc(sub) + '</span></div></div></td>' +
         '<td data-r="Bairro">' + esc([x.bairro, x.cidade].filter(Boolean).join(' · ') || '—') + (x.edificio ? '<span class="s" style="display:block">' + esc(x.edificio) + '</span>' : '') + '</td>' +
         '<td data-r="Valor" class="num">' + brl(x.valor) + '</td><td data-r="Agenciador">' + esc(x.corretor || '—') + '</td>' +
-        '<td data-r="Situação">' + sitHtml(x) + '</td><td data-r="Atualizado">' + (dataBR(x.atualizado_em) || '—') + '</td>' +
+        '<td data-r="Situação">' + sitHtml(x) + '</td><td data-r="Cadastro">' + (dataBR(x.cadastrado_em) || '—') + '</td><td data-r="Atualizado">' + (dataBR(x.atualizado_em) || '—') + '</td>' +
         '<td class="c-acoes"><div class="linha-acoes">' + (link(x.link_site) && x.ativo ? '<a class="btn" href="' + esc(link(x.link_site)) + '" target="_blank" rel="noopener noreferrer">Ver no site</a>' : '') +
         '<button class="btn pri" data-gs-abre="' + esc(x.id) + '">Editar</button></div></td></tr>';
     }).join('');
@@ -192,14 +192,14 @@
       '<p class="s">' + L.length + ' anúncio' + (L.length === 1 ? '' : 's') + ' neste filtro.</p>' + nav +
       '<div class="lista-acessos"><div class="ordenar">Ordenar por: ' + COLS.map(function (c) { return '<button type="button" data-gs-ord="' + c[0] + '">' + c[1] + seta(c[0]) + '</button>'; }).join('') + '</div>' +
       '<table class="ac"><thead><tr>' + COLS.map(function (c) { return '<th><button type="button" data-gs-ord="' + c[0] + '">' + c[1] + seta(c[0]) + '</button></th>'; }).join('') + '<th></th></tr></thead><tbody>' +
-      (linhas || '<tr><td colspan="7">Nenhum anúncio neste filtro.</td></tr>') + '</tbody></table></div>' + nav +
+      (linhas || '<tr><td colspan="8">Nenhum anúncio neste filtro.</td></tr>') + '</tbody></table></div>' + nav +
       '<p class="s" style="margin-top:16px">' + VERSAO + '</p>';
     var bu = main.querySelector('#gsBusca'), t = null;
     bu.oninput = function () { clearTimeout(t); t = setTimeout(function () { G.q = bu.value; G.pg = 0; desenhar(main); var n = main.querySelector('#gsBusca'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
     main.querySelector('#gsFin').onchange = function (e) { G.fin = e.target.value; G.pg = 0; desenhar(main); };
     main.querySelector('#gsAtualizar').onclick = function () { abrir(main, true); };
     main.querySelectorAll('[data-gs-sit]').forEach(function (b) { b.onclick = function () { G.sit = b.dataset.gsSit; G.pg = 0; desenhar(main); }; });
-    main.querySelectorAll('[data-gs-ord]').forEach(function (b) { b.onclick = function () { var k = b.dataset.gsOrd; G.ordem = G.ordem.k === k ? { k: k, d: -G.ordem.d } : { k: k, d: k === 'valor' || k === 'atualizado_em' ? -1 : 1 }; G.pg = 0; desenhar(main); }; });
+    main.querySelectorAll('[data-gs-ord]').forEach(function (b) { b.onclick = function () { var k = b.dataset.gsOrd; G.ordem = G.ordem.k === k ? { k: k, d: -G.ordem.d } : { k: k, d: k === 'valor' || k === 'atualizado_em' || k === 'cadastrado_em' ? -1 : 1 }; G.pg = 0; desenhar(main); }; });
     main.querySelectorAll('[data-gs-pg]').forEach(function (b) { b.onclick = function () { G.pg = Math.max(0, G.pg + Number(b.dataset.gsPg)); desenhar(main); window.scrollTo(0, 0); }; });
     main.querySelectorAll('[data-gs-por]').forEach(function (s) { s.onchange = function () { G.por = Number(s.value); G.pg = 0; try { localStorage.setItem('gestaoSite.por', String(G.por)); } catch (e) { } desenhar(main); }; });
     main.querySelectorAll('[data-gs-abre]').forEach(function (b) { b.onclick = function () { abrirImovel(main, b.dataset.gsAbre); }; });
@@ -401,6 +401,7 @@
       '<div class="cartao gs-cab">' + capaH + '<div><h2>' + esc(im.ref || G.det.id) + '</h2>' +
         '<div class="s">' + esc([im.tipo, finDe(im), [im.bairro, im.cidade].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')) + '</div>' +
         '<div style="margin-top:6px">' + sitHtml(im) + ' <span class="s">' + brl(im.valor) + (c.valor_m2 ? ' · R$ ' + esc(c.valor_m2) + '/m²' : '') + (site.fotos ? ' · ' + site.fotos + ' fotos' : '') + '</span></div>' +
+        (im.cadastrado_em ? '<div class="s" style="margin-top:4px">Cadastrado em ' + dataBR(im.cadastrado_em) + '</div>' : '') +
         '<div class="linha-acoes">' + (link(im.link_site) && im.ativo ? '<a class="btn" href="' + esc(link(im.link_site)) + '" target="_blank" rel="noopener noreferrer">Ver no site</a>' : '') +
         '<button class="btn" data-gs-reler' + dis + '>Recarregar</button></div></div></div>' +
       (G.erro ? '<div class="msg erro">' + esc(G.erro) + '</div>' : '') +
