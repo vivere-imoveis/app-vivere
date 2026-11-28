@@ -391,7 +391,7 @@
     try {
       var r = await C.sb.rpc('site_gestao_aplicar', { p_doc: G.aberto, p_mud: cf.mud, p_motivo: cf.motivo });
       if (r.error) throw new Error(r.error.message || 'o banco recusou');
-      if (!r.data || !r.data.ok) throw new Error((r.data && (MSG[r.data.motivo] || r.data.motivo)) + (r.data && r.data.erro ? ' (' + r.data.erro + ')' : '') || 'o banco recusou');
+      if (!r.data || !r.data.ok) throw new Error(r.data ? (MSG[r.data.motivo] || r.data.motivo || 'o banco recusou') + (r.data.erro ? ' (' + r.data.erro + ')' : '') : 'o banco recusou');
       G.conf = null; G.ocupado = '';
       C.toast('Salvo. O site se atualiza em 5 a 10 minutos.');
       await abrirImovel(main, G.aberto);
@@ -440,6 +440,6 @@
     versao: VERSAO,
     pode: function (eu) { return !!eu && eu.ativo && (eu.papel === 'gestor' || eu.papel === 'diretor'); }, // quem manda é o banco
     tela: function (main, ctx, links) { C = ctx; G.links = links || ''; if (G.aberto && !G.det) G.aberto = ''; abrir(main); },
-    sair: function () { G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; G.capas = {}; }
+    sair: function () { G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; G.capas = {}; }
   };
 })();
