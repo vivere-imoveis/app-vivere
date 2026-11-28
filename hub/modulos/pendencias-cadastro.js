@@ -38,7 +38,7 @@
       ${c('Imóveis ativos com pendência', `${n(r.imoveis_pendentes)} de ${n(r.ativos)}`, `${n(r.itens)} informações faltando · ${n(r.orfaos)} de ex-corretores ou sem corretor`, r.imoveis_pendentes ? 'warn' : 'ok')}
       ${c('Imóveis sem endereço completo', n(g.endereco), `${n(g.proprietario)} sem dados do proprietário · ${n(g.valores)} sem valores · ${n(g.caracteristicas)} sem características · ${n(g.divulgacao)} sem placa ou fotos do lazer`, g.endereco ? 'warn' : 'ok')}
       ${c('Leads pendentes', n(r.leads), `${n(r.leads_48h)} sem contato em 48 h · ${n(r.leads_7d)} parados há 7 dias`, r.leads ? 'warn' : 'ok')}
-      ${c('Levar ao Imobibrasil', n(r.levar_itens), r.levar_itens ? `informações corrigidas em ${n(r.levar_imoveis)} imóve${r.levar_imoveis === 1 ? 'l' : 'is'}` : 'nenhuma correção esperando o Imobibrasil', r.levar_itens ? 'bad' : 'ok')}
+      ${c('Correções fora da base', n(r.levar_itens), r.levar_itens ? `informações corrigidas em ${n(r.levar_imoveis)} imóve${r.levar_imoveis === 1 ? 'l' : 'is'}` : 'nenhuma correção fora da base', r.levar_itens ? 'bad' : 'ok')}
     </div>`;
   }
 
@@ -81,15 +81,15 @@
   }
 
   function textoLevar(L) {
-    return L.map((x) => `${x.ref || x.imovel_id} (${x.agenciador || 'sem corretor'})\n` + (x.itens || []).map((i) => `  • ${CAMPO[i.campo] || i.campo}: ${i.valor_correto || '(apagar)'}${i.valor_imobibrasil ? ` — no Imobibrasil hoje: ${i.valor_imobibrasil}` : ''}`).join('\n')).join('\n\n');
+    return L.map((x) => `${x.ref || x.imovel_id} (${x.agenciador || 'sem corretor'})\n` + (x.itens || []).map((i) => `  • ${CAMPO[i.campo] || i.campo}: ${i.valor_correto || '(apagar)'}${i.valor_imobibrasil ? ` — na base hoje: ${i.valor_imobibrasil}` : ''}`).join('\n')).join('\n\n');
   }
   function secLevar() {
     const L = levar();
-    const intro = '<h2 style="margin-top:22px">Levar ao Imobibrasil</h2><p class="nota">Informações corrigidas pela Vivian, pelo painel do corretor ou pelo HUB que ainda estão diferentes no Imobibrasil. No HUB, nos painéis, nas fichas do Drive e na vitrine do site a correção já vale; William e Nicollas acertam o anúncio no Imobibrasil e o item sai daqui sozinho na próxima coleta.</p>';
-    if (!L.length) return intro + H.vazio(H.carregado[CL] ? 'Nenhuma correção esperando o Imobibrasil.' : 'Carregando…');
+    const intro = '<h2 style="margin-top:22px">Correções fora da base</h2><p class="nota">Informações corrigidas pela Vivian, pelo painel do corretor ou pelo HUB que ainda não entraram na base do HUB. Desde 28/11/2026 a correção entra na base sozinha (site, painéis e Vivian); o que aparecer aqui é exceção a conferir.</p>';
+    if (!L.length) return intro + H.vazio(H.carregado[CL] ? 'Nenhuma correção fora da base.' : 'Carregando…');
     const linhas = L.flatMap((x) => (x.itens || []).map((i, k) => { const s = /^proprietario\./.test(i.campo) ? ' data-sens' : '';
       return `<tr${k ? '' : ` id="plev-${esc(x._id)}"`}><td><b>${esc(x.ref || x.imovel_id)}</b></td><td>${esc(x.agenciador ? (H.op && H.op.nomeCorretor ? H.op.nomeCorretor(x.agenciador) : x.agenciador) : 'sem corretor')}</td><td>${esc(CAMPO[i.campo] || i.campo)}</td><td${s}>${esc(i.valor_imobibrasil || '—')}</td><td${s}><b>${esc(i.valor_correto || '(apagar)')}</b></td><td>${esc(ORIGEM[i.origem] || i.origem || '—')}${i.por ? `<span class="s">${esc(i.por)}</span>` : ''}</td><td>${hora(i.em)}</td></tr>`; })).join('');
-    return intro + `<div class="filtros"><button class="btn" data-pcad-copiar="1">Copiar a lista para o Imobibrasil</button></div><div class="tabela"><table><thead><tr><th>Imóvel</th><th>Agenciador</th><th>Informação</th><th>No Imobibrasil</th><th>Correto</th><th>Corrigido por</th><th>Quando</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+    return intro + `<div class="filtros"><button class="btn" data-pcad-copiar="1">Copiar a lista</button></div><div class="tabela"><table><thead><tr><th>Imóvel</th><th>Agenciador</th><th>Informação</th><th>Na base</th><th>Correto</th><th>Corrigido por</th><th>Quando</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
   }
 
   function render() {
@@ -112,7 +112,7 @@
     if (d.pcadPg) { st.pg = Math.max(0, st.pg + (+d.pcadPg)); redesenha(); return; }
     if (d.pcadPp) { st.pp = +d.pcadPp === 100 ? 100 : 50; st.pg = 0; try { localStorage.setItem('hubv.pendcad.pp', String(st.pp)); } catch (_) {} redesenha(); return; }
     if (d.pcadFechar) { st.painel = ''; redesenha(); return; }
-    if (d.pcadCopiar) { const txt = textoLevar(levar()); try { H.copiaTexto(txt); } catch (_) { try { navigator.clipboard.writeText(txt); } catch (__) {} } t.textContent = 'Lista copiada'; setTimeout(() => { t.textContent = 'Copiar a lista para o Imobibrasil'; }, 2000); }
+    if (d.pcadCopiar) { const txt = textoLevar(levar()); try { H.copiaTexto(txt); } catch (_) { try { navigator.clipboard.writeText(txt); } catch (__) {} } t.textContent = 'Lista copiada'; setTimeout(() => { t.textContent = 'Copiar a lista'; }, 2000); }
   });
   document.addEventListener('change', (e) => { if (e.target && e.target.id === 'pcad-sel') { st.painel = e.target.value; st.pg = 0; st.grupo = 'todos'; redesenha(); } });
 
@@ -129,7 +129,7 @@
         (p.imoveis || []).forEach((x) => { if ([x.ref, x.id, x.bairro].join(' ').toLowerCase().includes(t)) out.push({ grp: 'Pendências de cadastro', tit: `${x.ref || x.id} · falta ${n((x.faltam || []).length)} ${((x.faltam || []).length === 1) ? 'informação' : 'informações'}`, sub: `${primeiro(p.nome)} · ${x.bairro || ''}`, ir: { aba: ID, linha: 'pcad-' + p._id, alvo: p._id } }); });
         (p.leads || []).forEach((l) => { if (String(l.nome || '').toLowerCase().includes(t)) out.push({ grp: 'Pendências de cadastro', tit: `${l.nome} · ${(MOTIVO[l.motivo] || [l.rotulo])[0]}`, sub: `lead de ${primeiro(p.nome)}`, ir: { aba: ID, linha: 'pcad-' + p._id, alvo: p._id } }); });
       });
-      levar().forEach((x) => { if ([x.ref, x.imovel_id, x.agenciador].join(' ').toLowerCase().includes(t)) out.push({ grp: 'Pendências de cadastro', tit: `${x.ref || x.imovel_id} · levar ao Imobibrasil`, sub: (x.itens || []).map((i) => CAMPO[i.campo] || i.campo).join(', '), ir: { aba: ID, linha: 'plev-' + x._id } }); });
+      levar().forEach((x) => { if ([x.ref, x.imovel_id, x.agenciador].join(' ').toLowerCase().includes(t)) out.push({ grp: 'Pendências de cadastro', tit: `${x.ref || x.imovel_id} · correção fora da base`, sub: (x.itens || []).map((i) => CAMPO[i.campo] || i.campo).join(', '), ir: { aba: ID, linha: 'plev-' + x._id } }); });
       return out.slice(0, 12);
     },
   });

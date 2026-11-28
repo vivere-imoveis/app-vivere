@@ -32,7 +32,7 @@
     cpf: { t: 'CPF/CNPJ do proprietário', tipo: 'doc', ph: 'Só números', dono: true, sens: true }
   };
   var FORA = { descricao: 'A descrição passa pela aprovação da diretoria: peça pela aba Solicitações.',
-    proprietario: 'O proprietário é vinculado no Imobibrasil: avise o William ou o Nicollas.' };
+    proprietario: 'O proprietário é vinculado pela diretoria no HUB: avise o William ou o Nicollas.' };
 
   var assinatura = '';   /* trocas-inicio-pendencias */ // o Início do painel redesenha quando a lista muda
   var dados = null, carregando = false, erroCarga = '', aba = 'imoveis', filtro = '', aberto = null, porPag = lePorPag(), pag = 0;
