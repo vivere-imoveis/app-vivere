@@ -17,7 +17,7 @@
       if (/^painel\.html/.test(h) && !a.target) { ev.preventDefault(); try { window.parent.postMessage({ vivere: 'fechar-janela' }, location.origin); } catch (e) { } }
     }, true);
   }
-  var VERSAO = 'app-vivere 2026-11-23.2'; // .2: Lembrar este aparelho por 15 dias e e-mail lembrado · antes: 'app-vivere 2026-11-23.1'; // 2FA: código do autenticador no login e Segurança da conta (seguranca.js) · antes: 'app-vivere 2026-11-22.2'; // Site sem os Destaques (ficam só no HUB) · 2026-11-22.1: central de login: só a escolha de painel, HUB e site (tarefa vis-app-inicio-central-login) · antes: 'app-vivere 2026-11-19.1'; // melhorias 122 (só o V no cabeçalho) e 123 (menu lateral com animação leve) · antes: // aba Estudo de Mercado (ACM, tarefa vivere-parecer-preco-comparaveis)
+  var VERSAO = 'app-vivere 2026-11-28.1'; // gestão do site (gestao-site.js) na tela Site · antes: 'app-vivere 2026-11-23.2'; // .2: Lembrar este aparelho por 15 dias e e-mail lembrado · antes: 'app-vivere 2026-11-23.1'; // 2FA: código do autenticador no login e Segurança da conta (seguranca.js) · antes: 'app-vivere 2026-11-22.2'; // Site sem os Destaques (ficam só no HUB) · 2026-11-22.1: central de login: só a escolha de painel, HUB e site (tarefa vis-app-inicio-central-login) · antes: 'app-vivere 2026-11-19.1'; // melhorias 122 (só o V no cabeçalho) e 123 (menu lateral com animação leve) · antes: // aba Estudo de Mercado (ACM, tarefa vivere-parecer-preco-comparaveis)
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -59,7 +59,7 @@
     if (evento === 'PASSWORD_RECOVERY') modoSenha = true;
     var mudou = (!!sessao) !== (!!estado.sessao) || evento === 'PASSWORD_RECOVERY';
     estado.sessao = sessao;
-    if (evento === 'SIGNED_OUT') { estado.eu = null; estado.aba = 'inicio'; if (window.ACAPTAR) window.ACAPTAR.sair(); if (window.DESTAQUES) window.DESTAQUES.sair(); if (window.ACM) window.ACM.sair(); }
+    if (evento === 'SIGNED_OUT') { estado.eu = null; estado.aba = 'inicio'; if (window.ACAPTAR) window.ACAPTAR.sair(); if (window.DESTAQUES) window.DESTAQUES.sair(); if (window.GESTAOSITE) window.GESTAOSITE.sair(); if (window.ACM) window.ACM.sair(); }
     if (mudou) setTimeout(iniciar, 0);
   });
 
@@ -235,7 +235,7 @@
   }
   function cartaoSite() {
     if (!souDiretoria()) return '';
-    return '<div class="cartao"><h3>Site</h3><p>Atualizações e construções do site próprio.</p><div class="linha-acoes"><button class="btn pri" id="irSite">Abrir o site</button></div></div>';
+    return '<div class="cartao"><h3>Site</h3><p>Gestão dos anúncios do site: dados, valor, situação e agenciador.</p><div class="linha-acoes"><button class="btn pri" id="irSite">Gerir o site</button></div></div>';
   }
   function cartaoConta() {
     return '<div class="cartao"><h3>Minha conta</h3><p data-sens>' + esc(estado.eu.email) + '</p><div class="linha-acoes"><button class="btn" id="irSenha">Trocar senha</button><button class="btn" id="irSeg">Segurança (2FA)</button><button class="btn" id="sair">Sair</button></div></div>';
@@ -298,6 +298,12 @@
      GitHub consegue abrir). Os destaques da home ficam só no HUB (pedido do Cleiton, 22/11/2026, 21h49). */
   function telaSite(main) {
     titulo('Site');
+    /* 28/11/2026 (gestão do site, fatia 1): a tela Site passa a ser o módulo de gestão dos anúncios (gestao-site.js), para toda a
+       diretoria; os três atalhos de antes viram botões no topo dele. Sem o módulo carregado, a tela antiga continua. */
+    if (window.GESTAOSITE && window.GESTAOSITE.pode(estado.eu)) return window.GESTAOSITE.tela(main, contexto(),
+      '<a class="btn" href="' + SITE_ATUAL + '" target="_blank" rel="noopener">Abrir o site</a>' +
+      '<a class="btn" href="' + SITE_NOVO + '" target="_blank" rel="noopener">Prévia do site novo</a>' +
+      '<a class="btn" href="' + SITE_GITHUB + '" target="_blank" rel="noopener">Construções (GitHub)</a>');
     main.innerHTML = grade([
       '<div class="cartao"><h3>Site próprio (novo)</h3><p>A versão nova, em construção, com o que já foi publicado.</p><div class="linha-acoes"><a class="btn pri" href="' + SITE_NOVO + '" target="_blank" rel="noopener">Abrir o site novo</a></div></div>',
       '<div class="cartao"><h3>Site no ar</h3><p>O site próprio da Vivere, com os anúncios da base do HUB.</p><div class="linha-acoes"><a class="btn" href="' + SITE_ATUAL + '" target="_blank" rel="noopener">Abrir o site atual</a></div></div>',
@@ -306,7 +312,7 @@
 
   function contexto() { return { sb: sb, eu: estado.eu, sessaoUid: estado.sessao.user.id, esc: esc, toast: toast, titulo: titulo }; }
 
-  async function sair() { if (window.ACAPTAR) window.ACAPTAR.sair(); if (window.SEMRESP) window.SEMRESP.sair(); if (window.DESTAQUES) window.DESTAQUES.sair(); if (window.ACM) window.ACM.sair(); if (window.ACESSOS) window.ACESSOS.sair(); if (window.SEGURANCA) { window.SEGURANCA.sair(); window.SEGURANCA.aparelho.esquecer(); } try { indexedDB.deleteDatabase('vivere-painel'); } catch (e) { } await sb.auth.signOut(); estado.eu = null; estado.sessao = null; desenhar(); }
+  async function sair() { if (window.ACAPTAR) window.ACAPTAR.sair(); if (window.SEMRESP) window.SEMRESP.sair(); if (window.DESTAQUES) window.DESTAQUES.sair(); if (window.GESTAOSITE) window.GESTAOSITE.sair(); if (window.ACM) window.ACM.sair(); if (window.ACESSOS) window.ACESSOS.sair(); if (window.SEGURANCA) { window.SEGURANCA.sair(); window.SEGURANCA.aparelho.esquecer(); } try { indexedDB.deleteDatabase('vivere-painel'); } catch (e) { } await sb.auth.signOut(); estado.eu = null; estado.sessao = null; desenhar(); }
 
   iniciar();
 })();

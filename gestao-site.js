@@ -1,0 +1,445 @@
+/* Gestão do site no app da Vivere (fatia 1, 28/11/2026).
+   Pedido do Cleiton: uma aba/módulo do app onde toda a diretoria (o William, que não tem Claude, inclusive) faz à mão as
+   alterações dos anúncios do site, ligadas à base do HUB: dados da ficha, valor (com o valor do m² recalculado), tirar do site
+   ou voltar com o motivo e trocar o agenciador. Decisões (cartões de 28/11/2026): aba Site no app; o diretor publica sozinho,
+   com registro de quem fez; 1ª versão = imóveis completos (fotos e imóvel novo vêm nas fatias 2 e 3).
+   Lê e grava só pelas funções site_gestao_listar, site_gestao_ler e site_gestao_aplicar, que conferem no banco se quem pede é
+   da diretoria e usam as mesmas regras do Claude e da Vivian (privado.imovel_aplicar e privado.agc_definir). Nenhum dado de
+   proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
+(function () {
+  'use strict';
+  var VERSAO = 'gestao-site 2026-11-28.1';
+  var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
+    ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null, capas: {} };
+  var C = null; // { sb, eu, esc, toast, titulo }
+  try { var p0 = Number(localStorage.getItem('gestaoSite.por')); if (p0 === 50 || p0 === 100) G.por = p0; } catch (e) { }
+
+  var CAMPOS = [ // [chave da ficha, rótulo, tipo]
+    ['dormitorios', 'Dormitórios', 'int'], ['suites', 'Suítes', 'int'], ['banheiros', 'Banheiros', 'int'], ['garagem', 'Vagas', 'int'],
+    ['privativa', 'Área privativa (m²)', 'area'], ['total', 'Área total (m²)', 'area'], ['terreno', 'Terreno (m²)', 'area'],
+    ['condominio', 'Condomínio (R$/mês)', 'money'], ['iptu', 'IPTU (R$/ano)', 'money'],
+    ['edificio', 'Edifício / condomínio', 'text'], ['anoconstrucao', 'Ano de construção', 'int'], ['numeroandar', 'Andar', 'text'],
+    ['mobiliado', 'Mobiliado', 'simnao'], ['emcondominio', 'Em condomínio', 'simnao'],
+    ['cep', 'CEP', 'text'], ['logradouro', 'Rua', 'text'], ['numero', 'Número', 'text'], ['complemento', 'Complemento', 'text']];
+  var SEO = [['seo_title', 'Título para o Google'], ['seo_description', 'Descrição para o Google']];
+  var MOTIVO_AG = [['correcao', 'Correção do cadastro'], ['redistribuicao', 'Redistribuição'], ['heranca', 'Herança (corretor saiu)']];
+
+  function esc(v) { return C.esc(v); }
+  var brl = function (v) { return v == null || v === '' || isNaN(Number(v)) ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 }); };
+  var dataBR = function (s) { if (!s) return ''; var t = String(s); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) t += 'T12:00:00'; var d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR'); };
+  var norm = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); };
+  var finDe = function (x) { return /tempor/i.test(x.finalidade || '') ? 'Temporada' : /loca|alug/i.test(x.finalidade || '') ? 'Locação' : 'Venda'; };
+  var link = function (u) { return /^https?:\/\//i.test(String(u || '')) ? u : ''; };
+  // número no padrão brasileiro: "1.600,00", "68", "R$ 1.980.000" → 1600, 68, 1980000
+  function numBR(s) {
+    var t = String(s == null ? '' : s).replace(/[R$\s]/g, '');
+    if (!t) return NaN;
+    if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(',', '.');
+    else if ((t.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(t)) t = t.replace(/\./g, '');
+    return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+  }
+  var fmt2 = function (n) { return Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+
+  // descrição: só parágrafo, quebra, negrito, itálico e lista (o resto vira texto)
+  var TAGS_OK = { P: 'p', BR: 'br', STRONG: 'strong', B: 'strong', EM: 'em', I: 'em', UL: 'ul', OL: 'ol', LI: 'li', DIV: 'p' };
+  function limparHtml(html) {
+    var tpl = document.createElement('template'); tpl.innerHTML = String(html || '');
+    function percorre(no) {
+      var out = '';
+      no.childNodes.forEach(function (n) {
+        if (n.nodeType === 3) { out += esc(n.nodeValue); return; }
+        if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE|IFRAME|OBJECT|NOSCRIPT)$/.test(n.tagName)) return;
+        var t = TAGS_OK[n.tagName], dentro = percorre(n);
+        if (!t) { out += dentro; return; }
+        if (t === 'br') { out += '<br>'; return; }
+        if (t === 'p' && !dentro.replace(/<br>|&nbsp;|\s/g, '')) { out += '<p><br></p>'; return; }
+        out += '<' + t + '>' + dentro + '</' + t + '>';
+      });
+      return out;
+    }
+    return percorre(tpl.content).replace(/(<p><br><\/p>)+$/, '').replace(/&amp;nbsp;/g, ' ').trim();
+  }
+  var mesmoTexto = function (a, b) { return limparHtml(a).replace(/\s+/g, ' ') === limparHtml(b).replace(/\s+/g, ' '); };
+
+  function estilo() {
+    if (document.getElementById('css-gestao-site')) return;
+    var st = document.createElement('style'); st.id = 'css-gestao-site';
+    st.textContent =
+      '.gs-topo{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}.gs-topo h3{margin:0}.gs-topo p{margin:2px 0 0}'
+      + '.gs-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}'
+      + '.gs-chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:5px 12px;font:13px var(--body);cursor:pointer}'
+      + '.gs-chip[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}'
+      + '.gs-filtros{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px;margin-bottom:10px}'
+      + '.gs-filtros input,.gs-filtros select{font:14px var(--body);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-width:0}'
+      + '.gs-por{display:inline-flex;gap:6px;align-items:center;margin-left:auto;white-space:nowrap}'
+      + 'table.ac td.c-acoes .linha-acoes{flex-wrap:nowrap}'
+      + '@media (max-width:559px){.gs-filtros{grid-template-columns:minmax(0,1fr) auto}.gs-filtros #gsBusca{grid-column:1/-1}}'
+      + '.gs-nome{display:flex;gap:12px;align-items:center}.gs-nome>div{min-width:0}.gs-nome .s{display:block}'
+      + '.gs-th{width:72px;height:54px;flex:none;object-fit:cover;border-radius:8px;background:var(--line);display:grid;place-items:center;color:var(--muted);font-size:20px}'
+      + '.gs-sit{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;white-space:nowrap;border:1px solid var(--line)}'
+      + '.gs-sit.no{border-color:var(--ok,#2e7d4f);color:var(--ok,#2e7d4f)}.gs-sit.fora{border-color:var(--warn,#b26a00);color:var(--warn,#b26a00)}'
+      + '.gs-ed{display:grid;gap:14px}.gs-ed .cartao h3{margin:0 0 10px}'
+      + '.gs-cab{display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px;align-items:center}'
+      + '.gs-cab img,.gs-cab .gs-sem{width:160px;height:110px;object-fit:cover;border-radius:10px;background:var(--line);display:grid;place-items:center;color:var(--muted)}'
+      + '.gs-cab h2{margin:0 0 4px}.gs-cab .linha-acoes{margin-top:10px}'
+      + '.gs-campos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px}'
+      + '.gs-campos label,.gs-lin label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}'
+      + '.gs-campos input,.gs-lin input,.gs-lin select,.gs-lin textarea{font:14px var(--body);color:var(--ink);background:var(--bg,var(--panel));border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;width:100%;box-sizing:border-box}'
+      + '.gs-campos input.mudou,.gs-lin input.mudou,.gs-lin textarea.mudou,.gs-desc.mudou{border-color:var(--accent,#b08d57);box-shadow:0 0 0 1px var(--accent,#b08d57)}'
+      + '.gs-lin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-top:10px}.gs-lin .inteira{grid-column:1/-1}'
+      + '.gs-barra{display:flex;gap:6px;margin:12px 0 6px;align-items:center;flex-wrap:wrap}.gs-barra .s{margin-left:auto}'
+      + '.gs-desc{min-height:180px;max-height:480px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--bg,var(--panel));text-align:justify;line-height:1.5}'
+      + '.gs-desc p{margin:0 0 10px}.gs-desc:focus{outline:2px solid var(--accent,#b08d57);outline-offset:1px}'
+      + '.gs-conf{border:1px solid var(--accent,#b08d57);border-radius:10px;padding:12px 14px;margin-top:12px}'
+      + '.gs-conf ul{margin:6px 0 10px;padding-left:18px}.gs-conf li{margin:2px 0;overflow-wrap:anywhere}'
+      + '.gs-valor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 16px;align-items:end}'
+      + '.gs-valor .s{font-size:13px}'
+      + '.gs-hist{font-size:13px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}'
+      + '@media (max-width:899px){.gs-campos{grid-template-columns:repeat(2,minmax(0,1fr))}}'
+      + '@media (max-width:559px){.gs-cab{grid-template-columns:96px minmax(0,1fr);gap:10px}.gs-cab img,.gs-cab .gs-sem{width:96px;height:72px}'
+      + '.gs-lin{grid-template-columns:1fr}.gs-valor{grid-template-columns:1fr}.gs-cab h2{font-size:18px}}';
+    document.head.appendChild(st);
+  }
+
+  /* ---------- dados ---------- */
+  async function carregar() {
+    G.erro = '';
+    try {
+      var r = await C.sb.rpc('site_gestao_listar');
+      if (r.error) throw new Error(r.error.message || 'o banco recusou');
+      G.itens = (r.data && r.data.itens) || []; G.corretores = (r.data && r.data.corretores) || []; G.carregado = true;
+      carregarCapas();
+    } catch (e) { G.erro = 'Não foi possível carregar os anúncios: ' + (e && e.message || e); }
+  }
+  var ORIGEM_FOTO = 'https://jucnlzznbwjthlqqgdlz.supabase.co/storage/';
+  async function carregarCapas() {
+    try {
+      var r = await C.sb.from('site_imoveis').select('codigo,capa:fotos->0->>url').range(0, 4999);
+      if (r.error) return;
+      (r.data || []).forEach(function (x) { if (x.capa && String(x.capa).indexOf(ORIGEM_FOTO) === 0) G.capas[String(x.codigo).toUpperCase()] = x.capa; });
+      if (G.main && !G.aberto) desenhar(G.main);
+    } catch (e) { }
+  }
+  function capa(ref, cls) {
+    var u = G.capas[String(ref || '').toUpperCase()];
+    return u ? '<img class="' + cls + '" src="' + esc(u) + '" alt="" loading="lazy" decoding="async">' : '<span class="' + cls + '" aria-hidden="true">⌂</span>';
+  }
+
+  /* ---------- lista ---------- */
+  function filtrados() {
+    var q = norm(G.q);
+    var L = G.itens.filter(function (x) {
+      if (G.sit === 'no' && !x.ativo) return false;
+      if (G.sit === 'fora' && x.ativo) return false;
+      if (G.fin && finDe(x) !== G.fin) return false;
+      return !q || norm([x.ref, x.tipo, x.bairro, x.cidade, x.edificio, x.corretor, finDe(x)].join(' ')).indexOf(q) >= 0;
+    });
+    var o = G.ordem; if (!o.k) return L;
+    return L.slice().sort(function (a, b) {
+      var va = a[o.k], vb = b[o.k];
+      if (o.k === 'ativo') { va = a.ativo ? 1 : 0; vb = b.ativo ? 1 : 0; }
+      if (va == null || va === '') return 1; if (vb == null || vb === '') return -1;
+      if (o.k === 'valor' || o.k === 'ativo') return (Number(va) - Number(vb)) * o.d;
+      return String(va).localeCompare(String(vb), 'pt-BR', { numeric: true }) * o.d;
+    });
+  }
+  var COLS = [['ref', 'Anúncio'], ['bairro', 'Bairro'], ['valor', 'Valor'], ['corretor', 'Agenciador'], ['ativo', 'Situação'], ['atualizado_em', 'Atualizado']];
+  function seta(k) { return G.ordem.k === k ? (G.ordem.d === 1 ? ' ▲' : ' ▼') : ' ↕'; }
+  function sitHtml(x) { return x.ativo ? '<span class="gs-sit no">No site</span>' : '<span class="gs-sit fora">Fora do site</span>'; }
+
+  function desenharLista(main, links) {
+    var L = filtrados(), nPg = Math.max(1, Math.ceil(L.length / G.por));
+    if (G.pg > nPg - 1) G.pg = nPg - 1;
+    var nNo = G.itens.filter(function (x) { return x.ativo; }).length;
+    var chips = [['', 'Todos', G.itens.length], ['no', 'No site', nNo], ['fora', 'Fora do site', G.itens.length - nNo]].map(function (c) {
+      return '<button type="button" class="gs-chip" data-gs-sit="' + c[0] + '" aria-pressed="' + (G.sit === c[0]) + '">' + c[1] + ' · ' + c[2] + '</button>';
+    }).join('');
+    var nav = L.length > 50 ? '<div class="linha-acoes" style="margin:8px 0;align-items:center"><button class="btn" data-gs-pg="-1"' + (G.pg ? '' : ' disabled') + '>‹ Anterior</button>' +
+      '<span class="s" style="display:inline">' + (G.pg * G.por + 1) + '–' + Math.min(L.length, (G.pg + 1) * G.por) + ' de ' + L.length + '</span>' +
+      '<button class="btn" data-gs-pg="1"' + (G.pg < nPg - 1 ? '' : ' disabled') + '>Próxima ›</button>' +
+      '<label class="s gs-por">Por página <select data-gs-por>' + [50, 100].map(function (n) { return '<option' + (G.por === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label></div>' : '';
+    var linhas = L.slice(G.pg * G.por, (G.pg + 1) * G.por).map(function (x) {
+      var sub = [x.tipo, finDe(x)].filter(Boolean).join(' · ');
+      return '<tr' + (x.ativo ? '' : ' class="desligado"') + '><td class="c-nome"><div class="gs-nome">' + capa(x.ref, 'gs-th') + '<div><b>' + esc(x.ref || x.id) + '</b><span class="s">' + esc(sub) + '</span></div></div></td>' +
+        '<td data-r="Bairro">' + esc([x.bairro, x.cidade].filter(Boolean).join(' · ') || '—') + (x.edificio ? '<span class="s" style="display:block">' + esc(x.edificio) + '</span>' : '') + '</td>' +
+        '<td data-r="Valor" class="num">' + brl(x.valor) + '</td><td data-r="Agenciador">' + esc(x.corretor || '—') + '</td>' +
+        '<td data-r="Situação">' + sitHtml(x) + '</td><td data-r="Atualizado">' + (dataBR(x.atualizado_em) || '—') + '</td>' +
+        '<td class="c-acoes"><div class="linha-acoes">' + (link(x.link_site) && x.ativo ? '<a class="btn" href="' + esc(link(x.link_site)) + '" target="_blank" rel="noopener noreferrer">Ver no site</a>' : '') +
+        '<button class="btn pri" data-gs-abre="' + esc(x.id) + '">Editar</button></div></td></tr>';
+    }).join('');
+    main.innerHTML =
+      '<div class="cartao gs-topo"><div><h3>Gestão do site</h3><p class="s">Edite os anúncios do site: dados, valor, situação e agenciador. Tudo fica registrado com o seu nome e muda no site em 5 a 10 minutos.</p></div>' +
+      '<div class="linha-acoes">' + links + '</div></div>' +
+      (G.erro ? '<div class="msg erro" style="margin-bottom:10px">' + esc(G.erro) + '</div>' : '') +
+      '<div class="gs-chips" role="group" aria-label="Situação no site">' + chips + '</div>' +
+      '<div class="gs-filtros"><input id="gsBusca" type="search" placeholder="Código, bairro, edifício, agenciador…" value="' + esc(G.q) + '" aria-label="Buscar anúncio">' +
+      '<select id="gsFin" aria-label="Finalidade"><option value="">Todas as finalidades</option>' + ['Venda', 'Locação', 'Temporada'].map(function (f) { return '<option' + (G.fin === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select>' +
+      '<button class="btn" id="gsAtualizar">Atualizar</button></div>' +
+      '<p class="s">' + L.length + ' anúncio' + (L.length === 1 ? '' : 's') + ' neste filtro.</p>' + nav +
+      '<div class="lista-acessos"><div class="ordenar">Ordenar por: ' + COLS.map(function (c) { return '<button type="button" data-gs-ord="' + c[0] + '">' + c[1] + seta(c[0]) + '</button>'; }).join('') + '</div>' +
+      '<table class="ac"><thead><tr>' + COLS.map(function (c) { return '<th><button type="button" data-gs-ord="' + c[0] + '">' + c[1] + seta(c[0]) + '</button></th>'; }).join('') + '<th></th></tr></thead><tbody>' +
+      (linhas || '<tr><td colspan="7">Nenhum anúncio neste filtro.</td></tr>') + '</tbody></table></div>' + nav +
+      '<p class="s" style="margin-top:16px">' + VERSAO + '</p>';
+    var bu = main.querySelector('#gsBusca'), t = null;
+    bu.oninput = function () { clearTimeout(t); t = setTimeout(function () { G.q = bu.value; G.pg = 0; desenhar(main); var n = main.querySelector('#gsBusca'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+    main.querySelector('#gsFin').onchange = function (e) { G.fin = e.target.value; G.pg = 0; desenhar(main); };
+    main.querySelector('#gsAtualizar').onclick = function () { abrir(main, true); };
+    main.querySelectorAll('[data-gs-sit]').forEach(function (b) { b.onclick = function () { G.sit = b.dataset.gsSit; G.pg = 0; desenhar(main); }; });
+    main.querySelectorAll('[data-gs-ord]').forEach(function (b) { b.onclick = function () { var k = b.dataset.gsOrd; G.ordem = G.ordem.k === k ? { k: k, d: -G.ordem.d } : { k: k, d: k === 'valor' || k === 'atualizado_em' ? -1 : 1 }; G.pg = 0; desenhar(main); }; });
+    main.querySelectorAll('[data-gs-pg]').forEach(function (b) { b.onclick = function () { G.pg = Math.max(0, G.pg + Number(b.dataset.gsPg)); desenhar(main); window.scrollTo(0, 0); }; });
+    main.querySelectorAll('[data-gs-por]').forEach(function (s) { s.onchange = function () { G.por = Number(s.value); G.pg = 0; try { localStorage.setItem('gestaoSite.por', String(G.por)); } catch (e) { } desenhar(main); }; });
+    main.querySelectorAll('[data-gs-abre]').forEach(function (b) { b.onclick = function () { abrirImovel(main, b.dataset.gsAbre); }; });
+  }
+
+  /* ---------- edição de um imóvel ---------- */
+  async function abrirImovel(main, id) {
+    G.aberto = id; G.det = null; G.detErro = ''; G.conf = null; desenhar(main); window.scrollTo(0, 0);
+    try {
+      var r = await C.sb.rpc('site_gestao_ler', { p_doc: id });
+      if (r.error) throw new Error(r.error.message || 'o banco recusou');
+      if (!r.data || !r.data.ok) throw new Error('anúncio não encontrado na base');
+      G.det = r.data;
+    } catch (e) { G.detErro = 'Não foi possível abrir o anúncio: ' + (e && e.message || e); }
+    if (G.aberto === id) desenhar(main);
+  }
+
+  function opcoesAgenciador(atual) {
+    return '<option value="">Escolha o novo agenciador…</option><option value="vivere">Vivere (diretoria)</option>' +
+      G.corretores.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.nome === atual ? ' disabled' : '') + '>' + esc(c.nome) + (c.nome === atual ? ' (atual)' : '') + '</option>'; }).join('');
+  }
+
+  function desenharImovel(main) {
+    if (!G.det) {
+      main.innerHTML = '<div class="linha-acoes" style="margin-bottom:12px"><button class="btn" data-gs-volta>‹ Voltar à lista</button></div>' +
+        (G.detErro ? '<div class="msg erro">' + esc(G.detErro) + '</div>' : '<div class="vazio">Abrindo o anúncio…</div>');
+      main.querySelector('[data-gs-volta]').onclick = function () { fechar(main); };
+      return;
+    }
+    var im = G.det.imovel || {}, c = G.det.campos || {}, site = G.det.site || {};
+    var priv = numBR(c.privativa), dis = G.ocupado ? ' disabled' : '';
+    var hist = String(im.motivo_inativacao || '').split(' | ').filter(Boolean);
+    var capaH = site.capa && String(site.capa).indexOf(ORIGEM_FOTO) === 0 ? '<img src="' + esc(site.capa) + '" alt="Capa do anúncio">' : '<span class="gs-sem" aria-hidden="true">⌂</span>';
+    var campos = CAMPOS.map(function (f) {
+      var v = c[f[0]] == null ? '' : String(c[f[0]]);
+      var modo = f[2] === 'int' ? ' inputmode="numeric"' : f[2] === 'area' || f[2] === 'money' ? ' inputmode="decimal"' : '';
+      var lista = f[2] === 'simnao' ? ' list="gsSimNao"' : '';
+      return '<label>' + f[1] + '<input data-gs-campo="' + f[0] + '" value="' + esc(v) + '"' + modo + lista + dis + '></label>';
+    }).join('');
+    main.innerHTML =
+      '<div class="linha-acoes" style="margin-bottom:12px"><button class="btn" data-gs-volta>‹ Voltar à lista</button></div>' +
+      '<div class="gs-ed">' +
+      '<div class="cartao gs-cab">' + capaH + '<div><h2>' + esc(im.ref || G.det.id) + '</h2>' +
+        '<div class="s">' + esc([im.tipo, finDe(im), [im.bairro, im.cidade].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')) + '</div>' +
+        '<div style="margin-top:6px">' + sitHtml(im) + ' <span class="s">' + brl(im.valor) + (c.valor_m2 ? ' · R$ ' + esc(c.valor_m2) + '/m²' : '') + (site.fotos ? ' · ' + site.fotos + ' fotos' : '') + '</span></div>' +
+        '<div class="linha-acoes">' + (link(im.link_site) && im.ativo ? '<a class="btn" href="' + esc(link(im.link_site)) + '" target="_blank" rel="noopener noreferrer">Ver no site</a>' : '') +
+        '<button class="btn" data-gs-reler' + dis + '>Recarregar</button></div></div></div>' +
+      (G.erro ? '<div class="msg erro">' + esc(G.erro) + '</div>' : '') +
+
+      // situação
+      '<div class="cartao"><h3>Situação no site</h3>' +
+        (im.ativo ? '<p class="s" style="margin:0 0 8px">O anúncio está no site. Para tirar (vendido, alugado, proprietário desistiu…), diga o motivo.</p>' +
+          '<div class="gs-lin"><label class="inteira">Motivo de tirar do site (obrigatório)<input id="gsMotTirar" placeholder="Ex.: vendido pela Vivere em 28/11"' + dis + '></label></div>' +
+          '<div class="linha-acoes" style="margin-top:10px"><button class="btn" data-gs-sitacao="tirar"' + dis + '>Tirar do site</button></div>'
+        : '<p class="s" style="margin:0 0 8px">O anúncio está fora do site' + (im.inativado_em ? ' desde ' + dataBR(im.inativado_em) : '') + '.</p>' +
+          '<div class="gs-lin"><label class="inteira">Motivo de voltar (opcional)<input id="gsMotVoltar" placeholder="Ex.: proprietário reativou a venda"' + dis + '></label></div>' +
+          '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" data-gs-sitacao="voltar"' + dis + '>Voltar ao site</button></div>') +
+        (hist.length ? '<p class="gs-hist">Histórico: ' + hist.slice(-3).map(esc).join(' · ') + '</p>' : '') + confHtml('situacao') + '</div>' +
+
+      // valor
+      '<div class="cartao"><h3>Valor</h3><div class="gs-valor">' +
+        '<label class="gs-lin" style="margin:0;display:block"><span style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px">Novo valor (R$)</span><input id="gsValor" inputmode="decimal" value="' + esc(im.valor == null ? '' : Number(im.valor).toLocaleString('pt-BR')) + '"' + dis + '></label>' +
+        '<div class="s">Valor do m² hoje: <b>' + (c.valor_m2 ? 'R$ ' + esc(c.valor_m2) : '—') + '</b><br><span id="gsM2Novo">' + (priv > 0 ? 'Área privativa ' + esc(c.privativa) + ' m²' : '⚠️ Sem área privativa na ficha: o valor do m² não muda.') + '</span></div></div>' +
+        '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" data-gs-valor' + dis + '>Salvar o valor</button></div>' + confHtml('valor') + '</div>' +
+
+      // agenciador
+      '<div class="cartao"><h3>Agenciador</h3><p class="s" style="margin:0 0 4px">Hoje: <b>' + esc(im.corretor || 'sem agenciador') + '</b>. A troca vale no site, na Vivian, nos painéis e no HUB.</p>' +
+        '<div class="gs-lin"><label>Novo agenciador<select id="gsAgDest"' + dis + '>' + opcoesAgenciador(im.corretor) + '</select></label>' +
+        '<label>Motivo<select id="gsAgMot"' + dis + '>' + MOTIVO_AG.map(function (m) { return '<option value="' + m[0] + '">' + m[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="inteira">Observação (opcional)<input id="gsAgObs" placeholder="Ex.: a Kamilly assumiu o agenciamento"' + dis + '></label></div>' +
+        '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" data-gs-ag' + dis + '>Trocar o agenciador</button></div>' + confHtml('agenciador') + '</div>' +
+
+      // dados
+      '<div class="cartao"><h3>Dados do anúncio</h3><div class="gs-campos">' + campos + '</div>' +
+        '<datalist id="gsSimNao"><option value="Sim"><option value="Não"></datalist>' +
+        '<div class="gs-barra"><b style="font-size:14px">Descrição</b><button type="button" class="btn" data-gs-negrito title="Negrito (Ctrl+B)"' + dis + '><b>N</b> Negrito</button>' +
+        '<span class="s">Enter abre um parágrafo novo.</span></div>' +
+        '<div class="gs-desc" id="gsDesc" contenteditable="' + (G.ocupado ? 'false' : 'true') + '" role="textbox" aria-multiline="true" aria-label="Descrição do anúncio">' + limparHtml(c.descricao) + '</div>' +
+        '<div class="gs-lin">' + SEO.map(function (s) {
+          var v = c[s[0]] == null ? '' : String(c[s[0]]);
+          return s[0] === 'seo_description' ? '<label class="inteira">' + s[1] + '<textarea data-gs-campo="' + s[0] + '" rows="2"' + dis + '>' + esc(v) + '</textarea></label>' : '<label class="inteira">' + s[1] + '<input data-gs-campo="' + s[0] + '" value="' + esc(v) + '"' + dis + '></label>';
+        }).join('') + '<label class="inteira">Observação da alteração (opcional)<input id="gsDadosObs" placeholder="Ex.: corretor informou o condomínio novo"' + dis + '></label></div>' +
+        '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" data-gs-dados' + dis + '>Revisar e salvar os dados</button></div>' + confHtml('dados') + '</div>' +
+      '</div>';
+    ligarImovel(main);
+    encher(main);
+  }
+
+  // confirmação no próprio cartão (sem janela do navegador): o antes → depois e os botões
+  function confHtml(onde) {
+    if (!G.conf || G.conf.onde !== onde) return '';
+    var dis = G.ocupado ? ' disabled' : '';
+    return '<div class="gs-conf" role="alert"><b>Confira antes de salvar</b><ul>' + G.conf.linhas.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ul>' +
+      '<div class="linha-acoes"><button class="btn pri" data-gs-confirma' + dis + '>' + (G.ocupado ? 'Salvando…' : 'Confirmar e salvar') + '</button><button class="btn" data-gs-cancela' + dis + '>Cancelar</button></div></div>';
+  }
+
+  function ligarImovel(main) {
+    main.querySelector('[data-gs-volta]').onclick = function () { fechar(main); };
+    var rl = main.querySelector('[data-gs-reler]'); if (rl) rl.onclick = function () { abrirImovel(main, G.aberto); };
+    var im = G.det.imovel || {}, c = G.det.campos || {};
+    // valor: prévia do m² novo
+    var iv = main.querySelector('#gsValor'), m2 = main.querySelector('#gsM2Novo'), priv = numBR(c.privativa);
+    if (iv && m2 && priv > 0) iv.oninput = function () { var n = numBR(iv.value); m2.innerHTML = 'Área privativa ' + esc(c.privativa) + ' m² · novo valor do m²: <b>' + (n > 0 ? 'R$ ' + fmt2(n / priv) : '—') + '</b>'; };
+    // marcar o que mudou
+    main.querySelectorAll('[data-gs-campo]').forEach(function (el) {
+      el.addEventListener('input', function () { el.classList.toggle('mudou', String(el.value).trim() !== String(c[el.dataset.gsCampo] == null ? '' : c[el.dataset.gsCampo]).trim()); });
+    });
+    var de = main.querySelector('#gsDesc');
+    if (de) {
+      try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { }
+      de.addEventListener('input', function () { de.classList.toggle('mudou', !mesmoTexto(de.innerHTML, c.descricao)); });
+      de.addEventListener('paste', function (e) { // colar só como texto, sem formatação de outro lugar
+        var t = (e.clipboardData || window.clipboardData).getData('text/plain'); if (t == null) return;
+        e.preventDefault(); try { document.execCommand('insertText', false, t); } catch (x) { }
+      });
+    }
+    var ng = main.querySelector('[data-gs-negrito]'); if (ng) ng.onmousedown = function (e) { e.preventDefault(); try { document.execCommand('bold'); } catch (x) { } if (de) de.dispatchEvent(new Event('input')); };
+
+    var st = main.querySelector('[data-gs-sitacao]');
+    if (st) st.onclick = function () {
+      if (st.dataset.gsSitacao === 'tirar') {
+        var m = main.querySelector('#gsMotTirar').value.trim();
+        if (m.length < 3) { C.toast('Escreva o motivo de tirar do site.'); main.querySelector('#gsMotTirar').focus(); return; }
+        pedir(main, 'situacao', ['<b>Tirar do site</b> o ' + esc(im.ref) + '.', 'Motivo: ' + esc(m)], { ativo: false }, m);
+      } else {
+        var mv = main.querySelector('#gsMotVoltar').value.trim();
+        pedir(main, 'situacao', ['<b>Voltar ao site</b> o ' + esc(im.ref) + '.', mv ? 'Motivo: ' + esc(mv) : 'Sem motivo informado.'], { ativo: true }, mv || 'reativado pela diretoria no app');
+      }
+    };
+    var bv = main.querySelector('[data-gs-valor]');
+    if (bv) bv.onclick = function () {
+      var n = numBR(iv.value);
+      if (!(n > 0)) { C.toast('Valor inválido. Use só números, ex.: 1.850.000'); iv.focus(); return; }
+      if (Number(im.valor) === n) { C.toast('O valor já é este no site.'); return; }
+      pedir(main, 'valor', ['Valor: ' + brl(im.valor) + ' → <b>' + brl(n) + '</b>',
+        priv > 0 ? 'Valor do m²: ' + (c.valor_m2 ? 'R$ ' + esc(c.valor_m2) : '—') + ' → <b>R$ ' + fmt2(n / priv) + '</b>' : '⚠️ Sem área privativa: o valor do m² não muda.'], { valor: n }, null);
+    };
+    var ba = main.querySelector('[data-gs-ag]');
+    if (ba) ba.onclick = function () {
+      var d = main.querySelector('#gsAgDest'), mo = main.querySelector('#gsAgMot'), ob = main.querySelector('#gsAgObs').value.trim();
+      if (!d.value) { C.toast('Escolha o novo agenciador.'); d.focus(); return; }
+      var nomeNovo = d.options[d.selectedIndex].text;
+      pedir(main, 'agenciador', ['Agenciador: ' + esc(im.corretor || 'sem agenciador') + ' → <b>' + esc(nomeNovo) + '</b>', 'Motivo: ' + esc(mo.options[mo.selectedIndex].text) + (ob ? ' · ' + esc(ob) : '')],
+        { agenciador: { destino: d.value, motivo: mo.value } }, ob || null);
+    };
+    var bd = main.querySelector('[data-gs-dados]');
+    if (bd) bd.onclick = function () {
+      var mud = {}, linhas = [], erro = '';
+      main.querySelectorAll('[data-gs-campo]').forEach(function (el) {
+        var k = el.dataset.gsCampo, antes = c[k] == null ? '' : String(c[k]), v = String(el.value).trim();
+        if (v === antes.trim()) return;
+        var f = CAMPOS.find(function (x) { return x[0] === k; }), tipo = f ? f[2] : 'text', rot = f ? f[1] : (SEO.find(function (s) { return s[0] === k; }) || [k, k])[1];
+        if (v && (tipo === 'int')) { var n = numBR(v); if (!(n >= 0) || Math.round(n) !== n) { erro = rot + ': use um número inteiro.'; return; } v = String(n); }
+        if (v && (tipo === 'area' || tipo === 'money')) { var nm = numBR(v); if (!(nm >= 0)) { erro = rot + ': número inválido.'; return; } v = fmt2(nm); }
+        if (v === antes.trim()) return;
+        mud[k] = v; linhas.push(esc(rot) + ': ' + (antes ? esc(antes) : '—') + ' → <b>' + (v ? esc(v) : '(vazio)') + '</b>');
+      });
+      if (erro) { C.toast(erro); return; }
+      if (de && !mesmoTexto(de.innerHTML, c.descricao)) {
+        var nova = limparHtml(de.innerHTML);
+        if (!nova.replace(/<[^>]+>|\s/g, '')) { C.toast('A descrição não pode ficar vazia.'); return; }
+        mud.descricao = nova; linhas.push('Descrição: <b>alterada</b> (' + nova.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().length + ' caracteres)');
+      }
+      if (!linhas.length) { C.toast('Nada mudou nos dados.'); return; }
+      if (mud.privativa && Number(im.valor) > 0) { var p = numBR(mud.privativa); if (p > 0) linhas.push('Valor do m² recalculado: <b>R$ ' + fmt2(Number(im.valor) / p) + '</b>'); }
+      var ob = main.querySelector('#gsDadosObs').value.trim();
+      if (ob) linhas.push('Observação: ' + esc(ob));
+      pedir(main, 'dados', linhas, { campos: mud }, ob || null);
+    };
+    var bc = main.querySelector('[data-gs-confirma]'); if (bc) bc.onclick = function () { gravar(main); };
+    var bx = main.querySelector('[data-gs-cancela]'); if (bx) bx.onclick = function () { G.conf = null; desenhar(main); };
+  }
+
+  // guarda o que foi digitado (campos e descrição) para a confirmação não apagar nada da tela
+  function rascunho(main) {
+    var r = {};
+    main.querySelectorAll('input[id],select[id],textarea[id],[data-gs-campo]').forEach(function (el) { r[el.id || ('c:' + el.dataset.gsCampo)] = el.value; });
+    var de = main.querySelector('#gsDesc'); if (de) r.desc = de.innerHTML;
+    return r;
+  }
+  function restaurar(main, r) {
+    if (!r) return;
+    main.querySelectorAll('input[id],select[id],textarea[id],[data-gs-campo]').forEach(function (el) {
+      var k = el.id || ('c:' + el.dataset.gsCampo); if (k in r && el.value !== r[k]) { el.value = r[k]; el.dispatchEvent(new Event('input')); }
+    });
+    var de = main.querySelector('#gsDesc'); if (de && 'desc' in r && de.innerHTML !== r.desc) { de.innerHTML = r.desc; de.dispatchEvent(new Event('input')); }
+  }
+
+  function pedir(main, onde, linhas, mud, motivo) {
+    var r = rascunho(main);
+    G.conf = { onde: onde, linhas: linhas, mud: mud, motivo: motivo, rascunho: r };
+    desenhar(main); restaurar(main, r);
+    var box = main.querySelector('.gs-conf'); if (box) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  var MSG = { motivo_obrigatorio_para_tirar_do_site: 'Escreva o motivo de tirar do site.', valor_invalido: 'Valor inválido.',
+    campo_nao_permitido: 'Esse campo não pode ser mudado por aqui.', campo_da_ficha_nao_permitido: 'Esse campo da ficha não pode ser mudado por aqui.',
+    imovel_nao_encontrado: 'O anúncio não foi encontrado na base.', agenciador_recusado: 'A troca do agenciador foi recusada.', nada_a_mudar: 'Nada a mudar.' };
+
+  async function gravar(main) {
+    if (!G.conf || G.ocupado) return;
+    var cf = G.conf, r0 = cf.rascunho; G.ocupado = cf.onde; G.erro = ''; desenhar(main); restaurar(main, r0);
+    try {
+      var r = await C.sb.rpc('site_gestao_aplicar', { p_doc: G.aberto, p_mud: cf.mud, p_motivo: cf.motivo });
+      if (r.error) throw new Error(r.error.message || 'o banco recusou');
+      if (!r.data || !r.data.ok) throw new Error((r.data && (MSG[r.data.motivo] || r.data.motivo)) + (r.data && r.data.erro ? ' (' + r.data.erro + ')' : '') || 'o banco recusou');
+      G.conf = null; G.ocupado = '';
+      C.toast('Salvo. O site se atualiza em 5 a 10 minutos.');
+      await abrirImovel(main, G.aberto);
+      atualizarItem();
+    } catch (e) {
+      G.ocupado = ''; G.erro = 'Não foi possível salvar: ' + (e && e.message || e); desenhar(main); restaurar(main, r0);
+    }
+  }
+  function atualizarItem() { // a lista reflete a mudança sem reler tudo
+    if (!G.det) return;
+    var im = G.det.imovel || {}, x = G.itens.find(function (i) { return i.id === G.det.id; }); if (!x) return;
+    x.valor = im.valor; x.ativo = !!im.ativo; x.corretor = im.corretor; x.link_site = im.link_site; x.atualizado_em = im.atualizado_em;
+    if (G.det.campos) { x.edificio = G.det.campos.edificio; x.privativa = G.det.campos.privativa; x.dormitorios = G.det.campos.dormitorios; }
+  }
+
+  // grade dos campos sem buraco no fim da linha: o último campo estica até a borda
+  function encher(main) {
+    main.querySelectorAll('.gs-campos').forEach(function (g) {
+      var k = g.children, cols = getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+      for (var i = 0; i < k.length; i++) k[i].style.gridColumn = '';
+      var sobra = k.length % cols; if (sobra && k.length) k[k.length - 1].style.gridColumn = 'span ' + (cols - sobra + 1);
+    });
+  }
+  var tRes = null;
+  window.addEventListener('resize', function () { clearTimeout(tRes); tRes = setTimeout(function () { if (G.main && G.aberto && document.body.contains(G.main)) encher(G.main); }, 150); });
+
+  function fechar(main) { G.aberto = ''; G.det = null; G.conf = null; G.erro = ''; desenhar(main); }
+
+  function desenhar(main) {
+    C.titulo('Site'); estilo(); G.main = main;
+    if (G.aberto) return desenharImovel(main);
+    if (!G.carregado) {
+      main.innerHTML = G.erro ? '<div class="msg erro">' + esc(G.erro) + '</div><button class="btn" id="gsDeNovo">Tentar de novo</button>' : '<div class="vazio">Carregando os anúncios…</div>';
+      var b = main.querySelector('#gsDeNovo'); if (b) b.onclick = function () { abrir(main, true); };
+      return;
+    }
+    desenharLista(main, G.links || '');
+  }
+
+  async function abrir(main, recarregar) {
+    if (recarregar || !G.carregado) { G.carregado = false; desenhar(main); await carregar(); }
+    desenhar(main);
+  }
+
+  window.GESTAOSITE = {
+    versao: VERSAO,
+    pode: function (eu) { return !!eu && eu.ativo && (eu.papel === 'gestor' || eu.papel === 'diretor'); }, // quem manda é o banco
+    tela: function (main, ctx, links) { C = ctx; G.links = links || ''; if (G.aberto && !G.det) G.aberto = ''; abrir(main); },
+    sair: function () { G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; G.capas = {}; }
+  };
+})();
