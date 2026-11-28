@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-11-28.5'; // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-11-28.6'; // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null, capas: {} };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -627,7 +627,9 @@
     desenhar(main);
     var et = E.sit && E.sit.etapa;
     pararPoll();
-    if (et && ['aguardando_ok', 'publicado', 'erro', 'parado', 'cancelado'].indexOf(et) < 0) E.tPoll = setTimeout(function () { if (E.aberto && E.lote === lote && document.body.contains(main)) lerLote(main); }, 6000);
+    if (!E.pollDesde || E.pollLote !== lote) { E.pollDesde = Date.now(); E.pollLote = lote; }
+    var vivo = function () { return E.aberto && E.lote === lote && !!main.querySelector('.gs-est[data-lote="' + lote + '"]') && Date.now() - E.pollDesde < 1800000; };
+    if (et && ['aguardando_ok', 'publicado', 'erro', 'parado', 'cancelado'].indexOf(et) < 0) E.tPoll = setTimeout(function () { if (vivo()) lerLote(main); }, 6000);
   }
   function desenharEstudio(main) {
     var volta = '<div class="linha-acoes" style="margin-bottom:12px"><button class="btn" data-gs-evolta>‹ ' + (E.lote ? 'Pranchas do estúdio' : 'Voltar à lista') + '</button></div>';
@@ -646,13 +648,14 @@
       var s = E.sit, et = s && s.etapa, dis = E.ocupado ? ' disabled' : '';
       var pr = s && s.prancha && s.prancha.url && /^https:\/\/jucnlzznbwjthlqqgdlz\.supabase\.co\//.test(s.prancha.url) ? s.prancha : null;
       var andamento = et && ['aguardando_ok', 'publicado', 'erro', 'parado', 'cancelado'].indexOf(et) < 0;
-      main.innerHTML = volta + '<div class="cartao gs-est"><h3>' + (s ? esc(s.ref) : 'Prancha') + ' · ' + esc(ETAPA[et] || et || 'carregando') + (andamento ? ' <span class="s">(atualiza sozinho)</span>' : '') + '</h3>' + topo +
+      main.innerHTML = volta + '<div class="cartao gs-est" data-lote="' + esc(E.lote) + '"><h3>' + (s ? esc(s.ref) : 'Prancha') + ' · ' + esc(ETAPA[et] || et || 'carregando') + (andamento ? ' <span class="s">(atualiza sozinho)</span>' : '') + '</h3>' + topo +
         (s && s.origem === 'cadastro' && s.direto ? '<p class="s" style="margin:0 0 8px">Cadastro novo: o estúdio publica sozinho depois de conferir a capa. Aqui você confere e pede ajuste pelo número.</p>' : '') +
         (s && s.origem === 'app' ? '<p class="s" style="margin:0 0 8px">Ao aprovar, estas fotos <b>substituem todas</b> as do anúncio; as antigas ficam guardadas no arquivo.</p>' : '') +
         (pr ? '<a href="' + esc(pr.url) + '" target="_blank" rel="noopener noreferrer"><img class="gs-prancha" src="' + esc(pr.url) + '" alt="Prancha numerada das fotos"></a>' + (pr.legenda ? '<pre class="gs-leg">' + esc(pr.legenda) + '</pre>' : '') : (s ? '<div class="vazio">' + (andamento ? 'O estúdio está trabalhando: ' + esc(ETAPA[et] || et) + '…' : 'Sem prancha ainda.') + '</div>' : '<div class="vazio">Carregando a prancha…</div>')) +
-        (et === 'aguardando_ok' ? '<div class="gs-lin"><label class="inteira">Pedir ajuste pelo número (ex.: "3 mais clara", "tira a 2", "capa a 7", "tira o balde da 5")<input id="gsAjTxt" maxlength="300"' + dis + '></label></div>' +
+        (et === 'aguardando_ok' ? '<div class="gs-lin"><label class="inteira">Pedir ajuste pelo número (ex.: "3 mais clara", "tira a 2", "capa a 7", "tira o balde da 5")<input id="gsAjTxt" maxlength="300" value="' + esc(E.ajTxt || '') + '"' + dis + '></label></div>' +
           '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" data-gs-eaprovar' + dis + '>' + (E.ocupado === 'aprovar' ? 'Aprovando…' : 'Aprovar e publicar') + '</button><button class="btn" data-gs-eajuste' + dis + '>' + (E.ocupado === 'ajuste' ? 'Enviando… ' + esc(E.prog) : 'Pedir ajuste') + '</button>' +
-          (s && s.origem === 'app' ? '<button class="btn" data-gs-ecancelar' + dis + '>Cancelar</button>' : '') + '</div>' : '') +
+          '</div>' : '') +
+        (s && s.origem === 'app' && !s.aprovado_por && ['publicar', 'publicando', 'publicado', 'cancelado'].indexOf(et) < 0 ? '<div class="linha-acoes" style="margin-top:10px"><button class="btn" data-gs-ecancelar' + dis + '>Cancelar este envio ao estúdio</button></div>' : '') +
         (et === 'publicado' ? '<p class="s" style="margin-top:10px">✅ Publicado no site' + (s.aprovado_por ? ' · aprovado por ' + esc(s.aprovado_por) : '') + '. O site se atualiza em 5 a 10 minutos.</p>' : '') +
         (s && s.registro && s.registro.length ? '<details style="margin-top:10px"><summary class="s">Histórico do estúdio</summary><ul class="gs-hist">' + s.registro.map(function (r) { return '<li>' + esc((r.em || '').slice(11, 16)) + ' · ' + esc(r.o_que || '') + '</li>'; }).join('') + '</ul></details>' : '') +
         '</div>';
@@ -660,7 +663,8 @@
     ligarEstudio(main);
   }
   function ligarEstudio(main) {
-    var v = main.querySelector('[data-gs-evolta]'); if (v) v.onclick = function () { pararPoll(); if (E.lote) { E.lote = ''; E.sit = null; abrirEstudio(main); } else { E.aberto = false; desenhar(main); } };
+    var tx = main.querySelector('#gsAjTxt'); if (tx) tx.oninput = function () { E.ajTxt = tx.value; };
+    var v = main.querySelector('[data-gs-evolta]'); if (v) v.onclick = function () { pararPoll(); E.ajTxt = ''; if (E.lote) { E.lote = ''; E.sit = null; abrirEstudio(main); } else { E.aberto = false; desenhar(main); } };
     main.querySelectorAll('[data-gs-elote]').forEach(function (b) { b.onclick = function () { abrirEstudio(main, b.dataset.gsElote); }; });
     var ap = main.querySelector('[data-gs-eaprovar]'); if (ap) ap.onclick = async function () {
       if (E.ocupado) return; E.ocupado = 'aprovar'; E.erro = ''; desenhar(main);
@@ -677,7 +681,7 @@
         while (Date.now() < fim) { await new Promise(function (ok) { setTimeout(ok, 2500); }); var q = await rpcEst('resposta', { pedido: d.pedido }); if (q.pronto) { resp = q.conteudo || {}; break; } }
         if (!resp) throw new Error('o estúdio demorou para responder; confira em instantes');
         if (resp.ok === false) throw new Error(resp.erro || 'o estúdio não entendeu; diga de outro jeito, pelo número da foto');
-        E.msg = (resp.resposta || 'Ajustando.') + ' A prancha nova aparece aqui em instantes.';
+        E.msg = (resp.resposta || 'Ajustando.') + ' A prancha nova aparece aqui em instantes.'; E.ajTxt = '';
       } catch (e) { E.erro = 'Ajuste: ' + (e && e.message || e); }
       E.ocupado = ''; lerLote(main);
       void antes;
@@ -693,8 +697,9 @@
     if (F.ocupado || !arquivos.length) return;
     if (arquivos.length > 20) { F.erro = 'Pelo estúdio vão até 20 fotos por vez.'; redesenharFotos(main); return; }
     F.ocupado = 'enviar'; F.erro = ''; F.msg = ''; F.prog = 'Abrindo o lote no estúdio…'; redesenharFotos(main);
+    var lote = '';
     try {
-      var d = await rpcEst('iniciar', { ref: F.ref, n: arquivos.length });
+      var d = await rpcEst('iniciar', { ref: F.ref, n: arquivos.length }); lote = d.lote_id;
       for (var i = 0; i < arquivos.length; i++) {
         F.prog = 'Enviando ao estúdio ' + (i + 1) + ' de ' + arquivos.length + '…'; redesenharFotos(main);
         var jpg = await paraJpeg(arquivos[i]), u = await rpcEst('subir_url', { lote_id: d.lote_id, arquivo: d.arquivos[i] });
@@ -704,10 +709,13 @@
       }
       F.prog = 'Ligando a esteira do estúdio…'; redesenharFotos(main);
       await rpcEst('rodar', { lote_id: d.lote_id });
-      F.ocupado = ''; F.msg = 'Fotos no estúdio. A prancha fica pronta em alguns minutos; acompanhe em Estúdio · pranchas.'; redesenharFotos(main);
+      F.ocupado = ''; F.msg = 'Fotos no estúdio. A prancha fica pronta em alguns minutos; acompanhe em Estúdio · pranchas.' + (d.espelho ? ' Atenção: o estúdio muda só o anúncio principal; o de locação deste imóvel fica com as fotos de hoje.' : ''); redesenharFotos(main);
       C.toast('Fotos enviadas ao estúdio.');
       abrirEstudio(main, d.lote_id);
-    } catch (e) { F.ocupado = ''; F.erro = 'Estúdio: ' + (e && e.message || e); redesenharFotos(main); }
+    } catch (e) {
+      if (lote) { try { await rpcEst('cancelar', { lote_id: lote }); } catch (x) { } }
+      F.ocupado = ''; F.arquivos = arquivos; F.erro = 'Estúdio: ' + (e && e.message || e) + '. As fotos escolhidas continuam aqui para tentar de novo.'; redesenharFotos(main);
+    }
   }
 
   function fechar(main) { G.aberto = ''; G.det = null; G.conf = null; G.erro = ''; desenhar(main); }
