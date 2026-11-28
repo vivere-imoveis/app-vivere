@@ -8,9 +8,9 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-11-28.6'; // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-11-28.7'; // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
-    ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null, capas: {} };
+    ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
   try { var p0 = Number(localStorage.getItem('gestaoSite.por')); if (p0 === 50 || p0 === 100) G.por = p0; } catch (e) { }
 
@@ -122,21 +122,21 @@
       var r = await C.sb.rpc('site_gestao_listar');
       if (r.error) throw new Error(r.error.message || 'o banco recusou');
       G.itens = (r.data && r.data.itens) || []; G.corretores = (r.data && r.data.corretores) || []; G.carregado = true;
-      carregarCapas();
     } catch (e) { G.erro = 'Não foi possível carregar os anúncios: ' + (e && e.message || e); }
   }
   var ORIGEM_FOTO = 'https://jucnlzznbwjthlqqgdlz.supabase.co/storage/';
-  async function carregarCapas() {
-    try {
-      var r = await C.sb.from('site_imoveis').select('codigo,capa:fotos->0->>url').range(0, 4999);
-      if (r.error) return;
-      (r.data || []).forEach(function (x) { if (x.capa && String(x.capa).indexOf(ORIGEM_FOTO) === 0) G.capas[String(x.codigo).toUpperCase()] = x.capa; });
-      if (G.main && !G.aberto) desenhar(G.main);
-    } catch (e) { }
+  var FOTO_OBJ = ORIGEM_FOTO + 'v1/object/public/imoveis/', FOTO_MINI = ORIGEM_FOTO + 'v1/render/image/public/imoveis/';
+  function capa(x, cls) {
+    var n = x && x.capa ? String(x.capa).split('/').map(encodeURIComponent).join('/') : '';
+    return n ? '<img class="' + cls + '" src="' + esc(FOTO_MINI + n + '?width=160&height=120&resize=cover&quality=60') + '" data-orig="' + esc(FOTO_OBJ + n) + '" alt="" loading="lazy" decoding="async">'
+      : '<span class="' + cls + '" aria-hidden="true">⌂</span>';
   }
-  function capa(ref, cls) {
-    var u = G.capas[String(ref || '').toUpperCase()];
-    return u ? '<img class="' + cls + '" src="' + esc(u) + '" alt="" loading="lazy" decoding="async">' : '<span class="' + cls + '" aria-hidden="true">⌂</span>';
+  function miniaturaReserva(main) {
+    if (main.__gsMini) return; main.__gsMini = true;
+    main.addEventListener('error', function (ev) {
+      var t = ev.target;
+      if (t && t.tagName === 'IMG' && t.dataset && t.dataset.orig && t.src !== t.dataset.orig) { var o = t.dataset.orig; t.removeAttribute('data-orig'); t.src = o; }
+    }, true);
   }
 
   /* ---------- lista ---------- */
@@ -174,7 +174,7 @@
       '<label class="s gs-por">Por página <select data-gs-por>' + [50, 100].map(function (n) { return '<option' + (G.por === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label></div>' : '';
     var linhas = L.slice(G.pg * G.por, (G.pg + 1) * G.por).map(function (x) {
       var sub = [x.tipo, finDe(x)].filter(Boolean).join(' · ');
-      return '<tr' + (x.ativo ? '' : ' class="desligado"') + '><td class="c-nome"><div class="gs-nome">' + capa(x.ref, 'gs-th') + '<div><b>' + esc(x.ref || x.id) + '</b><span class="s">' + esc(sub) + '</span></div></div></td>' +
+      return '<tr' + (x.ativo ? '' : ' class="desligado"') + '><td class="c-nome"><div class="gs-nome">' + capa(x, 'gs-th') + '<div><b>' + esc(x.ref || x.id) + '</b><span class="s">' + esc(sub) + '</span></div></div></td>' +
         '<td data-r="Bairro">' + esc([x.bairro, x.cidade].filter(Boolean).join(' · ') || '—') + (x.edificio ? '<span class="s" style="display:block">' + esc(x.edificio) + '</span>' : '') + '</td>' +
         '<td data-r="Valor" class="num">' + brl(x.valor) + '</td><td data-r="Agenciador">' + esc(x.corretor || '—') + '</td>' +
         '<td data-r="Situação">' + sitHtml(x) + '</td><td data-r="Atualizado">' + (dataBR(x.atualizado_em) || '—') + '</td>' +
@@ -740,7 +740,7 @@
   window.GESTAOSITE = {
     versao: VERSAO,
     pode: function (eu) { return !!eu && eu.ativo && (eu.papel === 'gestor' || eu.papel === 'diretor'); }, // quem manda é o banco
-    tela: function (main, ctx, links) { C = ctx; G.links = links || ''; if (G.aberto && !G.det) G.aberto = ''; abrir(main); },
-    sair: function () { F = null; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; G.capas = {}; }
+    tela: function (main, ctx, links) { C = ctx; G.links = links || ''; if (G.aberto && !G.det) G.aberto = ''; miniaturaReserva(main); abrir(main); },
+    sair: function () { F = null; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
   };
 })();
