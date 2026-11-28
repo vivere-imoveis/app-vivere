@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-11-28.3'; // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-11-28.4'; // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null, capas: {} };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -241,7 +241,7 @@
   }
   async function carregarFotos(main) {
     var ref = G.det && G.det.imovel && G.det.imovel.ref; if (!ref) return;
-    F = { ref: ref, lista: [], ordem: [], sai: {}, carregando: true, erro: '', msg: F && F.ref === ref ? F.msg : '', ocupado: '', prog: '' };
+    F = { ref: ref, lista: [], ordem: [], sai: {}, carregando: true, erro: '', msg: F && F.ref === ref ? F.msg : '', ocupado: '', prog: '', arquivos: [], ajuste: F && F.ref === ref ? F.ajuste !== false : true };
     redesenharFotos(main);
     try {
       var d = await rpcFotos('listar');
@@ -273,10 +273,11 @@
       (mudou ? '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" data-gs-fsalvar' + dis + '>' + (F.ocupado === 'salvar' ? 'Salvando… ' + esc(F.prog) : 'Salvar ordem e remoções') + '</button><button class="btn" data-gs-fdesfaz' + dis + '>Desfazer</button></div>' : '') +
       '<div class="gs-envio"><b style="font-size:14px">Enviar fotos novas</b>' +
       '<label class="gs-arq">Escolher fotos<input type="file" accept="image/*" multiple data-gs-arquivos' + dis + '></label>' +
-      '<label class="gs-chk"><input type="checkbox" data-gs-ajuste checked' + dis + '> Ajuste automático de cor (desmarque se a foto já foi editada)</label>' +
-      '<span class="s" data-gs-escolhidas>' + (F.ocupado === 'enviar' ? esc(F.prog) : 'Entram no fim da lista; depois é só reordenar.') + '</span>' +
-      '<button class="btn pri" data-gs-fenviar disabled>Enviar</button></div></div>';
+      '<label class="gs-chk"><input type="checkbox" data-gs-ajuste' + (F.ajuste !== false ? ' checked' : '') + dis + '> Ajuste automático de cor (desmarque se a foto já foi editada)</label>' +
+      '<span class="s" data-gs-escolhidas>' + (F.ocupado === 'enviar' ? esc(F.prog) : escolhidasTxt()) + '</span>' +
+      '<button class="btn pri" data-gs-fenviar' + (F.arquivos.length && !F.ocupado ? '' : ' disabled') + '>Enviar</button></div></div>';
   }
+  function escolhidasTxt() { var n = F.arquivos.length; return n ? n + ' foto' + (n === 1 ? '' : 's') + ' escolhida' + (n === 1 ? '' : 's') + '.' : 'Entram no fim da lista; depois é só reordenar.'; }
   function redesenharFotos(main) {
     var box = main.querySelector('#gsFotos'); if (!box || !G.aberto) return;
     var tmp = document.createElement('div'); tmp.innerHTML = fotosHtml(); box.replaceWith(tmp.firstChild); ligarFotos(main);
@@ -294,10 +295,11 @@
     var sv = box.querySelector('[data-gs-fsalvar]'); if (sv) sv.onclick = function () { salvarFotos(main); };
     var arq = box.querySelector('[data-gs-arquivos]'), env = box.querySelector('[data-gs-fenviar]'), info = box.querySelector('[data-gs-escolhidas]');
     if (arq) arq.onchange = function () {
-      var n = arq.files ? arq.files.length : 0; if (env) env.disabled = !n || !!F.ocupado;
-      if (info && !F.ocupado) info.textContent = n ? n + ' foto' + (n === 1 ? '' : 's') + ' escolhida' + (n === 1 ? '' : 's') + '.' : 'Entram no fim da lista; depois é só reordenar.';
+      F.arquivos = Array.prototype.slice.call(arq.files || []); if (env) env.disabled = !F.arquivos.length || !!F.ocupado;
+      if (info && !F.ocupado) info.textContent = escolhidasTxt();
     };
-    if (env) env.onclick = function () { var aj = box.querySelector('[data-gs-ajuste]'); enviarFotos(main, Array.prototype.slice.call(arq.files || []), !!(aj && aj.checked)); };
+    var aj = box.querySelector('[data-gs-ajuste]'); if (aj) aj.onchange = function () { F.ajuste = aj.checked; };
+    if (env) env.onclick = function () { var L = F.arquivos.slice(); F.arquivos = []; enviarFotos(main, L, F.ajuste !== false); };
   }
   async function salvarFotos(main) {
     if (F.ocupado || !fotosMudou()) return;
@@ -306,10 +308,11 @@
     F.ocupado = 'salvar'; F.erro = ''; F.msg = ''; F.prog = ''; redesenharFotos(main);
     try {
       if (sai.length) { F.prog = '(tirando ' + sai.length + ')'; redesenharFotos(main); conferir(await esperar((await rpcFotos('remover', { nomes: sai })).ids)); }
-      if (mudaOrdem && ordem.length) { F.prog = '(reordenando)'; redesenharFotos(main); conferir(await esperar((await rpcFotos('ordenar', { ordem: ordem })).ids)); }
+      var ign = false;
+      if (mudaOrdem && ordem.length) { F.prog = '(reordenando)'; redesenharFotos(main); var o = await rpcFotos('ordenar', { ordem: ordem }); ign = !!o.espelho_ignorado; conferir(await esperar(o.ids)); }
       await rpcFotos('avisar');
       F.ocupado = ''; await carregarFotos(main);
-      F.msg = 'Fotos salvas. O site se atualiza em 5 a 10 minutos.' + (sai.length ? ' As fotos tiradas ficam guardadas no arquivo (nada se apaga).' : ''); redesenharFotos(main);
+      F.msg = 'Fotos salvas. O site se atualiza em 5 a 10 minutos.' + (sai.length ? ' As fotos tiradas ficam guardadas no arquivo (nada se apaga).' : '') + (ign ? ' Atenção: o anúncio de locação tem fotos diferentes e a ordem dele não mudou.' : ''); redesenharFotos(main);
       C.toast('Fotos salvas.');
     } catch (e) { var m = 'Não foi possível salvar as fotos: ' + (e && e.message || e); F.ocupado = ''; await carregarFotos(main); F.erro = m; redesenharFotos(main); }
   }
