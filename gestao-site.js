@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-11-28.1';
+  var VERSAO = 'gestao-site 2026-11-28.2'; // .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null, capas: {} };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -320,7 +320,8 @@
       var n = numBR(iv.value);
       if (!(n > 0)) { C.toast('Valor inválido. Use só números, ex.: 1.850.000'); iv.focus(); return; }
       if (Number(im.valor) === n) { C.toast('O valor já é este no site.'); return; }
-      pedir(main, 'valor', ['Valor: ' + brl(im.valor) + ' → <b>' + brl(n) + '</b>',
+      var dif = Number(im.valor) > 0 ? Math.abs(n - Number(im.valor)) / Number(im.valor) : 0;
+      pedir(main, 'valor', ['Valor: ' + brl(im.valor) + ' → <b>' + brl(n) + '</b>' + (dif > 0.3 ? ' <span style="color:var(--warn,#b26a00)">⚠️ mudança de ' + Math.round(dif * 100) + '%: confira os zeros</span>' : ''),
         priv > 0 ? 'Valor do m²: ' + (c.valor_m2 ? 'R$ ' + esc(c.valor_m2) : '—') + ' → <b>R$ ' + fmt2(n / priv) + '</b>' : '⚠️ Sem área privativa: o valor do m² não muda.'], { valor: n }, null);
     };
     var ba = main.querySelector('[data-gs-ag]');
