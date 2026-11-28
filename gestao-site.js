@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-11-28.2'; // .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-11-28.3'; // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null, capas: {} };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -94,6 +94,17 @@
       + '.gs-conf ul{margin:6px 0 10px;padding-left:18px}.gs-conf li{margin:2px 0;overflow-wrap:anywhere}'
       + '.gs-valor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 16px;align-items:end}'
       + '.gs-valor .s{font-size:13px}'
+      + '.gs-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}'
+      + '.gs-ft{position:relative;margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--line)}'
+      + '.gs-ft img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.gs-ft.sai img{opacity:.35;filter:grayscale(1)}'
+      + '.gs-n{position:absolute;top:6px;left:6px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.25)}'
+      + '.gs-ft.sai .gs-n{background:var(--warn,#b26a00);color:#fff}'
+      + '.gs-fa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px;background:var(--panel)}.gs-fa .btn{padding:4px 0;justify-content:center;text-align:center;min-width:0}'
+      + '.gs-envio{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}'
+      + '.gs-arq{position:relative;overflow:hidden;display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:14px;background:var(--panel)}'
+      + '.gs-arq input{position:absolute;inset:0;opacity:0;cursor:pointer}.gs-envio .gs-chk{display:inline-flex;flex-direction:row;gap:8px;align-items:center;font-size:13px;color:var(--ink);margin:0;flex:1 1 260px}.gs-envio .gs-chk input{width:auto;height:auto;flex:none;margin:0}'
+      + '.msg.ok{border:1px solid var(--ok,#2e7d4f);color:var(--ok,#2e7d4f);border-radius:8px;padding:8px 12px}'
+      + '@media (max-width:559px){.gs-fotos{grid-template-columns:repeat(2,minmax(0,1fr))}}'
       + '.gs-hist{font-size:13px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}'
       + '@media (max-width:899px){.gs-campos{grid-template-columns:repeat(2,minmax(0,1fr))}}'
       + '@media (max-width:559px){.gs-cab{grid-template-columns:96px minmax(0,1fr);gap:10px}.gs-cab img,.gs-cab .gs-sem{width:96px;height:72px}'
@@ -201,6 +212,148 @@
       G.det = r.data;
     } catch (e) { G.detErro = 'Não foi possível abrir o anúncio: ' + (e && e.message || e); }
     if (G.aberto === id) desenhar(main);
+    if (G.det && G.aberto === id) await carregarFotos(main);
+  }
+
+  /* ---------- fotos do anúncio (fatia 2, 28/11/2026) ----------
+     Lê e grava só por site_gestao_fotos (listar, publicar, remover, ordenar, avisar, resultado). Publicar, tirar e reordenar
+     vão à função site-fotos-publicar pelo banco, uma chamada por vez; o app acompanha cada uma pelo número (resultado).
+     A foto enviada é convertida aqui para JPEG (lado maior até 2560 px) e sobe para pedidos-anexos/painel/<painel>/<32 hex>;
+     a marca d'água VIVERE e o tamanho do site são aplicados na publicação. Nada se apaga: a foto tirada vai para _anterior. */
+  var F = null; // { ref, lista: [{nome,url}], ordem: [nomes], sai: {nome:true}, espelho, max, erro, msg, ocupado, prog }
+  async function rpcFotos(acao, dados) {
+    var r = await C.sb.rpc('site_gestao_fotos', { p_ref: F.ref, p_acao: acao, p_dados: dados || {} });
+    if (r.error) throw new Error(r.error.message || 'o banco recusou');
+    if (!r.data || !r.data.ok) throw new Error(MSGF[r.data && r.data.motivo] || (r.data && r.data.motivo) || 'o banco recusou');
+    return r.data;
+  }
+  var MSGF = { foto_nao_encontrada: 'a foto não chegou ao servidor', caminho_invalido: 'envio inválido', limite_de_fotos: 'o anúncio já tem o máximo de fotos',
+    foto_nao_esta_no_anuncio: 'a foto já não está no anúncio (recarregue)', ordem_nao_confere: 'as fotos mudaram enquanto você editava (recarregue)', imovel_nao_encontrado: 'anúncio não encontrado' };
+  // espera as chamadas terminarem (até 2 min); devolve os resultados
+  async function esperar(ids) {
+    var fim = Date.now() + 120000, itens = [];
+    while (Date.now() < fim) {
+      await new Promise(function (ok) { setTimeout(ok, 1500); });
+      var d = await rpcFotos('resultado', { ids: ids }); itens = d.itens || [];
+      if (itens.length >= ids.length && itens.every(function (x) { return x.pronto; })) return itens;
+    }
+    throw new Error('o servidor demorou demais para responder; confira as fotos em alguns minutos');
+  }
+  async function carregarFotos(main) {
+    var ref = G.det && G.det.imovel && G.det.imovel.ref; if (!ref) return;
+    F = { ref: ref, lista: [], ordem: [], sai: {}, carregando: true, erro: '', msg: F && F.ref === ref ? F.msg : '', ocupado: '', prog: '' };
+    redesenharFotos(main);
+    try {
+      var d = await rpcFotos('listar');
+      F.lista = d.fotos || []; F.ordem = F.lista.map(function (x) { return x.nome; }); F.espelho = !!d.espelho; F.max = d.max || 25;
+    } catch (e) { F.erro = 'Não foi possível ler as fotos: ' + (e && e.message || e); }
+    F.carregando = false; redesenharFotos(main);
+  }
+  function fotosMudou() { return Object.keys(F.sai).length > 0 || F.ordem.join('|') !== F.lista.map(function (x) { return x.nome; }).join('|'); }
+  function fotosHtml() {
+    if (!F || !G.det || F.ref !== (G.det.imovel || {}).ref) return '<div class="cartao" id="gsFotos"><h3>Fotos do site</h3><div class="vazio">Carregando as fotos…</div></div>';
+    var url = {}; F.lista.forEach(function (x) { url[x.nome] = x.url; });
+    var dis = F.ocupado ? ' disabled' : '', ficam = F.ordem.filter(function (n) { return !F.sai[n]; });
+    var itens = F.ordem.map(function (n, i) {
+      var sai = !!F.sai[n], pos = sai ? '' : String(ficam.indexOf(n) + 1);
+      return '<figure class="gs-ft' + (sai ? ' sai' : '') + '"><img src="' + esc(url[n]) + '" alt="Foto ' + (i + 1) + '" loading="lazy" decoding="async">' +
+        '<span class="gs-n">' + (sai ? 'sai' : pos === '1' ? '1 · capa' : pos) + '</span><figcaption class="gs-fa">' +
+        '<button type="button" class="btn" data-gs-fmov="' + i + '" data-d="-1" title="Uma posição antes" aria-label="Foto ' + (i + 1) + ' uma posição antes"' + (i === 0 || sai ? ' disabled' : dis) + '>←</button>' +
+        '<button type="button" class="btn" data-gs-fmov="' + i + '" data-d="1" title="Uma posição depois" aria-label="Foto ' + (i + 1) + ' uma posição depois"' + (i === F.ordem.length - 1 || sai ? ' disabled' : dis) + '>→</button>' +
+        '<button type="button" class="btn" data-gs-fcapa="' + i + '" title="Pôr como capa" aria-label="Pôr a foto ' + (i + 1) + ' como capa"' + (i === 0 || sai ? ' disabled' : dis) + '>⭐</button>' +
+        '<button type="button" class="btn" data-gs-fsai="' + esc(n) + '" title="' + (sai ? 'Manter a foto' : 'Tirar do anúncio') + '" aria-label="' + (sai ? 'Manter' : 'Tirar') + ' a foto ' + (i + 1) + '"' + dis + '>' + (sai ? '↺' : '✕') + '</button>' +
+        '</figcaption></figure>';
+    }).join('');
+    var mudou = fotosMudou();
+    return '<div class="cartao" id="gsFotos"><h3>Fotos do site · ' + ficam.length + '</h3>' +
+      '<p class="s" style="margin:0 0 10px">A 1ª é a capa. Use ← → para mudar a ordem, ⭐ para pôr como capa e ✕ para tirar. A marca d\'água entra sozinha.' + (F.espelho ? ' O imóvel tem venda e locação: a mudança vale nos dois anúncios.' : '') + '</p>' +
+      (F.erro ? '<div class="msg erro" style="margin-bottom:10px">' + esc(F.erro) + '</div>' : '') +
+      (F.msg ? '<div class="msg ok" style="margin-bottom:10px">' + esc(F.msg) + '</div>' : '') +
+      (F.carregando ? '<div class="vazio">Carregando as fotos…</div>' : (itens ? '<div class="gs-fotos">' + itens + '</div>' : '<p class="s">Este anúncio ainda não tem fotos no site.</p>')) +
+      (mudou ? '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" data-gs-fsalvar' + dis + '>' + (F.ocupado === 'salvar' ? 'Salvando… ' + esc(F.prog) : 'Salvar ordem e remoções') + '</button><button class="btn" data-gs-fdesfaz' + dis + '>Desfazer</button></div>' : '') +
+      '<div class="gs-envio"><b style="font-size:14px">Enviar fotos novas</b>' +
+      '<label class="gs-arq">Escolher fotos<input type="file" accept="image/*" multiple data-gs-arquivos' + dis + '></label>' +
+      '<label class="gs-chk"><input type="checkbox" data-gs-ajuste checked' + dis + '> Ajuste automático de cor (desmarque se a foto já foi editada)</label>' +
+      '<span class="s" data-gs-escolhidas>' + (F.ocupado === 'enviar' ? esc(F.prog) : 'Entram no fim da lista; depois é só reordenar.') + '</span>' +
+      '<button class="btn pri" data-gs-fenviar disabled>Enviar</button></div></div>';
+  }
+  function redesenharFotos(main) {
+    var box = main.querySelector('#gsFotos'); if (!box || !G.aberto) return;
+    var tmp = document.createElement('div'); tmp.innerHTML = fotosHtml(); box.replaceWith(tmp.firstChild); ligarFotos(main);
+  }
+  function ligarFotos(main) {
+    var box = main.querySelector('#gsFotos'); if (!box || !F) return;
+    box.querySelectorAll('[data-gs-fmov]').forEach(function (b) { b.onclick = function () {
+      var i = Number(b.dataset.gsFmov), j = i + Number(b.dataset.d); if (j < 0 || j >= F.ordem.length) return;
+      var t = F.ordem[i]; F.ordem[i] = F.ordem[j]; F.ordem[j] = t; F.msg = ''; redesenharFotos(main); }; });
+    box.querySelectorAll('[data-gs-fcapa]').forEach(function (b) { b.onclick = function () {
+      var i = Number(b.dataset.gsFcapa), t = F.ordem.splice(i, 1)[0]; F.ordem.unshift(t); F.msg = ''; redesenharFotos(main); }; });
+    box.querySelectorAll('[data-gs-fsai]').forEach(function (b) { b.onclick = function () {
+      var n = b.dataset.gsFsai; if (F.sai[n]) delete F.sai[n]; else F.sai[n] = true; F.msg = ''; redesenharFotos(main); }; });
+    var dz = box.querySelector('[data-gs-fdesfaz]'); if (dz) dz.onclick = function () { F.ordem = F.lista.map(function (x) { return x.nome; }); F.sai = {}; redesenharFotos(main); };
+    var sv = box.querySelector('[data-gs-fsalvar]'); if (sv) sv.onclick = function () { salvarFotos(main); };
+    var arq = box.querySelector('[data-gs-arquivos]'), env = box.querySelector('[data-gs-fenviar]'), info = box.querySelector('[data-gs-escolhidas]');
+    if (arq) arq.onchange = function () {
+      var n = arq.files ? arq.files.length : 0; if (env) env.disabled = !n || !!F.ocupado;
+      if (info && !F.ocupado) info.textContent = n ? n + ' foto' + (n === 1 ? '' : 's') + ' escolhida' + (n === 1 ? '' : 's') + '.' : 'Entram no fim da lista; depois é só reordenar.';
+    };
+    if (env) env.onclick = function () { var aj = box.querySelector('[data-gs-ajuste]'); enviarFotos(main, Array.prototype.slice.call(arq.files || []), !!(aj && aj.checked)); };
+  }
+  async function salvarFotos(main) {
+    if (F.ocupado || !fotosMudou()) return;
+    var sai = Object.keys(F.sai), ordem = F.ordem.filter(function (n) { return !F.sai[n]; });
+    var mudaOrdem = ordem.join('|') !== F.lista.map(function (x) { return x.nome; }).filter(function (n) { return !F.sai[n]; }).join('|');
+    F.ocupado = 'salvar'; F.erro = ''; F.msg = ''; F.prog = ''; redesenharFotos(main);
+    try {
+      if (sai.length) { F.prog = '(tirando ' + sai.length + ')'; redesenharFotos(main); conferir(await esperar((await rpcFotos('remover', { nomes: sai })).ids)); }
+      if (mudaOrdem && ordem.length) { F.prog = '(reordenando)'; redesenharFotos(main); conferir(await esperar((await rpcFotos('ordenar', { ordem: ordem })).ids)); }
+      await rpcFotos('avisar');
+      F.ocupado = ''; await carregarFotos(main);
+      F.msg = 'Fotos salvas. O site se atualiza em 5 a 10 minutos.' + (sai.length ? ' As fotos tiradas ficam guardadas no arquivo (nada se apaga).' : ''); redesenharFotos(main);
+      C.toast('Fotos salvas.');
+    } catch (e) { var m = 'Não foi possível salvar as fotos: ' + (e && e.message || e); F.ocupado = ''; await carregarFotos(main); F.erro = m; redesenharFotos(main); }
+  }
+  function conferir(itens) {
+    var ruins = itens.filter(function (x) { return !x.ok; });
+    if (ruins.length) throw new Error(ruins.map(function (x) { return x.erro || ('código ' + x.status); }).join('; '));
+  }
+  // converte qualquer foto que o navegador abre (JPG, PNG, WEBP; HEIC no iPhone) em JPEG de até 2560 px
+  async function paraJpeg(arquivo) {
+    var img;
+    try { img = await createImageBitmap(arquivo, { imageOrientation: 'from-image' }); }
+    catch (e) {
+      img = await new Promise(function (ok, erro) { var u = URL.createObjectURL(arquivo), i = new Image();
+        i.onload = function () { URL.revokeObjectURL(u); ok(i); }; i.onerror = function () { URL.revokeObjectURL(u); erro(new Error('formato não suportado neste navegador (use JPG)')); }; i.src = u; });
+    }
+    var w = img.width, h = img.height, k = Math.min(1, 2560 / Math.max(w, h));
+    var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); if (img.close) img.close();
+    var b = await new Promise(function (ok) { cv.toBlob(ok, 'image/jpeg', 0.92); });
+    if (!b) throw new Error('não deu para converter a foto');
+    return b;
+  }
+  function hex32() { var a = new Uint8Array(16); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  async function enviarFotos(main, arquivos, ajuste) {
+    if (F.ocupado || !arquivos.length) return;
+    var painel = C.eu && C.eu.painel;
+    if (!painel) { F.erro = 'Não achei o seu painel para enviar as fotos. Saia e entre de novo no app.'; redesenharFotos(main); return; }
+    if (F.lista.length + arquivos.length > (F.max || 25)) { F.erro = 'O anúncio pode ter até ' + (F.max || 25) + ' fotos; hoje tem ' + F.lista.length + '. Tire algumas antes.'; redesenharFotos(main); return; }
+    F.ocupado = 'enviar'; F.erro = ''; F.msg = ''; var ok = 0, falhas = [];
+    for (var i = 0; i < arquivos.length; i++) {
+      F.prog = 'Enviando ' + (i + 1) + ' de ' + arquivos.length + '…'; redesenharFotos(main);
+      try {
+        var jpg = await paraJpeg(arquivos[i]), cam = 'painel/' + painel + '/' + hex32();
+        var up = await C.sb.storage.from('pedidos-anexos').upload(cam, jpg, { contentType: 'image/jpeg', upsert: false });
+        if (up.error) throw new Error(up.error.message || 'falha no envio');
+        conferir(await esperar((await rpcFotos('publicar', { caminho: cam, ajuste: ajuste })).ids));
+        ok++;
+      } catch (e) { falhas.push((arquivos[i].name || ('foto ' + (i + 1))) + ': ' + (e && e.message || e)); }
+    }
+    try { if (ok) await rpcFotos('avisar'); } catch (e) { }
+    F.ocupado = ''; await carregarFotos(main);
+    F.msg = ok ? ok + ' foto' + (ok === 1 ? '' : 's') + ' no anúncio. O site se atualiza em 5 a 10 minutos.' : '';
+    F.erro = falhas.length ? 'Não entraram: ' + falhas.join(' · ') : '';
+    redesenharFotos(main); if (ok) C.toast(ok + ' foto' + (ok === 1 ? '' : 's') + ' enviada' + (ok === 1 ? '' : 's') + '.');
   }
 
   function opcoesAgenciador(atual) {
@@ -234,6 +387,7 @@
         '<div class="linha-acoes">' + (link(im.link_site) && im.ativo ? '<a class="btn" href="' + esc(link(im.link_site)) + '" target="_blank" rel="noopener noreferrer">Ver no site</a>' : '') +
         '<button class="btn" data-gs-reler' + dis + '>Recarregar</button></div></div></div>' +
       (G.erro ? '<div class="msg erro">' + esc(G.erro) + '</div>' : '') +
+      fotosHtml() +
 
       // situação
       '<div class="cartao"><h3>Situação no site</h3>' +
@@ -284,6 +438,7 @@
 
   function ligarImovel(main) {
     main.querySelector('[data-gs-volta]').onclick = function () { fechar(main); };
+    ligarFotos(main);
     var rl = main.querySelector('[data-gs-reler]'); if (rl) rl.onclick = function () { abrirImovel(main, G.aberto); };
     var im = G.det.imovel || {}, c = G.det.campos || {};
     // valor: prévia do m² novo
@@ -441,6 +596,6 @@
     versao: VERSAO,
     pode: function (eu) { return !!eu && eu.ativo && (eu.papel === 'gestor' || eu.papel === 'diretor'); }, // quem manda é o banco
     tela: function (main, ctx, links) { C = ctx; G.links = links || ''; if (G.aberto && !G.det) G.aberto = ''; abrir(main); },
-    sair: function () { G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; G.capas = {}; }
+    sair: function () { F = null; G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; G.capas = {}; }
   };
 })();
