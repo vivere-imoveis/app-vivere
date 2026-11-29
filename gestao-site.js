@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-11-28.8'; // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-11-28.9'; // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -125,11 +125,15 @@
     } catch (e) { G.erro = 'Não foi possível carregar os anúncios: ' + (e && e.message || e); }
   }
   var ORIGEM_FOTO = 'https://jucnlzznbwjthlqqgdlz.supabase.co/storage/';
-  var FOTO_OBJ = ORIGEM_FOTO + 'v1/object/public/imoveis/', FOTO_MINI = ORIGEM_FOTO + 'v1/render/image/public/imoveis/';
+  // miniatura: o tamanho pronto de 480 px (imoveis/_tam/<pasta>/<nome>-480.webp), sem a transformação de imagem do Supabase
+  // (cota de 100 por ciclo); se ainda não existir, a foto inteira entra no lugar (miniaturaReserva).
+  var FOTO_OBJ = ORIGEM_FOTO + 'v1/object/public/imoveis/';
   function capa(x, cls) {
-    var n = x && x.capa ? String(x.capa).split('/').map(encodeURIComponent).join('/') : '';
-    return n ? '<img class="' + cls + '" src="' + esc(FOTO_MINI + n + '?width=160&height=120&resize=cover&quality=60') + '" data-orig="' + esc(FOTO_OBJ + n) + '" alt="" loading="lazy" decoding="async">'
-      : '<span class="' + cls + '" aria-hidden="true">⌂</span>';
+    var c = x && x.capa ? String(x.capa) : '', i = c.indexOf('/');
+    if (i < 1) return '<span class="' + cls + '" aria-hidden="true">⌂</span>';
+    var pasta = c.slice(0, i), nome = c.slice(i + 1), stem = nome.replace(/\.[^.]+$/, '');
+    var enc = function (t) { return t.split('/').map(encodeURIComponent).join('/'); };
+    return '<img class="' + cls + '" src="' + esc(FOTO_OBJ + '_tam/' + enc(pasta) + '/' + encodeURIComponent(stem) + '-480.webp') + '" data-orig="' + esc(FOTO_OBJ + enc(c)) + '" alt="" loading="lazy" decoding="async">';
   }
   function miniaturaReserva(main) {
     if (main.__gsMini) return; main.__gsMini = true;
