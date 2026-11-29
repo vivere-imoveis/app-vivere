@@ -6,17 +6,19 @@
    A vistoria fica no painel de quem fez, coleção `vistorias` (rascunho salvo sozinho; "Enviar" fecha). As fotos sobem pelo
    envio do app (ponte 2026-11-17.4, bucket pedidos-anexos) e aparecem por '/_blob/<id>', que a ponte troca pelo link.
    Depois (F2 e F3): relatório PDF na pasta do imóvel, HUB › Vistorias, dano vira chamado e aviso da Vivian.
+   28/11/2026 (vistoria designada, fatia 2a): a lista da carteira vem só com as locações do corretor (agenciou ou fechou)
+   ou designadas a ele; a diretoria designa (corretor, instruções, prazo) e o designado vê instruções, prazo e o inquilino.
    F2b (17/11/2026): botão "Ver PDF" na vistoria enviada, pelo campo `relatorio` que só o robô grava (gatilho vist_trava);
    em rascunho o campo é ignorado, e o link é montado do id do arquivo, nunca do texto do campo. */
 (function () {
   'use strict';
   if (window.VistoriaApp) return;
-  var VERSAO = 'vistoria 2026-11-17.2';
+  var VERSAO = 'vistoria 2026-11-28.1';
   var TIPOS = [['periodica', 'Periódica'], ['dano', 'Constatação de dano'], ['visita', 'Visita'], ['chaves', 'Conferência de chaves']];
   var ESTADOS = [['bom', 'Bom'], ['regular', 'Regular'], ['ruim', 'Ruim']];
   var COMODOS = ['Sala', 'Cozinha', 'Quarto', 'Suíte', 'Banheiro', 'Lavabo', 'Área de serviço', 'Varanda', 'Garagem', 'Área externa', 'Fachada'];
   var MAX_FOTOS = 20;
-  var V = { db: null, docs: {}, carteira: null, cartErro: '', tela: null, atual: null, sujo: false, timer: null, salvoEm: '', enviando: 0, aviso: '' };
+  var V = { desig: null, desigErro: '', corrs: null, dForm: null, ocupado: false, db: null, docs: {}, carteira: null, cartErro: '', tela: null, atual: null, sujo: false, timer: null, salvoEm: '', enviando: 0, aviso: '' };
 
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var P = function () { return window.VIVERE_PONTE || null; };
@@ -62,6 +64,44 @@
     try { V.carteira = await p.carteiraVistoria(); V.cartErro = ''; }
     catch (e) { V.cartErro = 'Não deu para ler a carteira agora.'; }
     if (V.tela === 'lista') desenhar();
+  }
+  /* ---------- designações (28/11/2026) ---------- */
+  var diretoria = function () { var e = est(); return !e.ver && (e.papel === 'gestor' || e.papel === 'diretor'); };
+  async function rpc(nome, args) {
+    var c = P() && P().contextoApp ? P().contextoApp() : null;
+    if (!c || !c.sb) throw new Error('Sem conexão com o banco.');
+    var r = await c.sb.rpc(nome, args || {});
+    if (r.error) throw new Error(r.error.message || 'erro');
+    return r.data;
+  }
+  async function lerDesignacoes() {
+    try { V.desig = (await rpc('vist_designacoes')) || []; V.desigErro = ''; }
+    catch (e) { V.desig = []; V.desigErro = 'Não deu para ler as vistorias designadas agora.'; }
+    if (V.tela === 'lista') desenhar();
+  }
+  async function lerCorretores() {
+    try { V.corrs = (await rpc('vist_corretores')) || []; } catch (e) { V.corrs = []; }
+    if (V.tela === 'lista') desenhar();
+  }
+  async function designar() {
+    var cod = V.dForm, cor = (document.getElementById('vsDCor') || {}).value || '', ins = ((document.getElementById('vsDIns') || {}).value || '').trim(),
+      prazo = (document.getElementById('vsDPrazo') || {}).value || null;
+    if (!cor) { V.aviso = 'Escolha o corretor.'; return desenhar(); }
+    if (ins.length < 3) { V.aviso = 'Escreva as instruções da vistoria.'; return desenhar(); }
+    V.ocupado = true; desenhar();
+    try {
+      await rpc('vist_designar', { p_cod: cod, p_corretor_id: cor, p_instrucoes: ins, p_prazo: prazo });
+      var n = (V.corrs || []).filter(function (x) { return x.corretor_id === cor; })[0];
+      V.dForm = null; V.aviso = 'Vistoria de ' + cod + ' designada a ' + ((n && n.nome) || cor) + '.';
+      await lerDesignacoes();
+    } catch (e) { V.aviso = 'Não designou: ' + e.message; }
+    V.ocupado = false; desenhar();
+  }
+  async function fecharDesig(id, st) {
+    V.ocupado = true; desenhar();
+    try { await rpc('vist_designacao_fechar', { p_id: id, p_status: st }); V.aviso = st === 'cancelada' ? 'Designação cancelada.' : 'Designação marcada como concluída.'; await lerDesignacoes(); V.carteira = null; lerCarteira(); }
+    catch (e) { V.aviso = 'Não mudou: ' + e.message; }
+    V.ocupado = false; desenhar();
   }
   function gravarAgora() {
     if (!V.atual || !V.db || soLeitura()) return Promise.resolve();
@@ -126,7 +166,7 @@
   function entrar() { if (window.ABA_APP) return window.ABA_APP.abre('vistorias'); abrirLista(); }
   function abrirEm(host) { naAba = host; abrirLista(); }
   function sairDaAba() { if (V.sujo) gravarAgora(); naAba = null; V.tela = null; V.atual = null; var r = document.getElementById('vistSobre'); if (r) { r.innerHTML = ''; r.classList.remove('em-aba'); document.body.appendChild(r); } }
-  function abrirLista() { if (saidaTravada()) return; ligarDb(); V.tela = 'lista'; V.atual = null; if (!V.carteira) lerCarteira(); desenhar(); }
+  function abrirLista() { if (saidaTravada()) return; ligarDb(); V.tela = 'lista'; V.atual = null; if (!V.carteira) lerCarteira(); lerDesignacoes(); desenhar(); }
   function abrirVistoria(id) { var d = V.docs[id]; if (!d) return; V.atual = JSON.parse(JSON.stringify(d)); V.atual.id = id; V.atual.comodos = V.atual.comodos || []; V.tela = 'form'; V.aviso = ''; desenhar(); }
   var criando = false;
   function novaVistoria(imovel) {
@@ -160,20 +200,48 @@
         '<span class="mut peq">' + esc(im.endereco || '') + (im.bairro ? ' · ' + esc(im.bairro) : '') + '</span><span class="mut peq">' +
         (d.status === 'enviada' ? 'Enviada ' + esc(dBR(d.enviado_em)) + (urlPdf(d) ? ' · PDF pronto' : ' · PDF em preparo') : 'Rascunho de ' + esc(dBR(d.atualizado_em || d.criado_em))) + ' · ' + (d.comodos || []).length + ' cômodo(s) · ' + nf + ' foto(s)</span></button>';
     };
+    var dir = diretoria() && !ro;
     var cart = V.carteira == null ? '<p class="mut peq">' + esc(V.cartErro || 'Lendo a carteira…') + '</p>'
       : !V.carteira.length ? '<p class="mut peq">Nenhuma locação ativa na carteira.</p>'
         : '<input class="vs-busca" id="vsBusca" type="search" placeholder="Buscar por código, endereço ou bairro" autocomplete="off">' +
           '<div class="vs-lista" id="vsCart">' + V.carteira.map(function (c) {
-            return '<button type="button" class="vs-item" data-vcart="' + esc(c.cod) + '" data-busca="' + esc((c.cod + ' ' + (c.endereco || '') + ' ' + (c.bairro || '')).toLowerCase()) + '"' + (ro ? ' disabled' : '') +
+            var item = '<button type="button" class="vs-item" data-vcart="' + esc(c.cod) + '" data-busca="' + esc((c.cod + ' ' + (c.endereco || '') + ' ' + (c.bairro || '')).toLowerCase()) + '"' + (ro ? ' disabled' : '') +
               '><b>' + esc(c.cod) + '</b><span class="mut peq">' + esc(c.endereco || '') + (c.bairro ? ' · ' + esc(c.bairro) : '') + '</span></button>';
+            if (!dir) return item;
+            return '<div class="vs-par" data-busca="' + esc((c.cod + ' ' + (c.endereco || '') + ' ' + (c.bairro || '')).toLowerCase()) + '" style="display:grid;gap:4px">' + item +
+              (V.dForm === c.cod ? htmlDForm(c.cod) : '<button type="button" class="copiar" data-vdesig="' + esc(c.cod) + '" style="justify-self:start">Designar a um corretor</button>') + '</div>';
           }).join('') + '</div>';
     return '<div class="cab"><div><p class="mut peq" style="margin:0">Vistoria simples pelo celular</p><h3>Vistorias</h3></div><button class="b" type="button" data-vfechar>Fechar</button></div>' +
-      (ro ? '<p class="vs-aviso">Visão de outro painel: só leitura.</p>' : '') +
+      (ro ? '<p class="vs-aviso">Visão de outro painel: só leitura.</p>' : '') + (V.aviso ? '<p class="vs-aviso" role="status">' + esc(V.aviso) + '</p>' : '') + htmlDesig(ro) +
       '<p class="mut peq" style="margin:0">Periódica, constatação de dano, visita e conferência de chaves. Entrada e saída seguem com a Rede Vistorias.</p>' +
       (rasc.length ? '<section class="vs-sec"><h4>Rascunhos</h4><div class="vs-lista">' + rasc.map(linhaV).join('') + '</div></section>' : '') +
       '<section class="vs-sec"><h4>Nova vistoria · locações administradas</h4>' + cart +
       '<p class="mut peq">Outro imóvel: abra a ficha dele no painel (Pesquisa ou Meus imóveis) e toque em <b>Vistoria</b>.</p></section>' +
       (env.length ? '<section class="vs-sec"><h4>Enviadas</h4><div class="vs-lista">' + env.slice(0, 50).map(linhaV).join('') + '</div></section>' : '');
+  }
+  function htmlDForm(cod) {
+    var ops = V.corrs == null ? '<option value="">Lendo a equipe…</option>' : '<option value="">Escolha o corretor</option>' + V.corrs.map(function (x) { return '<option value="' + esc(x.corretor_id) + '">' + esc(x.nome) + '</option>'; }).join('');
+    return '<div class="vs-dform" style="display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px">' +
+      '<label class="mut peq">Corretor<select id="vsDCor" style="width:100%">' + ops + '</select></label>' +
+      '<label class="mut peq">Instruções da vistoria<textarea id="vsDIns" rows="3" maxlength="2000" placeholder="O que olhar, chaves, horário, contato…"></textarea></label>' +
+      '<label class="mut peq">Prazo (opcional)<input id="vsDPrazo" type="date"></label>' +
+      '<div class="linha"><button type="button" class="b p" data-vdok' + (V.ocupado ? ' disabled' : '') + '>Designar ' + esc(cod) + '</button><button type="button" class="copiar" data-vdcanc>Cancelar</button></div></div>';
+  }
+  function htmlDesig(ro) {
+    if (V.desig == null) return '';
+    if (!V.desig.length) return V.desigErro ? '<p class="mut peq">' + esc(V.desigErro) + '</p>' : '';
+    var dir = diretoria() && !ro, dis = V.ocupado ? ' disabled' : '';
+    return '<section class="vs-sec"><h4>Vistorias designadas</h4><div class="vs-lista">' + V.desig.map(function (x) {
+      var pz = x.prazo ? dBR(x.prazo) : '';
+      return '<div class="vs-item" style="cursor:default"><b>' + esc(x.cod) + (pz ? ' · prazo ' + esc(pz) : '') + (dir ? ' · para ' + esc(x.corretor || x.corretor_id) : '') + '</b>' +
+        '<span class="mut peq">' + esc(x.endereco || '') + (x.bairro ? ' · ' + esc(x.bairro) : '') + '</span>' +
+        (x.inquilino ? '<span class="mut peq">Inquilino: ' + esc(x.inquilino) + '</span>' : '') +
+        '<span style="white-space:pre-wrap">' + esc(x.instrucoes || '') + '</span>' +
+        '<span class="mut peq">Designada por ' + esc(x.designado_por || 'diretoria') + ' em ' + esc(dBR(String(x.designado_em || '').slice(0, 10))) + '</span>' +
+        (ro ? '' : '<div class="linha">' + (x.minha ? '<button type="button" class="b p" data-vdfazer="' + esc(x.id) + '"' + dis + '>Fazer a vistoria</button>' : '') +
+          ((x.minha || dir) ? '<button type="button" class="copiar" data-vdfim="' + esc(x.id) + '|concluida"' + dis + '>Concluída</button>' : '') +
+          (dir ? '<button type="button" class="copiar" data-vdfim="' + esc(x.id) + '|cancelada"' + dis + '>Cancelar</button>' : '') + '</div>') + '</div>';
+    }).join('') + '</div></section>';
   }
   function htmlForm() {
     var a = V.atual, im = a.imovel || {}, fechada = a.status === 'enviada' || soLeitura(), dis = fechada ? ' disabled' : '';
@@ -209,13 +277,15 @@
     if (!V.tela) return;
     var r = raiz(), g = r.querySelector('.gaveta'), y = g ? g.scrollTop : 0;
     var busca = document.getElementById('vsBusca'), q = busca ? busca.value : '';
+    var guarda = ['vsDCor', 'vsDIns', 'vsDPrazo'].map(function (k) { var el = document.getElementById(k); return el ? [k, el.value] : null; }).filter(Boolean);
     r.innerHTML = '<div class="sobre vs-fundo" data-vfundo><div class="gaveta vs-gaveta" role="dialog" aria-modal="true" aria-label="Vistoria">' + (V.tela === 'form' ? htmlForm() : htmlLista()) + '</div></div>';
     var g2 = r.querySelector('.gaveta'); if (g2) g2.scrollTop = y;
     if (q) { var b2 = document.getElementById('vsBusca'); if (b2) { b2.value = q; filtrar(q); } }
+    guarda.forEach(function (x) { var el = document.getElementById(x[0]); if (el && !el.value) el.value = x[1]; }); // redesenho não apaga o que a diretoria digitou
   }
   function filtrar(q) {
     q = String(q || '').toLowerCase().trim();
-    Array.prototype.forEach.call(document.querySelectorAll('#vsCart [data-vcart]'), function (b) { b.hidden = !!q && b.getAttribute('data-busca').indexOf(q) < 0; });
+    Array.prototype.forEach.call(document.querySelectorAll('#vsCart [data-vcart]'), function (b) { var alvo = b.closest('.vs-par') || b; alvo.hidden = !!q && b.getAttribute('data-busca').indexOf(q) < 0; });
   }
   function validar(a) {
     if (!a.tipo) return 'Escolha o tipo da vistoria.';
@@ -236,6 +306,11 @@
     if (d.vfechar !== undefined) return fecharTudo();
     if (d.vvolta !== undefined) { if (saidaTravada()) return; if (V.sujo) gravarAgora(); return abrirLista(); }
     if (d.vabre) return abrirVistoria(d.vabre);
+    if (d.vdesig) { V.dForm = d.vdesig; V.aviso = ''; if (V.corrs == null) lerCorretores(); return desenhar(); }
+    if (d.vdcanc !== undefined) { V.dForm = null; return desenhar(); }
+    if (d.vdok !== undefined) return designar();
+    if (d.vdfim) { var pp = d.vdfim.split('|'); return fecharDesig(pp[0], pp[1]); }
+    if (d.vdfazer) { var g = (V.desig || []).filter(function (x) { return x.id === d.vdfazer; })[0]; if (g) novaVistoria({ origem: 'carteira', cod: g.cod, ref: g.cod, endereco: g.endereco || '', bairro: g.bairro || '', designacao: g.id }); return; }
     if (d.vcart) { var c = (V.carteira || []).filter(function (x) { return x.cod === d.vcart; })[0]; if (c) novaVistoria({ origem: 'carteira', cod: c.cod, ref: c.cod, endereco: c.endereco || '', bairro: c.bairro || '' }); return; }
     if (!a || a.status === 'enviada' || soLeitura()) return;
     if (d.vtipo) { a.tipo = d.vtipo; mudou(); return desenhar(); }
