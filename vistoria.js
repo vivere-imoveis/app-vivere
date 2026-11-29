@@ -13,7 +13,7 @@
 (function () {
   'use strict';
   if (window.VistoriaApp) return;
-  var VERSAO = 'vistoria 2026-11-28.1';
+  var VERSAO = 'vistoria 2026-11-28.2'; /* .2: telefone do inquilino (toque para ligar) na designação; data da designação no fuso de Brasília (antes saía a data UTC) */
   var TIPOS = [['periodica', 'Periódica'], ['dano', 'Constatação de dano'], ['visita', 'Visita'], ['chaves', 'Conferência de chaves']];
   var ESTADOS = [['bom', 'Bom'], ['regular', 'Regular'], ['ruim', 'Ruim']];
   var COMODOS = ['Sala', 'Cozinha', 'Quarto', 'Suíte', 'Banheiro', 'Lavabo', 'Área de serviço', 'Varanda', 'Garagem', 'Área externa', 'Fachada'];
@@ -229,15 +229,17 @@
   }
   function htmlDesig(ro) {
     if (V.desig == null) return '';
+    function telInq(t) { var d = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return d.length === 11 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 7) + '-' + d.slice(7) : d.length === 10 ? '(' + d.slice(0, 2) + ') ' + d.slice(2, 6) + '-' + d.slice(6) : d; }
+    function dataLocal(iso) { var t = Date.parse(iso || ''); if (isNaN(t)) return ''; try { return new Date(t).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }); } catch (e) { return dBR(String(iso).slice(0, 10)); } }
     if (!V.desig.length) return V.desigErro ? '<p class="mut peq">' + esc(V.desigErro) + '</p>' : '';
     var dir = diretoria() && !ro, dis = V.ocupado ? ' disabled' : '';
     return '<section class="vs-sec"><h4>Vistorias designadas</h4><div class="vs-lista">' + V.desig.map(function (x) {
       var pz = x.prazo ? dBR(x.prazo) : '';
       return '<div class="vs-item" style="cursor:default"><b>' + esc(x.cod) + (pz ? ' · prazo ' + esc(pz) : '') + (dir ? ' · para ' + esc(x.corretor || x.corretor_id) : '') + '</b>' +
         '<span class="mut peq">' + esc(x.endereco || '') + (x.bairro ? ' · ' + esc(x.bairro) : '') + '</span>' +
-        (x.inquilino ? '<span class="mut peq">Inquilino: ' + esc(x.inquilino) + '</span>' : '') +
+        (x.inquilino || x.inquilino_tel ? '<span class="mut peq">Inquilino: ' + esc(x.inquilino || '') + (x.inquilino_tel ? ' · <a href="tel:+' + esc(String(x.inquilino_tel).replace(/\D/g, '')) + '">' + esc(telInq(x.inquilino_tel)) + '</a>' : '') + '</span>' : '') +
         '<span style="white-space:pre-wrap">' + esc(x.instrucoes || '') + '</span>' +
-        '<span class="mut peq">Designada por ' + esc(x.designado_por || 'diretoria') + ' em ' + esc(dBR(String(x.designado_em || '').slice(0, 10))) + '</span>' +
+        '<span class="mut peq">Designada por ' + esc(x.designado_por || 'diretoria') + ' em ' + esc(dataLocal(x.designado_em)) + '</span>' +
         (ro ? '' : '<div class="linha">' + (x.minha ? '<button type="button" class="b p" data-vdfazer="' + esc(x.id) + '"' + dis + '>Fazer a vistoria</button>' : '') +
           ((x.minha || dir) ? '<button type="button" class="copiar" data-vdfim="' + esc(x.id) + '|concluida"' + dis + '>Concluída</button>' : '') +
           (dir ? '<button type="button" class="copiar" data-vdfim="' + esc(x.id) + '|cancelada"' + dis + '>Cancelar</button>' : '') + '</div>') + '</div>';
