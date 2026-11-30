@@ -1,0 +1,29 @@
+# Aviso de proposta (30/11/2026): a cada proposta nova (pull request ou issue) a Vivian avisa o Cleiton no WhatsApp.
+# pull_request_target roda o código da main, nunca o da proposta; nada da proposta é executado aqui.
+# Prova de origem: token OIDC do GitHub (público vivere-github-aviso), conferido pela função github-aviso. Sem segredo.
+name: Aviso de proposta
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+  issues:
+    types: [opened]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Avisar o Cleiton pela Vivian
+        env:
+          TIPO: ${{ github.event_name == 'issues' && 'issue' || 'pr' }}
+          NUMERO: ${{ github.event.pull_request.number || github.event.issue.number }}
+          ACAO: ${{ github.event.action }}
+          TITULO: ${{ github.event.pull_request.title || github.event.issue.title }}
+          AUTOR: ${{ github.event.pull_request.user.login || github.event.issue.user.login }}
+        run: |
+          TK=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=vivere-github-aviso" | jq -r .value)
+          jq -n --arg tp "$TIPO" --arg t "$TITULO" --arg a "$AUTOR" --arg c "$ACAO" --argjson n "$NUMERO" '{tipo:$tp,numero:$n,acao:$c,titulo:$t,autor:$a}' > corpo.json
+          curl -sS -f -X POST -H "Authorization: Bearer $TK" -H "Content-Type: application/json" --data @corpo.json \
+            https://jucnlzznbwjthlqqgdlz.supabase.co/functions/v1/github-aviso
