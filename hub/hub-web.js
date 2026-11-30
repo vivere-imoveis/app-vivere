@@ -9,7 +9,10 @@
   'use strict';
   var SB_URL = 'https://jucnlzznbwjthlqqgdlz.supabase.co';
   var SB_CHAVE = 'sb_publishable_N26mrhHO44DyqfD6L28HEQ__uei3fNj'; // chave publicável (feita para o navegador), a mesma do app
-  var VERSAO = 'hub-web 2026-11-21.1';
+  var VERSAO = 'hub-web 2026-11-30.1';   /* 30/11/2026: Central da Vivian e Pedidos à diretoria pela porta diretoria-mcp */
+  var PORTA = SB_URL + '/functions/v1/diretoria-mcp';
+  var CENTRAL = ['listar_conversas', 'abrir_conversa', 'listar_pedidos', 'decidir_pedido', 'concluir_pedido', 'pedir_complemento', 'ver_anexo'];
+  var SO_MESTRE = { listar_regras: { regras: [] }, listar_cadernos: { cadernos: [] }, uso_vivian: {}, listar_contribuicoes: { total: 0, contribuicoes: [] } };
   var PAGINA = 500, VOLTAS = 60;
   var SO_LEITURA = 'Esta versão do HUB na web é só leitura. Para alterar, use o HUB no Claude.';
 
@@ -96,7 +99,24 @@
     return itens;
   }
 
-  /* ---------- 'mcp': o conector Vivere Conversas, só com as três ferramentas do HUB ---------- */
+  /* ---------- Central da Vivian pela porta da diretoria (30/11/2026): login do app, o banco confere de novo quem é ---------- */
+  var nPorta = 0;
+  async function porta(nome, args) {
+    var s = await sb.auth.getSession(), tk = s && s.data && s.data.session && s.data.session.access_token;
+    if (!tk) throw erro('Sessão encerrada. Entre de novo no app.', 'unauthenticated');
+    var r = await fetch(PORTA, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk, apikey: SB_CHAVE },
+      body: JSON.stringify({ jsonrpc: '2.0', id: ++nPorta, method: 'tools/call', params: { name: nome, arguments: args || {} } }) });
+    if (r.status === 401) throw erro('Seu login não tem acesso à Central da Vivian.', 'permission_denied');
+    var j = await r.json().catch(function () { return null; });
+    if (!r.ok || !j) throw erro('Sem conexão agora.', 'unavailable');
+    if (j.error) throw erro(j.error.message || 'Não consegui agora.', 'unavailable');
+    var res = j.result || {};
+    if (res.isError) throw erro(((res.content || [])[0] || {}).text || 'Não consegui agora.', 'tool_error');
+    var pl = res.structuredContent; if (pl == null) { try { pl = JSON.parse(((res.content || [])[0] || {}).text || '{}'); } catch (e) { pl = {}; } }
+    return { payload: pl };
+  }
+
+  /* ---------- 'mcp': o conector Vivere Conversas, com as três ferramentas do HUB e a Central pela porta ---------- */
   var MCP = {
     callTool: function (serv, nome, args) {
       args = args || {};
@@ -108,8 +128,18 @@
             .then(function (p) { return { payload: p }; });
         }
         if (nome === 'hub_gravar') return recusaGravar('hub_gravar ' + ((args.operacoes || []).map(function (o) { return o.colecao + '/' + o.doc_id; }).join(',')));
+        if (nome === 'ping') return { payload: { ok: true, conector: 'porta da diretoria', versao: VERSAO } };
+        if (CENTRAL.indexOf(nome) >= 0) return porta(nome, args);
+        if (SO_MESTRE[nome]) return { payload: clonar(SO_MESTRE[nome]) };   /* abas do mestre ficam ocultas na web */
         return Promise.reject(erro('Ferramenta não disponível no HUB na web: ' + nome, 'unavailable'));
       });
+    },
+    /* 30/11/2026: a Central acompanha as conversas com watchTool; aqui vira leitura a cada 30 s (só com a aba visível) */
+    watchTool: function (serv, nome, args, cb, op) {
+      var vivo = true, ms = Math.max(15000, (op && op.refetchInterval) || 30000);
+      var tick = function () { if (!vivo || document.hidden) return; MCP.callTool(serv, nome, args).then(function (r) { if (vivo) cb({ type: 'data', result: r }); }, function (e) { if (vivo) cb({ type: 'error', error: e }); }); };
+      tick(); var iv = setInterval(tick, ms);
+      return function () { vivo = false; clearInterval(iv); };
     }
   };
 
