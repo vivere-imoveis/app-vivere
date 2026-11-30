@@ -76,6 +76,18 @@
     } catch (e) { return false; }
   }
 
+  /* 30/11/2026 (decisão do Cleiton): 2FA obrigatório para todos. Conta sem autenticador confirmado → precisaCadastro = true,
+     e o app (app.js) e o painel (ponte.js, que volta ao início) só abrem depois do cadastro. Desligar: OBRIGATORIO = false. */
+  var OBRIGATORIO = true;
+  async function precisaCadastro(sb) {
+    try {
+      var r = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (r && r.data && (r.data.nextLevel === 'aal2' || r.data.currentLevel === 'aal2')) return false;
+      var L = await fatores(sb);
+      return !L.some(function (f) { return f.status === 'verified'; });
+    } catch (e) { return false; }   /* sem resposta do servidor: não tranca ninguém fora */
+  }
+
   async function fatores(sb) {
     var r = await sb.auth.mfa.listFactors();
     if (r.error) throw r.error;
@@ -148,10 +160,13 @@
         ? '<div class="msg ok">Ligada. No login, depois da senha, o app pede o código do autenticador.</div><ul class="fatores">' + lista + '</ul>' +
           '<p class="s">Recomendado: cadastre também um 2º aparelho (outro celular, tablet ou o autenticador de outra pessoa de confiança) para não ficar sem acesso se perder o celular.</p>' +
           '<button class="btn" type="button" id="seg-add">Cadastrar outro aparelho</button>'
-        : '<p>Com ela ligada, o app pede, além da senha, o código de 6 dígitos que só o seu celular mostra.</p>' +
+        : (ctx.obrigatorio ? '<div class="msg aviso">A partir de agora, a verificação em duas etapas é obrigatória para todos na Vivere. Ative abaixo para continuar: leva um minuto.</div>' : '') +
+          '<p>Com ela ligada, o app pede, além da senha, o código de 6 dígitos que só o seu celular mostra.</p>' +
           '<ol class="passos s"><li>Instale no celular o <b>Google Authenticator</b> ou o <b>Microsoft Authenticator</b> (grátis).</li><li>Toque em Ativar e leia o QR Code com o aplicativo.</li><li>Digite o código de 6 dígitos que aparecer.</li></ol>' +
-          '<button class="btn pri" type="button" id="seg-add">Ativar</button>') +
+          '<button class="btn pri" type="button" id="seg-add">Ativar</button>' + (ctx.obrigatorio && ctx.sair ? ' <button class="link" type="button" data-sair>Sair</button>' : '')) +
       '<div class="msg-seg" role="status" aria-live="polite"></div></div>';
+    var bs = raiz.querySelector('[data-sair]'); if (bs) bs.onclick = function () { ctx.sair(); };
+    if (ctx.obrigatorio && L.length && ctx.aoConcluir) { var fim = ctx.aoConcluir; ativo.ctx = null; ativo.raiz = null; return fim(); }
     raiz.querySelector('#seg-add').onclick = iniciarCadastro;
     raiz.querySelectorAll('[data-tirar]').forEach(function (b) {
       b.onclick = function () {
@@ -216,9 +231,10 @@
       if (r.error) { m.innerHTML = '<div class="msg erro">' + esc(msgErro(r.error)) + '</div>'; return; }
       ativo.cadastro = null;   /* o QR e a chave saem da memória da tela */
       if (ctx.toast) ctx.toast('Verificação em duas etapas ativada.');
+      if (ctx.obrigatorio && ctx.aoConcluir) { try { aparelho.aplicar(); } catch (x) { } var fim = ctx.aoConcluir; ativo.ctx = null; ativo.raiz = null; return fim(); }
       desenhar();
     };
   }
 
-  window.SEGURANCA = { aparelho: aparelho, precisaCodigo: precisaCodigo, telaCodigo: telaCodigo, tela: tela, sair: function () { ativo.cadastro = null; ativo.raiz = null; } };
+  window.SEGURANCA = { OBRIGATORIO: OBRIGATORIO, precisaCadastro: precisaCadastro, aparelho: aparelho, precisaCodigo: precisaCodigo, telaCodigo: telaCodigo, tela: tela, sair: function () { ativo.cadastro = null; ativo.raiz = null; } };
 })();

@@ -62,7 +62,9 @@
     if (!window.__artefatoLoja && !aparelhoValido()) return paraOInicio();   /* o início encerra a sessão e pede a senha */
     /* 23/11/2026 (2FA): conta com autenticador e sessão sem o código → volta ao início, que pede o código */
     /* no PAINEL DO GESTOR do claude.ai quem cobra o código é o conector (sessão aal2 no servidor, janela própria do artefato) */
-    if (!window.__artefatoLoja) try { var aal = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (aal && aal.data && aal.data.nextLevel === 'aal2' && aal.data.currentLevel !== 'aal2') return paraOInicio(); } catch (e) { }
+    if (!window.__artefatoLoja) try { var aal = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (aal && aal.data && aal.data.nextLevel === 'aal2' && aal.data.currentLevel !== 'aal2') return paraOInicio();
+      /* 30/11/2026 (decisão do Cleiton): 2FA obrigatório — conta sem autenticador volta ao início, que abre o cadastro do 2FA */
+      if (aal && aal.data && aal.data.nextLevel !== 'aal2' && aal.data.currentLevel !== 'aal2') { var fl = await sb.auth.mfa.listFactors(); if (!fl.error && !(((fl.data && fl.data.totp) || []).some(function (f) { return f.status === 'verified'; }))) return paraOInicio(); } } catch (e) { }
     ctx.uid = sessao.user.id;
     var q = await sb.from('acessos').select('email,nome,papel,painel,ativo,corretor_id,hub').eq('user_id', ctx.uid).maybeSingle();
     if (q.error) return fatal('Não deu para conferir o seu acesso agora. Recarregue a página.');
