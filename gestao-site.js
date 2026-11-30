@@ -734,8 +734,8 @@
   /* ---------- cadastros e pedidos dos corretores (fatia 5, 30/11/2026) ----------
      Pedido do Cleiton (30/11, 13h00): o Nícollas e o William acompanham aqui o que os corretores mandam pela Vivian, pelo app e
      pela pasta do Drive (cadastros de imóvel novo, com ficha, fotos, documentos e progresso, e os pedidos do site), e daqui
-     cobram o corretor (tarefa no app dele, que a Vivian avisa) e pedem ao Claude (pedido na fila da diretoria; o sim do Cleiton
-     aciona o Claude). Só pelas funções site_gestao_cadastros, site_gestao_cobrar e site_gestao_pedir_claude (diretoria).
+     cobram o corretor (tarefa no app dele, que a Vivian avisa) e pedem ao Claude (do Cleiton, do William e do Nícollas o pedido
+     aciona o Claude na hora, pela função gestao-claude-disparo; dos demais, passa pelo sim do Cleiton). Só pelas funções site_gestao_cadastros, site_gestao_cobrar e site_gestao_pedir_claude (diretoria).
      Nenhum dado de proprietário vem do banco. */
   var P = { aberto: false, aba: 'cad', filtro: 'and', pfiltro: 'abertos', dados: null, erro: '', msg: '', ocupado: '', form: null, pg: 0, contados: null };
   var dh = function (s) { if (!s) return ''; var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/); return m ? m[3] + '/' + m[2] + (m[4] ? ' ' + m[4] + ':' + m[5] : '') : ''; };
@@ -795,7 +795,7 @@
     var form = '';
     if (P.form && P.form.chave === chave) form = P.form.tipo === 'cobrar'
       ? formHtml('cobrar', 'Recado ao ' + String(x.corretor || 'corretor').split(' ')[0] + ' (vira tarefa no app dele, e a Vivian avisa; a lista do que falta vai junto)', P.form.texto, 'Enviar ao corretor')
-      : formHtml('claude', 'O que o Claude deve fazer no ' + (x.ref || 'cadastro') + '? (vai para a aprovação do Cleiton; o sim dele aciona o Claude)', P.form.texto, 'Registrar o pedido');
+      : formHtml('claude', 'O que o Claude deve fazer no ' + (x.ref || 'cadastro') + '? (pedido do Cleiton, do William e do Nícollas aciona o Claude na hora; dos demais, passa pelo sim do Cleiton)', P.form.texto, 'Enviar ao Claude');
     return '<div class="cartao gs-pc">' +
       '<div class="gs-pc-cab"><div><h3>' + esc(x.ref || 'Imóvel novo') + ' <span class="gs-sit ' + sc[0] + '">' + esc(sc[1]) + '</span></h3>' +
         '<p class="s">' + esc(titulo) + (local ? ' · ' + esc(local) : '') + '</p></div>' +
@@ -853,7 +853,7 @@
         (LP.length ? '<div class="lista-acessos"><table class="ac"><thead><tr><th>Pedido</th><th>Quem</th><th>O quê</th><th>Situação</th><th>Criado</th><th></th></tr></thead><tbody>' +
           LP.slice(P.pg * G.por, (P.pg + 1) * G.por).map(linhaPed).join('') + '</tbody></table></div>' : '<p class="s">Nenhum pedido neste filtro.</p>') + nav;
     }
-    var geral = P.form && P.form.chave === '_geral' ? '<div class="cartao" style="margin-bottom:12px">' + formHtml('claude', 'O que o Claude deve fazer no site? (vai para a aprovação do Cleiton; o sim dele aciona o Claude)', P.form.texto, 'Registrar o pedido') + '</div>' : '';
+    var geral = P.form && P.form.chave === '_geral' ? '<div class="cartao" style="margin-bottom:12px">' + formHtml('claude', 'O que o Claude deve fazer no site? (pedido do Cleiton, do William e do Nícollas aciona o Claude na hora; dos demais, passa pelo sim do Cleiton)', P.form.texto, 'Enviar ao Claude') + '</div>' : '';
     main.innerHTML = volta + '<div class="cartao gs-topo"><div><h3>Cadastros e pedidos dos corretores</h3><p class="s">O que os corretores mandam pela Vivian, pelo app e pela pasta do Drive: ficha, fotos, documentos e o andamento de cada pedido. Daqui você cobra o corretor ou pede ao Claude.</p></div>' +
       '<div class="linha-acoes"><button class="btn" data-gs-pgeral>Pedir ao Claude</button><button class="btn" data-gs-patualizar>Atualizar</button></div></div>' +
       topo + geral + abas + corpo + '<p class="s" style="margin-top:16px">' + VERSAO + (d && d.lido_em ? ' · lido às ' + esc(String(d.lido_em).slice(11, 16)) : '') + '</p>';
@@ -888,7 +888,7 @@
         if (r.error) throw new Error(r.error.message || 'o banco recusou');
         if (!r.data || !r.data.ok) throw new Error(MSGP[r.data && r.data.motivo] || (r.data && r.data.motivo) || 'recusado');
         P.msg = f.tipo === 'cobrar' ? 'Tarefa criada no app do corretor para ' + r.data.quando + '. A Vivian avisa no WhatsApp quando ele estiver com a conversa aberta.'
-          : 'Pedido nº ' + r.data.pedido + ' registrado. Ele vai para a aprovação do Cleiton, e o sim dele aciona o Claude.';
+          : 'Pedido nº ' + r.data.pedido + (r.data.status === 'aprovado' ? ' enviado ao Claude, que começa em instantes. O resultado aparece em Pedidos do site.' : ' registrado. Ele vai para a aprovação do Cleiton, e o sim dele aciona o Claude.');
         P.form = null; C.toast(f.tipo === 'cobrar' ? 'Corretor cobrado.' : 'Pedido registrado.');
         P.ocupado = ''; await carregarPedidos(main); return;
       } catch (e) { P.erro = (f.tipo === 'cobrar' ? 'Cobrança: ' : 'Pedido ao Claude: ') + (e && e.message || e); }
