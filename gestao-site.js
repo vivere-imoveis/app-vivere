@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-11-30.1'; // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-11-30.2'; // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -113,6 +113,11 @@
       + '.gs-pc-cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px}.gs-pc-cab p{margin:2px 0 0}.gs-pc-quem{text-align:right}.gs-pc-quem .s{display:block}'
       + '.gs-pc-grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px;margin-top:12px}.gs-pc-grade>div{min-width:0}.gs-pc-grade .s{display:block}.gs-pc-grade b{font-weight:600;overflow-wrap:anywhere}'
       + '.gs-pc-falt{margin-top:10px}.gs-pc-falt ul{margin:6px 0 0;padding-left:18px;columns:2;column-gap:24px}.gs-pc-falt li{font-size:13px}.gs-pd-res{overflow-wrap:anywhere}.gs-pd-res details{margin-top:4px}'
+      + '.gs-resumo{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:14px;border-left:4px solid var(--brass,#765f3c)}.gs-resumo b{display:block}.gs-resumo .s{display:block;margin:2px 0 0}'
+      + '.gs-guia h3{margin:0 0 6px}.gs-guia ol,.gs-guia ul{margin:6px 0 0;padding-left:20px}.gs-guia li{margin:4px 0;text-align:justify}.gs-guia p{text-align:justify;margin:6px 0 0}.gs-guia .s{display:block}'
+      + '.gs-guia-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.gs-guia-grade>.cartao{margin:0;min-width:0}.gs-guia-ind{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}'
+      + '@media (max-width:899px){.gs-guia-grade{grid-template-columns:1fr}}'
+      + '@media (max-width:559px){.gs-guia li,.gs-guia p{text-align:left}}'
       + '@media (max-width:899px){.gs-pc-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}'
       + '@media (max-width:559px){.gs-pc-quem{text-align:left}.gs-pc-falt ul{columns:1}}'
       + '@media (max-width:899px){.gs-campos{grid-template-columns:repeat(2,minmax(0,1fr))}}'
@@ -193,8 +198,9 @@
     }).join('');
     main.innerHTML =
       '<div class="cartao gs-topo"><div><h3>Gestão do site</h3><p class="s">Edite os anúncios do site: dados, valor, situação e agenciador. Tudo fica registrado com o seu nome e muda no site em 5 a 10 minutos.</p></div>' +
-      '<div class="linha-acoes">' + botaoNovo() + '<button class="btn" data-gs-estudio>Estúdio · pranchas' + (E.pendentes != null ? ' · ' + E.pendentes : '') + '</button>' + '<button class="btn" data-gs-pedidos>Cadastros e pedidos' + (P.contados != null ? ' · ' + P.contados : '') + '</button>' + links + '</div></div>' +
+      '<div class="linha-acoes">' + botaoNovo() + '<button class="btn" data-gs-estudio>Estúdio · pranchas' + (E.pendentes != null ? ' · ' + E.pendentes : '') + '</button>' + '<button class="btn" data-gs-pedidos>Cadastros e pedidos' + (P.contados != null ? ' · ' + P.contados : '') + '</button>' + '<button class="btn" data-gs-guia>Como fazer</button>' + links + '</div></div>' +
       (G.erro ? '<div class="msg erro" style="margin-bottom:10px">' + esc(G.erro) + '</div>' : '') +
+      '<div class="cartao gs-resumo" id="gsResumoCad">' + resumoCadHtml() + '</div>' +
       '<div class="gs-chips" role="group" aria-label="Situação no site">' + chips + '</div>' +
       '<div class="gs-filtros"><input id="gsBusca" type="search" placeholder="Código, bairro, edifício, agenciador…" value="' + esc(G.q) + '" aria-label="Buscar anúncio">' +
       '<select id="gsFin" aria-label="Finalidade"><option value="">Todas as finalidades</option>' + ['Venda', 'Locação', 'Temporada'].map(function (f) { return '<option' + (G.fin === f ? ' selected' : '') + '>' + f + '</option>'; }).join('') + '</select>' +
@@ -215,6 +221,8 @@
     main.querySelectorAll('[data-gs-abre]').forEach(function (b) { b.onclick = function () { abrirImovel(main, b.dataset.gsAbre); }; });
     var be = main.querySelector('[data-gs-estudio]'); if (be) be.onclick = function () { abrirEstudio(main); };
     var bp = main.querySelector('[data-gs-pedidos]'); if (bp) bp.onclick = function () { abrirPedidos(main); };
+    ligarResumo(main);
+    var bg = main.querySelector('[data-gs-guia]'); if (bg) bg.onclick = function () { abrirGuia(main); };
     contarPendentes(main);
   }
   // Cadastro de imóvel novo: dentro do painel, o botão com id novoImovel abre o formulário do painel (o mesmo da Vivian e dos
@@ -771,6 +779,23 @@
     var d = P.dados; if (!d) return;
     P.contados = (d.cadastros || []).filter(function (x) { return grupoCad(x) === 'and'; }).length;
     var b = main.querySelector('[data-gs-pedidos]'); if (b) b.textContent = 'Cadastros e pedidos · ' + P.contados;
+    var rs = main.querySelector('#gsResumoCad'); if (rs) { rs.innerHTML = resumoCadHtml(); ligarResumo(main); }
+  }
+  // 30/11/2026 (.30.2): resumo dos cadastros na tela principal, para quem não acha o botão (caso do William)
+  function resumoCadHtml() {
+    var d = P.dados, cad = d ? d.cadastros || [] : [], ped = d ? d.pedidos || [] : [];
+    var nAnd = cad.filter(function (x) { return grupoCad(x) === 'and'; }).length;
+    var nEsp = cad.filter(function (x) { return sitCad(x)[1] === 'Enviado · esperando a diretoria'; }).length;
+    var nPed = ped.filter(function (p) { return ['pendente', 'aprovado', 'aguardando_corretor', 'aguardando_ok'].indexOf(p.status) >= 0; }).length;
+    var linha = d ? nAnd + ' cadastro' + (nAnd === 1 ? '' : 's') + ' em andamento · ' + nEsp + ' esperando a diretoria · ' + nPed + ' pedido' + (nPed === 1 ? '' : 's') + ' do site em aberto'
+      : (P.erro ? 'Não deu para ler agora. Abra para tentar de novo.' : 'Carregando…');
+    return '<div><b>Cadastros e pedidos dos corretores</b><span class="s">' + esc(linha) + '</span>' +
+      '<span class="s">É aqui que você vê o que falta em cada cadastro, cobra o corretor e pede ao Claude.</span></div>' +
+      '<div class="linha-acoes"><button class="btn pri" data-gs-pedidos2>Abrir cadastros e pedidos</button><button class="btn" data-gs-guia2>Como fazer</button></div>';
+  }
+  function ligarResumo(main) {
+    var a = main.querySelector('[data-gs-pedidos2]'); if (a) a.onclick = function () { abrirPedidos(main); };
+    var g = main.querySelector('[data-gs-guia2]'); if (g) g.onclick = function () { abrirGuia(main); };
   }
   function abrirPedidos(main) { P.aberto = true; P.msg = ''; P.form = null; desenhar(main); window.scrollTo(0, 0); carregarPedidos(main); }
   function formHtml(chave, rotulo, valor, botao) {
@@ -855,13 +880,14 @@
     }
     var geral = P.form && P.form.chave === '_geral' ? '<div class="cartao" style="margin-bottom:12px">' + formHtml('claude', 'O que o Claude deve fazer no site? (pedido do Cleiton, do William e do Nícollas aciona o Claude na hora; dos demais, passa pelo sim do Cleiton)', P.form.texto, 'Enviar ao Claude') + '</div>' : '';
     main.innerHTML = volta + '<div class="cartao gs-topo"><div><h3>Cadastros e pedidos dos corretores</h3><p class="s">O que os corretores mandam pela Vivian, pelo app e pela pasta do Drive: ficha, fotos, documentos e o andamento de cada pedido. Daqui você cobra o corretor ou pede ao Claude.</p></div>' +
-      '<div class="linha-acoes"><button class="btn" data-gs-pgeral>Pedir ao Claude</button><button class="btn" data-gs-patualizar>Atualizar</button></div></div>' +
+      '<div class="linha-acoes"><button class="btn" data-gs-pgeral>Pedir ao Claude</button><button class="btn" data-gs-guia>Como fazer</button><button class="btn" data-gs-patualizar>Atualizar</button></div></div>' +
       topo + geral + abas + corpo + '<p class="s" style="margin-top:16px">' + VERSAO + (d && d.lido_em ? ' · lido às ' + esc(String(d.lido_em).slice(11, 16)) : '') + '</p>';
     ligarPedidos(main);
   }
   function ligarPedidos(main) {
     var v = main.querySelector('[data-gs-pvolta]'); if (v) v.onclick = function () { P.aberto = false; P.form = null; P.msg = ''; desenhar(main); };
     var at = main.querySelector('[data-gs-patualizar]'); if (at) at.onclick = function () { P.msg = ''; carregarPedidos(main); };
+    var gg = main.querySelector('[data-gs-guia]'); if (gg) gg.onclick = function () { abrirGuia(main); };
     var ge = main.querySelector('[data-gs-pgeral]'); if (ge) ge.onclick = function () { P.form = { chave: '_geral', tipo: 'claude', ref: '', texto: '' }; P.msg = ''; desenhar(main); };
     main.querySelectorAll('[data-gs-paba]').forEach(function (b) { b.onclick = function () { P.aba = b.dataset.gsPaba; P.pg = 0; desenhar(main); }; });
     main.querySelectorAll('[data-gs-pfil]').forEach(function (b) { b.onclick = function () { P.filtro = b.dataset.gsPfil; desenhar(main); }; });
@@ -896,10 +922,85 @@
     };
   }
 
+  /* ---------- Como fazer (30/11/2026, .30.2) ----------
+     Pedido do Cleiton: o William não tem Claude; o painel precisa trazer o passo a passo manual de tudo o que o Claude e a Vivian
+     fazem no site. Só texto, sem consulta ao banco. Manter igual às telas: se um botão mudar de nome, mudar aqui também. */
+  var H = { aberto: false, volta: '' };
+  var GUIA = [
+    ['cobrar', 'Cobrar o corretor de um cadastro', [
+      'Na Gestão do site, toque em <b>Abrir cadastros e pedidos</b> (ou no botão <b>Cadastros e pedidos</b>, no alto).',
+      'Fique na aba <b>Cadastros de imóvel novo</b>, filtro <b>Em andamento</b>.',
+      'No cartão do imóvel (ex.: NV-009), confira <b>Falta no cadastro</b>, as fotos e os documentos. Toque em <b>Ver o que falta</b> para a lista completa.',
+      'Toque em <b>Cobrar o corretor</b>, ajuste o recado e toque em <b>Enviar ao corretor</b>.',
+      'Vira tarefa no app do corretor, com a lista do que falta, e a Vivian avisa no WhatsApp. O mesmo cadastro só pode ser cobrado de novo depois de 2 horas.'],
+      'A data da última cobrança aparece no cartão, abaixo do <b>Estúdio</b> ("Cobrado em").'],
+    ['claude', 'Pedir ao Claude', [
+      'Use para o que não tem botão aqui: corrigir o bairro, refazer a descrição, ligar um cadastro a um anúncio que já está no site, conferir fotos ou qualquer ajuste fora do comum.',
+      'Em <b>Cadastros e pedidos</b>, toque em <b>Pedir ao Claude</b> (pedido geral) ou no botão de mesmo nome dentro do cartão do imóvel.',
+      'Escreva o código do imóvel, o que mudar e como deve ficar. Ex.: "LF018: trocar o bairro de Rio Tavares para Campeche".',
+      'O seu pedido vai direto, sem esperar aprovação. Acompanhe na aba <b>Pedidos do site</b>: a situação muda para <b>concluído</b>, com o resultado.'],
+      'Pedido de outro diretor ou de corretor passa antes pelo sim do Cleiton.'],
+    ['valor', 'Mudar o valor', [
+      'Na lista, ache o imóvel pela busca (código, bairro ou edifício) e toque em <b>Editar</b>.',
+      'No cartão <b>Valor</b>, digite o valor novo e toque em <b>Salvar o valor</b>.',
+      'O valor do m² se recalcula sozinho pela área privativa. Sem a área privativa, ele não muda: preencha a área em <b>Dados do anúncio</b> antes.'],
+      'O site, a Vivian, os painéis e o HUB mudam juntos; o site leva de 5 a 10 minutos.'],
+    ['situacao', 'Tirar do site ou voltar ao site', [
+      'Toque em <b>Editar</b> no imóvel e vá ao cartão <b>Situação no site</b>.',
+      'Toque em <b>Tirar do site</b> e escreva o motivo (obrigatório): vendido, alugado, proprietário desistiu, duplicado de outro código.',
+      'Para trazer de volta, toque em <b>Voltar ao site</b>.'],
+      'O motivo fica guardado no imóvel. O que sai do site sai também do feed dos portais.'],
+    ['agenciador', 'Trocar o agenciador', [
+      'Toque em <b>Editar</b> no imóvel e vá ao cartão <b>Agenciador</b>.',
+      'Escolha o corretor e o motivo (correção do cadastro, redistribuição ou herança, quando o corretor saiu) e toque em <b>Trocar o agenciador</b>.'],
+      'Vale no site (nome, foto e botão de WhatsApp do anúncio), na Vivian, nos painéis e no HUB. Imóvel antigo ou de ex-corretor só passa a outro corretor com a prova do contato com o proprietário (print, áudio ou autorização assinada).'],
+    ['dados', 'Corrigir dados, descrição e Google', [
+      'Toque em <b>Editar</b> no imóvel e vá ao cartão <b>Dados do anúncio</b>.',
+      'Corrija o que precisar (dormitórios, áreas, condomínio, IPTU, edifício, rua, descrição, título e descrição para o Google) e toque em <b>Revisar e salvar os dados</b>.',
+      'Descrição no padrão da Vivere: título em negrito ("Apartamento à venda no … | Bairro, Florianópolis!"), localização, o imóvel com área e dormitórios em negrito, o condomínio com o lazer, e o fecho "Agende uma visita com um dos consultores VIVERE…".'],
+      'No texto, nunca ponha andar, torre ou número do apartamento. Condomínio e IPTU sem o boleto do corretor: deixe em branco ou peça ao Claude a estimativa pelos outros anúncios do prédio.'],
+    ['fotos', 'Fotos do anúncio', [
+      'Toque em <b>Editar</b> no imóvel e vá ao cartão <b>Fotos do site</b>.',
+      'A ⭐ põe a foto como capa. O ✕ tira a foto do anúncio; o ↺ traz de volta antes de salvar.',
+      'Para mandar fotos novas, escolha os arquivos e o jeito: <b>Direto no anúncio</b> (entram no fim) ou <b>Pelo estúdio</b> (escolhe, limpa e acerta a cor; você aprova a prancha e ela substitui todas as fotos). Depois toque em <b>Enviar</b>.',
+      'Para valer a capa e as fotos tiradas, toque em <b>Salvar ordem e remoções</b>.'],
+      'A capa nunca pode ser a fachada do condomínio nem igual à de outro anúncio do mesmo prédio.'],
+    ['estudio', 'Estúdio · pranchas (fotos editadas)', [
+      'Toque em <b>Estúdio · pranchas</b>, no alto da Gestão do site. O número no botão é o que espera conferência.',
+      'Abra a prancha e confira as fotos numeradas: capa, ordem, foto escura, torta ou com dado da unidade.',
+      'Está bom: toque em <b>Aprovar e publicar</b>. Precisa de ajuste: escreva o número da foto e o que mudar e toque em <b>Pedir ajuste</b>.'],
+      'Foto ruim de origem (escura, tremida, celular na vertical) não se salva na edição: cobre o corretor por fotos novas.'],
+    ['aprovar', 'Aprovar um cadastro de imóvel novo', [
+      'No <b>painel</b>, abra a aba <b>Solicitações</b> com <b>Ver como: todos</b>.',
+      'Toque no cadastro, confira a ficha, as fotos e os documentos e toque em <b>Aprovar</b>, ou peça o complemento dizendo o que falta.',
+      'Pelo WhatsApp também vale: mande à Vivian "aprovo NV-009" ou "complemento NV-009: faltam as fotos do lazer".'],
+      'Sem as fotos das áreas de lazer o cadastro não sobe. Aprovado, a Vivian leva as fotos ao estúdio, põe o anúncio no ar e pede a sua conferência.'],
+    ['vivian', 'Pedidos dos corretores pela Vivian', [
+      'O aviso do pedido chega no seu WhatsApp, com o número. Responda à própria Vivian: "aprovo 212" ou "recuso 212, motivo: …".',
+      'Alteração aprovada de valor, situação ou agenciador entra na base sozinha. O resto você faz aqui (passos acima) ou pede ao Claude.',
+      'Feita a mudança, diga à Vivian "concluí o 212: valor alterado" para ela avisar o corretor.'],
+      'Busca de proprietário no Captei: só com o sim de um diretor, e quem executa é o Cleiton.']
+  ];
+  function abrirGuia(main) { H.aberto = true; H.volta = P.aberto ? 'ped' : ''; desenhar(main); window.scrollTo(0, 0); }
+  function desenharGuia(main) {
+    var ind = GUIA.map(function (g) { return '<a class="btn" href="#gsg-' + g[0] + '">' + esc(g[1]) + '</a>'; }).join('');
+    var cartoes = GUIA.map(function (g) {
+      return '<div class="cartao" id="gsg-' + g[0] + '"><h3>' + esc(g[1]) + '</h3><ol>' + g[2].map(function (p) { return '<li>' + p + '</li>'; }).join('') + '</ol>' +
+        (g[3] ? '<p class="s">' + g[3] + '</p>' : '') + '</div>';
+    }).join('');
+    main.innerHTML = '<div class="linha-acoes" style="margin-bottom:12px"><button class="btn" data-gs-gvolta>‹ Voltar</button></div>' +
+      '<div class="cartao gs-guia"><h3>Como fazer · guia da Gestão do site</h3><p>Tudo o que o Claude e a Vivian fazem no site também dá para fazer aqui, à mão. Cada passo fica registrado com o seu nome, e o site muda em 5 a 10 minutos.</p>' +
+      '<div class="gs-guia-ind">' + ind + '</div></div>' +
+      '<div class="gs-guia gs-guia-grade">' + cartoes + '</div><p class="s" style="margin-top:16px">' + VERSAO + '</p>';
+    var v = main.querySelector('[data-gs-gvolta]'); if (v) v.onclick = function () { H.aberto = false; P.aberto = H.volta === 'ped'; desenhar(main); window.scrollTo(0, 0); };
+    main.querySelectorAll('.gs-guia-ind a').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var el = main.querySelector(a.getAttribute('href')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
+  }
+
   function fechar(main) { G.aberto = ''; G.det = null; G.conf = null; G.erro = ''; desenhar(main); }
 
   function desenhar(main) {
     C.titulo('Site'); estilo(); G.main = main;
+    if (H.aberto) return desenharGuia(main);
     if (E.aberto) return desenharEstudio(main);
     if (P.aberto) return desenharPedidos(main);
     if (G.aberto) return desenharImovel(main);
@@ -914,12 +1015,13 @@
   async function abrir(main, recarregar) {
     if (recarregar || !G.carregado) { G.carregado = false; desenhar(main); await carregar(); }
     desenhar(main);
+    if (!P.dados && G.carregado) carregarPedidos(main); // .30.2: resumo em segundo plano, depois da lista na tela
   }
 
   window.GESTAOSITE = {
     versao: VERSAO,
     pode: function (eu) { return !!eu && eu.ativo && (eu.papel === 'gestor' || eu.papel === 'diretor'); }, // quem manda é o banco
     tela: function (main, ctx, links) { C = ctx; G.links = links || ''; if (G.aberto && !G.det) G.aberto = ''; miniaturaReserva(main); abrir(main); },
-    sair: function () { F = null; P.aberto = false; P.dados = null; P.form = null; P.msg = ''; P.erro = ''; P.ocupado = ''; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
+    sair: function () { F = null; H.aberto = false; P.aberto = false; P.dados = null; P.form = null; P.msg = ''; P.erro = ''; P.ocupado = ''; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
   };
 })();
