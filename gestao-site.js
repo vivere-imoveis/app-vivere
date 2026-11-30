@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-11-28.9'; // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-11-30.1'; // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -109,6 +109,12 @@
       + '.gs-leg{white-space:pre-wrap;font:13px/1.5 var(--body);background:var(--bg,var(--panel));border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0 0;max-height:260px;overflow:auto}'
       + '.gs-envio .gs-chk b{font-weight:700}'
       + '.gs-hist{font-size:13px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}'
+      + '.gs-pc{margin-bottom:12px}.gs-pc h3{margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
+      + '.gs-pc-cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px}.gs-pc-cab p{margin:2px 0 0}.gs-pc-quem{text-align:right}.gs-pc-quem .s{display:block}'
+      + '.gs-pc-grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 16px;margin-top:12px}.gs-pc-grade>div{min-width:0}.gs-pc-grade .s{display:block}.gs-pc-grade b{font-weight:600;overflow-wrap:anywhere}'
+      + '.gs-pc-falt{margin-top:10px}.gs-pc-falt ul{margin:6px 0 0;padding-left:18px;columns:2;column-gap:24px}.gs-pc-falt li{font-size:13px}.gs-pd-res{overflow-wrap:anywhere}.gs-pd-res details{margin-top:4px}'
+      + '@media (max-width:899px){.gs-pc-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}'
+      + '@media (max-width:559px){.gs-pc-quem{text-align:left}.gs-pc-falt ul{columns:1}}'
       + '@media (max-width:899px){.gs-campos{grid-template-columns:repeat(2,minmax(0,1fr))}}'
       + '@media (max-width:559px){.gs-cab{grid-template-columns:96px minmax(0,1fr);gap:10px}.gs-cab img,.gs-cab .gs-sem{width:96px;height:72px}'
       + '.gs-lin{grid-template-columns:1fr}.gs-valor{grid-template-columns:1fr}.gs-cab h2{font-size:18px}}';
@@ -187,7 +193,7 @@
     }).join('');
     main.innerHTML =
       '<div class="cartao gs-topo"><div><h3>Gestão do site</h3><p class="s">Edite os anúncios do site: dados, valor, situação e agenciador. Tudo fica registrado com o seu nome e muda no site em 5 a 10 minutos.</p></div>' +
-      '<div class="linha-acoes">' + botaoNovo() + '<button class="btn" data-gs-estudio>Estúdio · pranchas' + (E.pendentes != null ? ' · ' + E.pendentes : '') + '</button>' + links + '</div></div>' +
+      '<div class="linha-acoes">' + botaoNovo() + '<button class="btn" data-gs-estudio>Estúdio · pranchas' + (E.pendentes != null ? ' · ' + E.pendentes : '') + '</button>' + '<button class="btn" data-gs-pedidos>Cadastros e pedidos' + (P.contados != null ? ' · ' + P.contados : '') + '</button>' + links + '</div></div>' +
       (G.erro ? '<div class="msg erro" style="margin-bottom:10px">' + esc(G.erro) + '</div>' : '') +
       '<div class="gs-chips" role="group" aria-label="Situação no site">' + chips + '</div>' +
       '<div class="gs-filtros"><input id="gsBusca" type="search" placeholder="Código, bairro, edifício, agenciador…" value="' + esc(G.q) + '" aria-label="Buscar anúncio">' +
@@ -208,6 +214,7 @@
     main.querySelectorAll('[data-gs-por]').forEach(function (s) { s.onchange = function () { G.por = Number(s.value); G.pg = 0; try { localStorage.setItem('gestaoSite.por', String(G.por)); } catch (e) { } desenhar(main); }; });
     main.querySelectorAll('[data-gs-abre]').forEach(function (b) { b.onclick = function () { abrirImovel(main, b.dataset.gsAbre); }; });
     var be = main.querySelector('[data-gs-estudio]'); if (be) be.onclick = function () { abrirEstudio(main); };
+    var bp = main.querySelector('[data-gs-pedidos]'); if (bp) bp.onclick = function () { abrirPedidos(main); };
     contarPendentes(main);
   }
   // Cadastro de imóvel novo: dentro do painel, o botão com id novoImovel abre o formulário do painel (o mesmo da Vivian e dos
@@ -723,11 +730,178 @@
     }
   }
 
+
+  /* ---------- cadastros e pedidos dos corretores (fatia 5, 30/11/2026) ----------
+     Pedido do Cleiton (30/11, 13h00): o Nícollas e o William acompanham aqui o que os corretores mandam pela Vivian, pelo app e
+     pela pasta do Drive (cadastros de imóvel novo, com ficha, fotos, documentos e progresso, e os pedidos do site), e daqui
+     cobram o corretor (tarefa no app dele, que a Vivian avisa) e pedem ao Claude (pedido na fila da diretoria; o sim do Cleiton
+     aciona o Claude). Só pelas funções site_gestao_cadastros, site_gestao_cobrar e site_gestao_pedir_claude (diretoria).
+     Nenhum dado de proprietário vem do banco. */
+  var P = { aberto: false, aba: 'cad', filtro: 'and', pfiltro: 'abertos', dados: null, erro: '', msg: '', ocupado: '', form: null, pg: 0, contados: null };
+  var dh = function (s) { if (!s) return ''; var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/); return m ? m[3] + '/' + m[2] + (m[4] ? ' ' + m[4] + ':' + m[5] : '') : ''; };
+  var TIPO_PED = { alteracao_imovel: 'Alteração de imóvel', publicar_cadastro: 'Publicar cadastro', publicar_anuncio: 'Publicar anúncio', aviso_imovel: 'Aviso sobre imóvel', claude: 'Pedido para o Claude' };
+  var ST_PED = { pendente: ['esperando decisão', 'fora'], aprovado: ['aprovado, em execução', 'fora'], aguardando_corretor: ['esperando o corretor', 'fora'],
+    aguardando_ok: ['esperando OK', 'fora'], concluido: ['concluído', 'no'], recusado: ['recusado', ''], cancelado: ['cancelado', ''] };
+  var MSGP = { escreva_o_recado: 'Escreva o recado ao corretor.', cadastro_nao_encontrado: 'Cadastro não encontrado.', corretor_nao_encontrado: 'O corretor deste cadastro não está ativo.',
+    cobrado_ha_pouco: 'Este corretor já foi cobrado deste cadastro nas últimas 2 horas.', descreva_o_pedido: 'Descreva o pedido com um pouco mais de detalhe.',
+    diretor_sem_cadastro: 'Seu acesso não está ligado a um cadastro de corretor.', pedido_repetido: 'Este mesmo pedido acabou de ser registrado.' };
+  // situação do cadastro em palavras: no ar > recusado > aprovado > enviado > rascunho
+  function sitCad(x) {
+    if (x.anuncio && x.anuncio.status === 'publicado') return ['no', 'No ar'];
+    if (x.decisao === 'recusada') return ['', 'Recusado'];
+    if (x.anuncio) return ['fora', x.anuncio.status === 'aguardando_documentos' ? 'Aprovado · faltam documentos' : 'Aprovado · ' + String(x.anuncio.status || '').replace(/_/g, ' ')];
+    if (x.decisao === 'aprovada') return ['fora', 'Aprovado'];
+    if (x.decisao === 'complemento') return ['fora', 'Devolvido para completar'];
+    if (x.status === 'pendente') return ['fora', 'Enviado · esperando a diretoria'];
+    return ['fora', 'Rascunho · com o corretor'];
+  }
+  function grupoCad(x) { var s = sitCad(x)[1]; return s === 'No ar' ? 'ar' : s === 'Recusado' ? 'rec' : 'and'; }
+  async function carregarPedidos(main) {
+    P.erro = '';
+    try {
+      var r = await C.sb.rpc('site_gestao_cadastros');
+      if (r.error) throw new Error(r.error.message || 'o banco recusou');
+      if (!r.data || !r.data.ok) throw new Error('resposta vazia');
+      P.dados = r.data;
+    } catch (e) { P.erro = 'Não foi possível ler os cadastros e pedidos: ' + (e && e.message || e); }
+    if (P.aberto) desenhar(main);
+    contarPedidos(main);
+  }
+  function contarPedidos(main) {
+    var d = P.dados; if (!d) return;
+    P.contados = (d.cadastros || []).filter(function (x) { return grupoCad(x) === 'and'; }).length;
+    var b = main.querySelector('[data-gs-pedidos]'); if (b) b.textContent = 'Cadastros e pedidos · ' + P.contados;
+  }
+  function abrirPedidos(main) { P.aberto = true; P.msg = ''; P.form = null; desenhar(main); window.scrollTo(0, 0); carregarPedidos(main); }
+  function formHtml(chave, rotulo, valor, botao) {
+    var dis = P.ocupado ? ' disabled' : '';
+    return '<div class="gs-lin" data-gs-form="' + esc(chave) + '"><label class="inteira">' + esc(rotulo) + '<textarea rows="3" maxlength="1400" data-gs-ptxt' + dis + '>' + esc(valor || '') + '</textarea></label></div>' +
+      '<div class="linha-acoes" style="margin-top:8px"><button class="btn pri" data-gs-penviar="' + esc(chave) + '"' + dis + '>' + (P.ocupado ? 'Enviando…' : botao) + '</button><button class="btn" data-gs-pcancelar' + dis + '>Cancelar</button></div>';
+  }
+  function cartaoCad(x) {
+    var sc = sitCad(x), f = x.fotos || {}, falt = x.faltantes || [], chave = x.painel + '|' + x.sol_id;
+    var titulo = [x.tipo, x.condominio, x.unidade].filter(Boolean).join(' · ') || 'Imóvel novo';
+    var local = [x.bairro, x.finalidade].filter(Boolean).join(' · ');
+    var nFotosUni = (f.app || 0) + (f.vivian || 0) + (f.drive || 0), nLazer = (f.lazer || 0) + (f.lazer_drive || 0);
+    var fotos = nFotosUni + ' do imóvel' + (nLazer ? ' + ' + nLazer + ' do lazer' : '') +
+      '<span class="s" style="display:block">app ' + (f.app || 0) + ' · Vivian ' + (f.vivian || 0) + ' · Drive ' + (f.drive || 0) + (f.lazer_drive ? ' (+' + f.lazer_drive + ' lazer)' : '') + '</span>';
+    var drive = x.drive_url ? (x.drive_lido_em ? 'Lida pela Vivian em ' + dh(x.drive_lido_em) : 'A Vivian ainda não leu a pasta') : 'Sem pasta no Drive';
+    var est = x.estudio ? 'Lote ' + (x.estudio.prontas || 0) + '/' + (x.estudio.total || 0) + ' · ' + esc(String(x.estudio.status || '')) + ' · ' + dh(x.estudio.em) : 'Ainda não passou pelo estúdio';
+    var acoes = '<div class="linha-acoes" style="margin-top:12px">' +
+      (x.drive_url ? '<a class="btn" href="' + esc(x.drive_url) + '" target="_blank" rel="noopener noreferrer">Pasta no Drive</a>' : '') +
+      (x.anuncio && x.anuncio.status === 'publicado' ? '<a class="btn" href="https://www.viverenapraia.com.br/imovel/' + encodeURIComponent(String(x.anuncio.ref || '').toLowerCase()) + '" target="_blank" rel="noopener noreferrer">Ver no site</a>' : '') +
+      (sc[1] !== 'Recusado' ? '<button class="btn" data-gs-pcobrar="' + esc(chave) + '">Cobrar o corretor</button>' : '') +
+      '<button class="btn" data-gs-pclaude="' + esc(x.ref || '') + '" data-gs-pchave="' + esc(chave) + '">Pedir ao Claude</button></div>';
+    var form = '';
+    if (P.form && P.form.chave === chave) form = P.form.tipo === 'cobrar'
+      ? formHtml('cobrar', 'Recado ao ' + String(x.corretor || 'corretor').split(' ')[0] + ' (vira tarefa no app dele, e a Vivian avisa; a lista do que falta vai junto)', P.form.texto, 'Enviar ao corretor')
+      : formHtml('claude', 'O que o Claude deve fazer no ' + (x.ref || 'cadastro') + '? (vai para a aprovação do Cleiton; o sim dele aciona o Claude)', P.form.texto, 'Registrar o pedido');
+    return '<div class="cartao gs-pc">' +
+      '<div class="gs-pc-cab"><div><h3>' + esc(x.ref || 'Imóvel novo') + ' <span class="gs-sit ' + sc[0] + '">' + esc(sc[1]) + '</span></h3>' +
+        '<p class="s">' + esc(titulo) + (local ? ' · ' + esc(local) : '') + '</p></div>' +
+        '<div class="gs-pc-quem"><b>' + esc(x.corretor || '—') + '</b><span class="s">atualizado em ' + (dh(x.atualizado_em) || '—') + '</span></div></div>' +
+      '<div class="gs-pc-grade">' +
+        '<div><span class="s">Falta no cadastro</span><b>' + (falt.length ? falt.length + ' ite' + (falt.length === 1 ? 'm' : 'ns') : 'nada') + '</b></div>' +
+        '<div><span class="s">Fotos</span><b>' + fotos + '</b></div>' +
+        '<div><span class="s">Documentos</span><b>' + (x.docs || 0) + '</b><span class="s" style="display:block">' + esc(drive) + '</span></div>' +
+        '<div><span class="s">Estúdio</span><b>' + est + '</b>' + (x.cobrado_em ? '<span class="s" style="display:block">Cobrado em ' + dh(x.cobrado_em) + '</span>' : '') + '</div>' +
+      '</div>' +
+      (falt.length ? '<details class="gs-pc-falt"><summary class="s">Ver o que falta</summary><ul>' + falt.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></details>' : '') +
+      (x.decisao_resposta ? '<p class="gs-hist">Resposta da diretoria: ' + esc(x.decisao_resposta) + '</p>' : '') +
+      acoes + form + '</div>';
+  }
+  function linhaPed(p) {
+    var st = ST_PED[p.status] || [p.status || '—', ''];
+    return '<tr><td class="c-nome"><b>nº ' + esc(p.id) + '</b><span class="s" style="display:block">' + esc(TIPO_PED[p.tipo] || p.tipo) + '</span></td>' +
+      '<td data-r="Quem">' + esc(p.corretor || '—') + '</td>' +
+      '<td data-r="Pedido" class="gs-pd-res">' + (p.imovel ? '<b>' + esc(String(p.imovel).replace(/_[VAT]$/, '')) + '</b> · ' : '') + esc(p.resumo || '') +
+        (p.resultado ? '<details><summary class="s">Resultado</summary><p class="gs-hist">' + esc(p.resultado) + '</p></details>' : '') +
+        (p.motivo ? '<p class="gs-hist">Motivo: ' + esc(p.motivo) + '</p>' : '') + '</td>' +
+      '<td data-r="Situação"><span class="gs-sit ' + st[1] + '">' + esc(st[0]) + '</span>' + (p.decidido_por ? '<span class="s" style="display:block">por ' + esc(String(p.decidido_por).split(' ')[0]) + '</span>' : '') + '</td>' +
+      '<td data-r="Criado">' + (dh(p.criado_em) || '—') + '</td>' +
+      '<td class="c-acoes"><div class="linha-acoes">' + (p.link ? '<a class="btn" href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer">Abrir</a>' : '') + '</div></td></tr>';
+  }
+  function desenharPedidos(main) {
+    var d = P.dados, cad = d ? d.cadastros || [] : [], ped = d ? d.pedidos || [] : [];
+    var volta = '<div class="linha-acoes" style="margin-bottom:12px"><button class="btn" data-gs-pvolta>‹ Voltar à lista</button></div>';
+    var topo = (P.erro ? '<div class="msg erro" style="margin-bottom:10px">' + esc(P.erro) + '</div>' : '') + (P.msg ? '<div class="msg ok" style="margin-bottom:10px">' + esc(P.msg) + '</div>' : '');
+    var nG = { and: 0, ar: 0, rec: 0 }; cad.forEach(function (x) { nG[grupoCad(x)]++; });
+    var abertos = function (p) { return ['pendente', 'aprovado', 'aguardando_corretor', 'aguardando_ok'].indexOf(p.status) >= 0; };
+    var nAb = ped.filter(abertos).length;
+    var abas = '<div class="gs-chips" role="tablist" aria-label="O que ver">' +
+      '<button type="button" class="gs-chip" data-gs-paba="cad" aria-pressed="' + (P.aba === 'cad') + '">Cadastros de imóvel novo · ' + cad.length + '</button>' +
+      '<button type="button" class="gs-chip" data-gs-paba="ped" aria-pressed="' + (P.aba === 'ped') + '">Pedidos do site · ' + nAb + ' em aberto</button></div>';
+    var corpo;
+    if (!d) corpo = P.erro ? '' : '<div class="vazio">Carregando os cadastros e pedidos…</div>';
+    else if (P.aba === 'cad') {
+      var fil = [['and', 'Em andamento', nG.and], ['ar', 'No ar', nG.ar], ['rec', 'Recusados', nG.rec], ['', 'Todos', cad.length]].map(function (c) {
+        return '<button type="button" class="gs-chip" data-gs-pfil="' + c[0] + '" aria-pressed="' + (P.filtro === c[0]) + '">' + c[1] + ' · ' + c[2] + '</button>'; }).join('');
+      var L = cad.filter(function (x) { return !P.filtro || grupoCad(x) === P.filtro; });
+      corpo = '<div class="gs-chips" role="group" aria-label="Situação do cadastro">' + fil + '</div>' +
+        (L.length ? L.map(cartaoCad).join('') : '<p class="s">Nenhum cadastro neste filtro.</p>');
+    } else {
+      var pf = [['abertos', 'Em aberto', nAb], ['concluidos', 'Concluídos', ped.filter(function (p) { return p.status === 'concluido'; }).length], ['', 'Todos', ped.length]].map(function (c) {
+        return '<button type="button" class="gs-chip" data-gs-ppfil="' + c[0] + '" aria-pressed="' + (P.pfiltro === c[0]) + '">' + c[1] + ' · ' + c[2] + '</button>'; }).join('');
+      var LP = ped.filter(function (p) { return !P.pfiltro || (P.pfiltro === 'abertos' ? abertos(p) : p.status === 'concluido'); });
+      var nPg = Math.max(1, Math.ceil(LP.length / G.por)); if (P.pg > nPg - 1) P.pg = nPg - 1;
+      var nav = LP.length > 50 ? '<div class="linha-acoes" style="margin:8px 0;align-items:center"><button class="btn" data-gs-ppg="-1"' + (P.pg ? '' : ' disabled') + '>‹ Anterior</button>' +
+        '<span class="s" style="display:inline">' + (P.pg * G.por + 1) + '–' + Math.min(LP.length, (P.pg + 1) * G.por) + ' de ' + LP.length + '</span>' +
+        '<button class="btn" data-gs-ppg="1"' + (P.pg < nPg - 1 ? '' : ' disabled') + '>Próxima ›</button>' +
+        '<label class="s gs-por">Por página <select data-gs-por>' + [50, 100].map(function (n) { return '<option' + (G.por === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label></div>' : '';
+      corpo = '<div class="gs-chips" role="group" aria-label="Situação do pedido">' + pf + '</div>' +
+        '<p class="s">Alterações de imóvel, publicações, avisos e pedidos para o Claude dos últimos 45 dias. A busca no Captei fica de fora, porque traz dados de proprietário.</p>' + nav +
+        (LP.length ? '<div class="lista-acessos"><table class="ac"><thead><tr><th>Pedido</th><th>Quem</th><th>O quê</th><th>Situação</th><th>Criado</th><th></th></tr></thead><tbody>' +
+          LP.slice(P.pg * G.por, (P.pg + 1) * G.por).map(linhaPed).join('') + '</tbody></table></div>' : '<p class="s">Nenhum pedido neste filtro.</p>') + nav;
+    }
+    var geral = P.form && P.form.chave === '_geral' ? '<div class="cartao" style="margin-bottom:12px">' + formHtml('claude', 'O que o Claude deve fazer no site? (vai para a aprovação do Cleiton; o sim dele aciona o Claude)', P.form.texto, 'Registrar o pedido') + '</div>' : '';
+    main.innerHTML = volta + '<div class="cartao gs-topo"><div><h3>Cadastros e pedidos dos corretores</h3><p class="s">O que os corretores mandam pela Vivian, pelo app e pela pasta do Drive: ficha, fotos, documentos e o andamento de cada pedido. Daqui você cobra o corretor ou pede ao Claude.</p></div>' +
+      '<div class="linha-acoes"><button class="btn" data-gs-pgeral>Pedir ao Claude</button><button class="btn" data-gs-patualizar>Atualizar</button></div></div>' +
+      topo + geral + abas + corpo + '<p class="s" style="margin-top:16px">' + VERSAO + (d && d.lido_em ? ' · lido às ' + esc(String(d.lido_em).slice(11, 16)) : '') + '</p>';
+    ligarPedidos(main);
+  }
+  function ligarPedidos(main) {
+    var v = main.querySelector('[data-gs-pvolta]'); if (v) v.onclick = function () { P.aberto = false; P.form = null; P.msg = ''; desenhar(main); };
+    var at = main.querySelector('[data-gs-patualizar]'); if (at) at.onclick = function () { P.msg = ''; carregarPedidos(main); };
+    var ge = main.querySelector('[data-gs-pgeral]'); if (ge) ge.onclick = function () { P.form = { chave: '_geral', tipo: 'claude', ref: '', texto: '' }; P.msg = ''; desenhar(main); };
+    main.querySelectorAll('[data-gs-paba]').forEach(function (b) { b.onclick = function () { P.aba = b.dataset.gsPaba; P.pg = 0; desenhar(main); }; });
+    main.querySelectorAll('[data-gs-pfil]').forEach(function (b) { b.onclick = function () { P.filtro = b.dataset.gsPfil; desenhar(main); }; });
+    main.querySelectorAll('[data-gs-ppfil]').forEach(function (b) { b.onclick = function () { P.pfiltro = b.dataset.gsPpfil; P.pg = 0; desenhar(main); }; });
+    main.querySelectorAll('[data-gs-ppg]').forEach(function (b) { b.onclick = function () { P.pg = Math.max(0, P.pg + Number(b.dataset.gsPpg)); desenhar(main); window.scrollTo(0, 0); }; });
+    main.querySelectorAll('[data-gs-por]').forEach(function (s) { s.onchange = function () { G.por = Number(s.value); P.pg = 0; try { localStorage.setItem('gestaoSite.por', String(G.por)); } catch (e) { } desenhar(main); }; });
+    main.querySelectorAll('[data-gs-pcobrar]').forEach(function (b) { b.onclick = function () {
+      var x = (P.dados.cadastros || []).filter(function (c) { return c.painel + '|' + c.sol_id === b.dataset.gsPcobrar; })[0]; if (!x) return;
+      P.form = { chave: b.dataset.gsPcobrar, tipo: 'cobrar', texto: 'Oi, ' + String(x.corretor || '').split(' ')[0] + '! Para o anúncio do ' + (x.ref || 'imóvel') + ' ir ao ar, ainda faltam itens do cadastro. Pode completar pela Vivian ou pela pasta do Drive?' };
+      P.msg = ''; desenhar(main);
+    }; });
+    main.querySelectorAll('[data-gs-pclaude]').forEach(function (b) { b.onclick = function () { P.form = { chave: b.dataset.gsPchave, tipo: 'claude', ref: b.dataset.gsPclaude, texto: '' }; P.msg = ''; desenhar(main); }; });
+    var tx = main.querySelector('[data-gs-ptxt]'); if (tx) { tx.oninput = function () { if (P.form) P.form.texto = tx.value; }; if (!P.ocupado) tx.focus(); }
+    var ca = main.querySelector('[data-gs-pcancelar]'); if (ca) ca.onclick = function () { P.form = null; desenhar(main); };
+    var en = main.querySelector('[data-gs-penviar]'); if (en) en.onclick = async function () {
+      if (P.ocupado || !P.form) return;
+      var f = P.form, t = String(f.texto || '').trim();
+      if (t.length < (f.tipo === 'cobrar' ? 3 : 10)) { C.toast(f.tipo === 'cobrar' ? 'Escreva o recado.' : 'Descreva o pedido.'); return; }
+      P.ocupado = f.tipo; P.erro = ''; desenhar(main);
+      try {
+        var r;
+        if (f.tipo === 'cobrar') { var k = f.chave.split('|'); r = await C.sb.rpc('site_gestao_cobrar', { p_painel: k[0], p_sol: k[1], p_texto: t }); }
+        else r = await C.sb.rpc('site_gestao_pedir_claude', { p_ref: f.ref || '', p_texto: t });
+        if (r.error) throw new Error(r.error.message || 'o banco recusou');
+        if (!r.data || !r.data.ok) throw new Error(MSGP[r.data && r.data.motivo] || (r.data && r.data.motivo) || 'recusado');
+        P.msg = f.tipo === 'cobrar' ? 'Tarefa criada no app do corretor para ' + r.data.quando + '. A Vivian avisa no WhatsApp quando ele estiver com a conversa aberta.'
+          : 'Pedido nº ' + r.data.pedido + ' registrado. Ele vai para a aprovação do Cleiton, e o sim dele aciona o Claude.';
+        P.form = null; C.toast(f.tipo === 'cobrar' ? 'Corretor cobrado.' : 'Pedido registrado.');
+        P.ocupado = ''; await carregarPedidos(main); return;
+      } catch (e) { P.erro = (f.tipo === 'cobrar' ? 'Cobrança: ' : 'Pedido ao Claude: ') + (e && e.message || e); }
+      P.ocupado = ''; desenhar(main);
+    };
+  }
+
   function fechar(main) { G.aberto = ''; G.det = null; G.conf = null; G.erro = ''; desenhar(main); }
 
   function desenhar(main) {
     C.titulo('Site'); estilo(); G.main = main;
     if (E.aberto) return desenharEstudio(main);
+    if (P.aberto) return desenharPedidos(main);
     if (G.aberto) return desenharImovel(main);
     if (!G.carregado) {
       main.innerHTML = G.erro ? '<div class="msg erro">' + esc(G.erro) + '</div><button class="btn" id="gsDeNovo">Tentar de novo</button>' : '<div class="vazio">Carregando os anúncios…</div>';
@@ -746,6 +920,6 @@
     versao: VERSAO,
     pode: function (eu) { return !!eu && eu.ativo && (eu.papel === 'gestor' || eu.papel === 'diretor'); }, // quem manda é o banco
     tela: function (main, ctx, links) { C = ctx; G.links = links || ''; if (G.aberto && !G.det) G.aberto = ''; miniaturaReserva(main); abrir(main); },
-    sair: function () { F = null; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
+    sair: function () { F = null; P.aberto = false; P.dados = null; P.form = null; P.msg = ''; P.erro = ''; P.ocupado = ''; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
   };
 })();
