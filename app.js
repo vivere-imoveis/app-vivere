@@ -17,7 +17,7 @@
       if (/^painel\.html/.test(h) && !a.target) { ev.preventDefault(); try { window.parent.postMessage({ vivere: 'fechar-janela' }, location.origin); } catch (e) { } }
     }, true);
   }
-  var VERSAO = 'app-vivere 2026-11-30.1'; // 2FA obrigatório (conta sem autenticador vai ao cadastro) e Minha foto (minhafoto.js) · antes: 'app-vivere 2026-11-28.1'; // gestão do site (gestao-site.js) na tela Site · antes: 'app-vivere 2026-11-23.2'; // .2: Lembrar este aparelho por 15 dias e e-mail lembrado · antes: 'app-vivere 2026-11-23.1'; // 2FA: código do autenticador no login e Segurança da conta (seguranca.js) · antes: 'app-vivere 2026-11-22.2'; // Site sem os Destaques (ficam só no HUB) · 2026-11-22.1: central de login: só a escolha de painel, HUB e site (tarefa vis-app-inicio-central-login) · antes: 'app-vivere 2026-11-19.1'; // melhorias 122 (só o V no cabeçalho) e 123 (menu lateral com animação leve) · antes: // aba Estudo de Mercado (ACM, tarefa vivere-parecer-preco-comparaveis)
+  var VERSAO = 'app-vivere 2026-12-02.1'; // Esqueci minha senha mostra o motivo real da recusa (caso Magda) · antes: 'app-vivere 2026-11-30.1'; // 2FA obrigatório (conta sem autenticador vai ao cadastro) e Minha foto (minhafoto.js) · antes: 'app-vivere 2026-11-28.1'; // gestão do site (gestao-site.js) na tela Site · antes: 'app-vivere 2026-11-23.2'; // .2: Lembrar este aparelho por 15 dias e e-mail lembrado · antes: 'app-vivere 2026-11-23.1'; // 2FA: código do autenticador no login e Segurança da conta (seguranca.js) · antes: 'app-vivere 2026-11-22.2'; // Site sem os Destaques (ficam só no HUB) · 2026-11-22.1: central de login: só a escolha de painel, HUB e site (tarefa vis-app-inicio-central-login) · antes: 'app-vivere 2026-11-19.1'; // melhorias 122 (só o V no cabeçalho) e 123 (menu lateral com animação leve) · antes: // aba Estudo de Mercado (ACM, tarefa vivere-parecer-preco-comparaveis)
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -167,13 +167,21 @@
       $('#volta').onclick = function () { telaEntrar(main, false); };
       var capE = window.CAPTCHA ? window.CAPTCHA.montar($('#cap')) : null;   /* 23/11/2026: captcha contra robôs (captcha.js) */
       $('#f').onsubmit = async function (e) {
-        e.preventDefault(); var email = this.email.value.trim().toLowerCase(); if (!email) return;
+        e.preventDefault(); var email = this.email.value.trim().toLowerCase();
+        /* 02/12/2026 (caso Magda): a tela dizia "o link chega" mesmo quando o Supabase recusava (limite de 1 por minuto,
+           e-mail digitado errado). Agora cada recusa aparece com o motivo, e o sucesso orienta a usar só o e-mail mais recente. */
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#m').innerHTML = '<div class="msg erro">Confira o e-mail digitado: ele parece incompleto ou com erro.</div>'; return; }
         var b = this.querySelector('button[type=submit]'); b.disabled = true;
         var tokE = capE ? await capE.token() : '';
         var rE = await sb.auth.resetPasswordForEmail(email, tokE ? { redirectTo: APP_URL, captchaToken: tokE } : { redirectTo: APP_URL });
         if (capE) capE.reset();
-        if (rE && rE.error && /captcha/i.test(rE.error.message || '')) { $('#m').innerHTML = '<div class="msg erro">Não consegui confirmar que você não é um robô. Espere a caixinha acima ficar verde e tente de novo (ou recarregue a página).</div>'; b.disabled = false; return; }
-        $('#m').innerHTML = '<div class="msg ok">Se este e-mail tiver acesso, o link chega em instantes. Confira também a caixa de spam.</div>'; b.disabled = false;
+        b.disabled = false;
+        var erE = rE && rE.error, txE = erE ? String(erE.message || '') : '', cdE = erE ? String(erE.code || '') : '';
+        if (erE && /captcha/i.test(txE + cdE)) { $('#m').innerHTML = '<div class="msg erro">Não consegui confirmar que você não é um robô. Espere a caixinha acima ficar verde e tente de novo (ou recarregue a página).</div>'; return; }
+        if (erE && (erE.status === 429 || /rate_limit|after \d+ second/i.test(cdE + ' ' + txE))) { var sgE = /(\d+)\s*second/i.exec(txE); $('#m').innerHTML = '<div class="msg erro">Você pediu um link há pouco. Espere ' + (sgE ? sgE[1] + ' segundos' : '1 minuto') + ' e tente de novo, ou use o link do e-mail que já chegou (o mais recente).</div>'; return; }
+        if (erE && (cdE === 'validation_failed' || /invalid format|validate email/i.test(txE))) { $('#m').innerHTML = '<div class="msg erro">Confira o e-mail digitado: ele parece incompleto ou com erro.</div>'; return; }
+        if (erE) { $('#m').innerHTML = '<div class="msg erro">Não consegui enviar o link agora (' + esc(txE || 'erro desconhecido') + '). Tente de novo em instantes ou fale com a diretoria.</div>'; return; }
+        $('#m').innerHTML = '<div class="msg ok"><b>Pedido feito.</b> Se este e-mail tiver acesso, o link chega em instantes (remetente: Vivere). Use só o e-mail <b>mais recente</b>: cada pedido novo anula os anteriores, e o link vale por 1 hora e uma única vez. No Gmail os e-mails ficam agrupados na mesma conversa: abra a última mensagem. Confira também Spam e Promoções.</div>';
       };
       return;
     }
