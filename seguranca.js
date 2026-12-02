@@ -109,7 +109,7 @@
       '<p class="s">Esta conta tem a verificação em duas etapas ligada. Abra o aplicativo autenticador no celular e digite o código da Vivere.</p>' +
       escolha + campoCodigo('codigo') + aparelho.caixa(((aparelho.escolha() || {}).m) || aparelho.lembrado()) + '<div class="msg-cod" role="status" aria-live="polite"></div>' +
       '<button class="btn pri" type="submit">Confirmar</button>' +
-      '<details class="s" style="margin-top:10px"><summary>Perdi o celular ou troquei de aparelho</summary><p>Se você cadastrou um 2º aparelho, use o código dele. Se não, peça ao gestor da Vivere para zerar o seu 2FA na tela Acessos; depois você cadastra de novo em Minha conta.</p></details>' +
+      '<details class="s" style="margin-top:10px"><summary>Perdi o celular ou troquei de aparelho</summary><p>Se você cadastrou um 2º aparelho, use o código dele. Se não, mande à Vivian "perdi o autenticador" ou fale com o Cleiton: ele zera o seu 2FA e você entra só com a senha para cadastrar de novo. O código aparece só no aplicativo autenticador; não chega por e-mail nem SMS.</p></details>' +
       '<button class="link" type="button" data-sair>Sair</button></form>';
     var f = raiz.querySelector('form'), m = raiz.querySelector('.msg-cod'), cod = f.codigo;
     cod.addEventListener('input', function () { var v = soDigitos(cod.value); if (cod.value !== v) cod.value = v; if (v.length === 6) f.requestSubmit ? f.requestSubmit() : f.onsubmit(new Event('submit')); });
@@ -159,7 +159,8 @@
       (L.length
         ? '<div class="msg ok">Ligada. No login, depois da senha, o app pede o código do autenticador.</div><ul class="fatores">' + lista + '</ul>' +
           '<p class="s">Recomendado: cadastre também um 2º aparelho (outro celular, tablet ou o autenticador de outra pessoa de confiança) para não ficar sem acesso se perder o celular.</p>' +
-          '<button class="btn" type="button" id="seg-add">Cadastrar outro aparelho</button>'
+          '<div class="linha-acoes"><button class="btn pri" type="button" id="seg-trocar">Trocar de celular</button><button class="btn" type="button" id="seg-add">Cadastrar outro aparelho</button></div>' +
+          '<p class="s">Trocar de celular: cadastra o autenticador do aparelho novo e, ao confirmar o código, apaga o antigo. Faça com o celular antigo ainda em mãos.</p>'
         : (ctx.obrigatorio ? '<div class="msg aviso">A partir de agora, a verificação em duas etapas é obrigatória para todos na Vivere. Ative abaixo para continuar: leva um minuto.</div>' : '') +
           '<p>Com ela ligada, o app pede, além da senha, o código de 6 dígitos que só o seu celular mostra.</p>' +
           '<ol class="passos s"><li>Instale no celular o <b>Google Authenticator</b> ou o <b>Microsoft Authenticator</b> (grátis).</li><li>Toque em Ativar e leia o QR Code com o aplicativo.</li><li>Digite o código de 6 dígitos que aparecer.</li></ol>' +
@@ -167,7 +168,8 @@
       '<div class="msg-seg" role="status" aria-live="polite"></div></div>';
     var bs = raiz.querySelector('[data-sair]'); if (bs) bs.onclick = function () { ctx.sair(); };
     if (ctx.obrigatorio && L.length && ctx.aoConcluir) { var fim = ctx.aoConcluir; ativo.ctx = null; ativo.raiz = null; return fim(); }
-    raiz.querySelector('#seg-add').onclick = iniciarCadastro;
+    raiz.querySelector('#seg-add').onclick = function () { iniciarCadastro(false); };
+    var btT = raiz.querySelector('#seg-trocar'); if (btT) btT.onclick = function () { iniciarCadastro(true); };
     raiz.querySelectorAll('[data-tirar]').forEach(function (b) {
       b.onclick = function () {
         var box = raiz.querySelector('.msg-seg');
@@ -187,17 +189,18 @@
     if (L.length && nivel !== 'aal2') raiz.querySelector('.msg-seg').innerHTML = '<div class="msg aviso">Para cadastrar ou remover aparelhos, saia e entre de novo usando o código.</div>';
   }
 
-  async function iniciarCadastro() {
+  async function iniciarCadastro(troca) {
     var ctx = ativo.ctx, raiz = ativo.raiz, esc = ctx.esc || escP, box = raiz.querySelector('.msg-seg');
     var L = []; try { L = await fatores(ctx.sb); } catch (e) { }
+    troca = troca === true && L.length > 0;
     try {   /* cadastro abandonado (sem Cancelar) deixa autenticador não confirmado: some antes de começar outro */
       var t = await ctx.sb.auth.mfa.listFactors(), soltos = ((t && t.data && t.data.all) || []).filter(function (f) { return f.status !== 'verified'; });
       for (var i = 0; i < soltos.length; i++) { try { await ctx.sb.auth.mfa.unenroll({ factorId: soltos[i].id }); } catch (e) { } }
     } catch (e) { }
-    var nome = (L.length ? 'Aparelho ' + (L.length + 1) : 'Celular') + ' · ' + new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    var nome = (troca ? 'Celular novo' : L.length ? 'Aparelho ' + (L.length + 1) : 'Celular') + ' · ' + new Date().toLocaleDateString('pt-BR') + ' ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     var r; try { r = await ctx.sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: nome, issuer: 'Vivere' }); } catch (x) { r = { error: x }; }
     if (r.error || !r.data || !r.data.totp) { if (box) box.innerHTML = '<div class="msg erro">' + esc(msgErro(r.error || 'sem QR Code')) + '</div>'; return; }
-    ativo.cadastro = { id: r.data.id, qr: r.data.totp.qr_code, segredo: r.data.totp.secret, nome: nome };
+    ativo.cadastro = { id: r.data.id, qr: r.data.totp.qr_code, segredo: r.data.totp.secret, nome: nome, antigos: troca ? L.map(function (f) { return f.id; }) : [] };
     desenharCadastro();
   }
 
@@ -230,7 +233,10 @@
       b.disabled = false; cod.value = '';
       if (r.error) { m.innerHTML = '<div class="msg erro">' + esc(msgErro(r.error)) + '</div>'; return; }
       ativo.cadastro = null;   /* o QR e a chave saem da memória da tela */
-      if (ctx.toast) ctx.toast('Verificação em duas etapas ativada.');
+      var falhou = 0;   /* troca de celular: com o novo confirmado (sessão aal2), apaga os autenticadores antigos */
+      for (var k = 0; k < (c.antigos || []).length; k++) { var u; try { u = await ctx.sb.auth.mfa.unenroll({ factorId: c.antigos[k] }); } catch (x) { u = { error: x }; } if (u && u.error) falhou++; }
+      if ((c.antigos || []).length) { try { await ctx.sb.auth.refreshSession(); } catch (x) { } }
+      if (ctx.toast) ctx.toast(falhou ? 'Celular novo ativado, mas o antigo não foi apagado: use Remover.' : (c.antigos || []).length ? 'Celular trocado: o autenticador antigo foi apagado.' : 'Verificação em duas etapas ativada.');
       if (ctx.obrigatorio && ctx.aoConcluir) { try { aparelho.aplicar(); } catch (x) { } var fim = ctx.aoConcluir; ativo.ctx = null; ativo.raiz = null; return fim(); }
       desenhar();
     };
