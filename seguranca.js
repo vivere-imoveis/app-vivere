@@ -72,7 +72,17 @@
   async function precisaCodigo(sb) {
     try {
       var r = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-      return !!(r && r.data && r.data.nextLevel === 'aal2' && r.data.currentLevel !== 'aal2');
+      if (!(r && r.data && r.data.nextLevel === 'aal2' && r.data.currentLevel !== 'aal2')) return false;
+      /* 02/12/2026 (caso William): a sessão guardada no aparelho lembra o autenticador mesmo depois que o gestor zera o 2FA.
+         Confere no servidor; sem autenticador confirmado, renova a sessão e segue para o cadastro do autenticador novo. */
+      try {
+        var u = await sb.auth.getUser(), us = u && u.data && u.data.user;
+        if (us && !(us.factors || []).some(function (f) { return f.status === 'verified'; })) {
+          try { await sb.auth.refreshSession(); } catch (x) { }
+          return false;
+        }
+      } catch (x) { }
+      return true;
     } catch (e) { return false; }
   }
 
