@@ -1,4 +1,5 @@
 // modulos/inatividade-agenciamento.js — aba "Agenciamentos" do Comercial no HUB Vivere (construção "inatividade-agenciamento", 24/10/2026)
+// trocas-hub-agenc-60d (03/12/2026): sem divisão 50/50; 60 dias = anúncio desatualizado (Cleiton, sessão VIS - Ajuste - Regras de agenciamento no painel)
 // Contrato: _hub\modulos\LEIA-ME.md.
 // REGRA NOVA (Cleiton, 16/11/2026 e 17/11/2026 — tarefa vis-agenciamento-regra-placa-60dias; substitui a de 24/10/2026):
 //   • parte do agenciador na comissão = 10% sem placa · 15% com placa · 20% com placa + autorização com exclusividade assinada
@@ -135,9 +136,9 @@
   }
   const ST = {
     em_dia: ['Em dia', 'ok'], aviso: ['1º aviso · regularizar', 'warn'], aviso2: ['2º aviso · último prazo', 'warn'],
-    divisao: ['Divisão 50/50', 'bad'], dividido: ['Dividido 50/50 · definitivo', 'bad'], sem_data: ['Sem data', ''],
+    divisao: ['Desatualizado', 'bad'], dividido: ['Desatualizado', 'bad'], sem_data: ['Sem data', ''],
   };
-  const ST_PREVIA = { em_dia: ['Em dia', 'ok'], aviso: ['Receberia 1º aviso', 'warn'], aviso2: ['Receberia 2º aviso', 'warn'], divisao: ['Seria dividido', 'bad'], dividido: ['Dividido', 'bad'], sem_data: ['Sem data', ''] };
+  const ST_PREVIA = { em_dia: ['Em dia', 'ok'], aviso: ['Receberia 1º aviso', 'warn'], aviso2: ['Receberia 2º aviso', 'warn'], divisao: ['Desatualizado', 'bad'], dividido: ['Desatualizado', 'bad'], sem_data: ['Sem data', ''] };
   const emAviso = (st) => st === 'aviso' || st === 'aviso2';
   const divid = (st) => st === 'divisao' || st === 'dividido';
 
@@ -170,19 +171,12 @@
           const segundo = n === c.dias_aviso2;
           await db.doc(C_AV + '/' + idAv).set({ ref: g.ref, imoveis: g.ids, corretor: g.cor.nome, corretor_id: g.cor.id || null, base: s.base, nivel: n,
             aviso_em: somaDias(s.base, n), prazo_regularizar: s.divisao_em, registrado_em: ag, origem: 'automatico', visivel_corretor: false,
-            texto: `${segundo ? '2º aviso' : '1º aviso'}: agenciamento ${g.ref} sem atualização desde ${dt(s.base)}. Registre uma atualização (app, CRM ou Vivian) até ${dt(s.divisao_em)}; depois disso o agenciamento fica ${c.divisao.vivere}% imobiliária e ${c.divisao.corretor}% corretor, de vez.` });
+            texto: `${segundo ? '2º aviso' : '1º aviso'}: agenciamento ${g.ref} sem atualização desde ${dt(s.base)}. Registre uma atualização (app, CRM ou Vivian) até ${dt(s.divisao_em)}; depois disso o anúncio passa a ser considerado desatualizado.` });
         }
-        if (s.st === 'divisao' && !(H.S[C_DIV] || {})[g.ref] && !feitos.has('d' + g.ref)) {
-          feitos.add('d' + g.ref); if (await jaExiste(db, C_DIV + '/' + g.ref)) continue;
-          await db.doc(C_DIV + '/' + g.ref).set({ ref: g.ref, imoveis: g.ids, corretor: g.cor.nome, corretor_id: g.cor.id || null, base: s.base, dias: s.dias,
-            divisao_em: s.divisao_em, pct_corretor: c.divisao.corretor, pct_vivere: c.divisao.vivere, definitiva: true,
-            pct_agenciador_no_registro: g.k.pct, placa_no_registro: g.k.placa || 'sem informação', exclusividade_no_registro: g.k.exc.st || 'sem registro',
-            responsavel_atualizacao: 'vivere', situacao: 'vigente', registrado_em: ag, origem: 'automatico',
-            motivo: `${c.dias_divisao} dias sem atualização do corretor (desde ${dt(s.base)}), depois dos avisos do ${c.dias_aviso}º e do ${c.dias_aviso2}º dia. Divisão definitiva: não volta ao atualizar depois.` });
-        }
+        // 03/12/2026: sem divisão 50/50 (Cleiton) — nada é gravado em _divisoes
       }
       erroReg = '';
-    } catch (e) { erroReg = 'Não consegui registrar avisos ou divisões (' + ((e && e.code) || 'erro') + '); tento de novo no próximo desenho.'; feitos.clear(); }
+    } catch (e) { erroReg = 'Não consegui registrar os avisos (' + ((e && e.code) || 'erro') + '); tento de novo no próximo desenho.'; feitos.clear(); }
     gravando = false;
   }
 
@@ -204,7 +198,7 @@
     const s = g.s; if (s.st === 'sem_data') return '—';
     if (s.st === 'dividido') return `desde ${dt(s.div.divisao_em)}<span class="s">${s.div.pct_corretor}% corretor · ${s.div.pct_vivere}% Vivere · definitivo</span>`;
     const rel = s.dias === 0 ? 'hoje' : s.dias + ' dia' + (s.dias === 1 ? '' : 's');
-    const prox = s.st === 'em_dia' ? `1º aviso em ${dt(s.aviso_em)}` : !s.vig ? `${c.dias_divisao} dias em ${dt(s.divisao_em)}` : s.st === 'aviso' ? `2º aviso em ${dt(s.aviso2_em)} · divide em ${dt(s.divisao_em)}` : s.st === 'aviso2' ? `divide em ${dt(s.divisao_em)}` : `divisão desde ${dt(s.divisao_em)}`;
+    const prox = s.st === 'em_dia' ? `1º aviso em ${dt(s.aviso_em)}` : !s.vig ? `desatualiza em ${dt(s.divisao_em)}` : s.st === 'aviso' ? `2º aviso em ${dt(s.aviso2_em)} · desatualiza em ${dt(s.divisao_em)}` : s.st === 'aviso2' ? `desatualiza em ${dt(s.divisao_em)}` : `desatualizado desde ${dt(s.divisao_em)}`;
     const orig = s.vig ? (s.ev ? `último registro: ${EV_TXT[s.ev.tipo] || s.ev.tipo}${s.ev.origem && ORIG_TXT[s.ev.origem] ? ' ' + ORIG_TXT[s.ev.origem] : ''}` : 'sem registro desde a vigência') : 'atualização do anúncio (prévia)';
     return `${dt(s.base)} · ${rel}<span class="s">${esc(orig)} · ${esc(prox)}</span>`;
   }
@@ -250,9 +244,9 @@
       <li>A exclusividade só conta com o <b>termo assinado anexado</b> aqui no HUB (link do Drive) e dentro do prazo; vencida, volta a ${P.com_placa}%. O app, o cadastro novo e a Vivian só sugerem.</li>
       <li>O corretor mantém o agenciamento atualizado no <b>app, no CRM ou na Vivian</b>: conversa com o proprietário, visita, fotos, descrição, valor e afins. Cada registro zera a contagem.</li>
       <li><b>${c.dias_aviso} dias</b> sem registro: 1º aviso. <b>${c.dias_aviso2} dias</b>: 2º aviso, o último prazo para regularizar.</li>
-      <li><b>${c.dias_divisao} dias</b> sem registro: o agenciamento fica <b>${c.divisao.vivere}% imobiliária e ${c.divisao.corretor}% corretor, de vez</b> — não volta ao atualizar depois. A partir daí a Vivere passa a atualizar o cadastro.</li>
+      <li><b>Mais de ${c.dias_divisao} dias</b> sem registro: o anúncio passa a ser considerado <b>desatualizado</b> (faixa vermelha do gráfico). Não há divisão do agenciamento: a divisão 50/50 saiu em 03/12/2026.</li>
       <li>Não há sorteio a outro corretor.${c.excluir_diretoria ? ' A Diretoria fica fora da contagem.' : ''}</li></ol>
-      <p class="nota" style="margin:8px 0 0">Decidida pelo Cleiton em 16/11/2026 e 17/11/2026; vale a partir de ${dt(c.vigencia_desde || '2026-11-25')}, sem retroagir. Por ora fica <b>só no HUB</b>: os corretores ainda não veem. Substitui a regra de 24/10/2026 (20% fixo, aviso no 20º dia, divisão 10/10 no 30º).</p></div>`;
+      <p class="nota" style="margin:8px 0 0">Decidida pelo Cleiton em 16/11/2026 e 17/11/2026; vale a partir de ${dt(c.vigencia_desde || '2026-11-25')}, sem retroagir. Desde 03/12/2026 as regras aparecem também no painel dos corretores (Prazos da Vivere e Meus imóveis). Substitui a regra de 24/10/2026 (20% fixo, aviso no 20º dia, divisão 10/10 no 30º).</p></div>`;
   }
 
   // ------------------------------------------------------------ exclusividade por ref. (formulário e lista)
@@ -323,15 +317,15 @@
     if (vig) registra(L, c);
     const faixaErro = vig && erroReg ? `<div class="aviso" style="margin:0 0 10px;border:1px solid var(--bad);color:var(--bad)">${esc(erroReg)}</div>` : '';
     const faixa = vig
-      ? `<div class="aviso" style="margin:0 0 14px;background:var(--ok-bg);color:var(--ok)"><b>Regra vigente desde ${dt(c.vigencia_desde)}.</b> A contagem usa os registros do app, do CRM e da Vivian e não retroage antes dessa data. Avisos e divisões são registrados automaticamente${c.visivel_corretores ? '' : ' (por ora só aqui no HUB; os corretores ainda não veem)'}.</div>`
+      ? `<div class="aviso" style="margin:0 0 14px;background:var(--ok-bg);color:var(--ok)"><b>Regra vigente desde ${dt(c.vigencia_desde)}.</b> A contagem usa os registros do app, do CRM e da Vivian e não retroage antes dessa data. Os avisos são registrados automaticamente; a partir de ${c.dias_divisao} dias o anúncio aparece como desatualizado (sem divisão).</div>`
       : lig
-        ? `<div class="aviso" style="margin:0 0 14px;border:1px solid var(--ok)"><b>Regra ligada: começa a contar em ${dt(c.vigencia_desde)}.</b> Até lá esta aba é uma <b>prévia</b>: conta os dias pela última atualização do anúncio na base do HUB, não registra aviso nem divisão. Em ${dt(c.vigencia_desde)} a contagem de todos começa do zero. A coluna Comissão já vale.</div>`
-        : `<div class="aviso" style="margin:0 0 14px;border:1px solid var(--warn)"><b>Ainda não vigente.</b> A regra passa a valer em ${dt(c.vigencia_desde || '2026-11-25')}, quando ${esc(c.condicao_vigencia)}. Até lá esta aba é uma <b>prévia</b>: conta os dias pela última atualização do anúncio na base do HUB, não avisa ninguém e não divide nenhum agenciamento. A coluna Comissão já mostra a regra nova.</div>`;
+        ? `<div class="aviso" style="margin:0 0 14px;border:1px solid var(--ok)"><b>Regra ligada: começa a contar em ${dt(c.vigencia_desde)}.</b> Até lá esta aba é uma <b>prévia</b>: conta os dias pela última atualização do anúncio na base do HUB, não registra aviso. Em ${dt(c.vigencia_desde)} a contagem de todos começa do zero. A coluna Comissão já vale.</div>`
+        : `<div class="aviso" style="margin:0 0 14px;border:1px solid var(--warn)"><b>Ainda não vigente.</b> A regra passa a valer em ${dt(c.vigencia_desde || '2026-11-25')}, quando ${esc(c.condicao_vigencia)}. Até lá esta aba é uma <b>prévia</b>: conta os dias pela última atualização do anúncio na base do HUB, não avisa ninguém. A coluna Comissão já mostra a regra nova.</div>`;
     const n = (f) => L.filter((g) => f(g.s.st)).length, P = c.pct_por_situacao;
     const np = (p) => L.filter((g) => g.k.pct === p).length;
     const card = (rot, num, sub, al) => `<div class="card"${al ? ' style="border-color:var(--bad)"' : ''}><h2>${rot}</h2><div style="font-family:var(--display);font-size:26px${al ? ';color:var(--bad)' : ''}">${num}</div><p class="nota" style="margin:0">${sub}</p></div>`;
     const ndiv = n(divid);
-    const cards = `<div class="grade" style="margin-bottom:14px">${card('Agenciamentos', L.length, `comissão hoje: <b>${P.com_placa_e_exclusividade}%</b> ${np(P.com_placa_e_exclusividade)} · <b>${P.com_placa}%</b> ${np(P.com_placa)} · <b>${P.sem_placa}%</b> ${np(P.sem_placa)}`)}${card('Em dia', n((s) => s === 'em_dia'), `menos de ${c.dias_aviso} dias sem registro`)}${card(vig ? 'Em aviso' : 'Receberiam aviso', n(emAviso), `1º aviso (${c.dias_aviso}–${c.dias_aviso2 - 1} d): ${n((s) => s === 'aviso')} · 2º aviso (${c.dias_aviso2}–${c.dias_divisao - 1} d): ${n((s) => s === 'aviso2')}`)}${card(vig ? 'Divididos 50/50' : 'Seriam divididos', ndiv, `${c.dias_divisao} dias ou mais · definitivo`, vig && ndiv > 0)}</div>`;
+    const cards = `<div class="grade" style="margin-bottom:14px">${card('Agenciamentos', L.length, `comissão hoje: <b>${P.com_placa_e_exclusividade}%</b> ${np(P.com_placa_e_exclusividade)} · <b>${P.com_placa}%</b> ${np(P.com_placa)} · <b>${P.sem_placa}%</b> ${np(P.sem_placa)}`)}${card('Em dia', n((s) => s === 'em_dia'), `menos de ${c.dias_aviso} dias sem registro`)}${card(vig ? 'Em aviso' : 'Receberiam aviso', n(emAviso), `1º aviso (${c.dias_aviso}–${c.dias_aviso2 - 1} d): ${n((s) => s === 'aviso')} · 2º aviso (${c.dias_aviso2}–${c.dias_divisao - 1} d): ${n((s) => s === 'aviso2')}`)}${card('Desatualizados', ndiv, `${c.dias_divisao} dias ou mais sem registro`, vig && ndiv > 0)}</div>`;
     // por corretor
     const PC = new Map(); L.forEach((g) => { const k = g.cor.chave; const x = PC.get(k) || { cor: g.cor, t: 0, em_dia: 0, aviso: 0, div: 0, p: {} }; x.t++; x.p[g.k.pct] = (x.p[g.k.pct] || 0) + 1; if (g.s.st === 'em_dia') x.em_dia++; else if (emAviso(g.s.st)) x.aviso++; else if (divid(g.s.st)) x.div++; PC.set(k, x); });
     const pc = [...PC.values()].sort((a, b) => b.t - a.t || a.cor.nome.localeCompare(b.cor.nome, 'pt-BR'));
@@ -340,10 +334,10 @@
     const tabCor = `<h2 style="margin-top:8px">Por corretor</h2><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px">${pc.map((x) => `<div class="card" style="flex:1 1 230px;margin:0;padding:8px 10px;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;font-size:13px">
         <span style="flex:1 1 100%;display:flex;justify-content:space-between;gap:6px;align-items:baseline"><b>${corLk(x.cor)}</b><button class="lk" data-agc-cor="${esc(x.cor.chave)}" style="font-size:12px">ver lista</button></span>
         <span title="Agenciamentos">${x.t} agenc.</span><span title="Comissão hoje: ${pcts.join('% · ')}%">${pcts.map((p) => `${p}%: ${x.p[p] || 0}`).join(' · ')}</span>
-        <span title="Em dia">✓ ${x.em_dia}</span>${x.aviso ? `<span style="color:var(--warn)" title="Em aviso">⚠ ${x.aviso}</span>` : ''}${x.div ? `<span style="color:var(--bad)" title="Divididos 50/50">½ ${x.div}</span>` : ''}</div>`).join('') || '<p class="nota">—</p>'}</div>`;
+        <span title="Em dia">✓ ${x.em_dia}</span>${x.aviso ? `<span style="color:var(--warn)" title="Em aviso">⚠ ${x.aviso}</span>` : ''}${x.div ? `<span style="color:var(--bad)" title="Desatualizados">✕ ${x.div}</span>` : ''}</div>`).join('') || '<p class="nota">—</p>'}</div>`;
     const optCor = `<option value="">Todos os corretores</option>` + pc.map((x) => `<option value="${esc(x.cor.chave)}"${F.cor === x.cor.chave ? ' selected' : ''}>${esc(x.cor.nome)}</option>`).join('');
     const optPct = `<option value="">Toda comissão</option>` + pcts.map((p) => `<option value="${p}"${String(F.pct) === String(p) ? ' selected' : ''}>${p}%</option>`).join('');
-    const fil = `<div class="filtros">${[['todos', 'Todos'], ['em_dia', 'Em dia'], ['aviso', vig ? 'Em aviso' : 'Aviso'], ['divisao', vig ? 'Divididos' : 'Divisão']].map(([k, t]) => `<button class="btn" data-agc-st="${k}" aria-pressed="${F.st === k}">${t}</button>`).join('')}
+    const fil = `<div class="filtros">${[['todos', 'Todos'], ['em_dia', 'Em dia'], ['aviso', vig ? 'Em aviso' : 'Aviso'], ['divisao', 'Desatualizados']].map(([k, t]) => `<button class="btn" data-agc-st="${k}" aria-pressed="${F.st === k}">${t}</button>`).join('')}
       <select id="agc-cor" style="${css}">${optCor}</select><select id="agc-pct" style="${css}">${optPct}</select>
       <input id="agc-q" type="search" placeholder="Buscar ref., corretor ou bairro…" value="${esc(F.q)}" style="${css};flex:1 1 180px;padding:7px 10px"></div>`;
     return `<h2>Agenciamentos e regras dos corretores</h2><p class="nota">Como funcionam, na Vivere, os leads, os clientes e os agenciamentos.</p>${pizzaHTML(L, pc)}${docHTML()}${leadsHTML()}${saidaHTML()}${valeHTML()}<h2 style="margin-top:22px">Agenciamento: comissão e atualização periódica</h2><p class="nota">Mostra a comissão de hoje de cada agenciamento (placa e exclusividade) e há quantos dias ele está sem atualização do corretor. Um agenciamento = uma ref. com anúncio ativo no site e agenciador cadastrado.</p>${faixaErro}${faixa}${regraHTML(c)}${cards}${tabCor}<h2 id="agc-lista" style="margin-top:24px">Agenciamentos</h2>${fil}<div id="agc-res">${blocoLista(c, L)}</div>${excHTML(L)}`;
@@ -362,7 +356,7 @@
   H.registrar({
     id: ID, aba: 'Agenciamentos', grupo: 'comercial', depois: 'portais',
     colecoes: [C_CFG, C_EV, C_AV, C_DIV, C_EXC, C_DV, 'cadastro-corretores_fichas'],
-    tipos: { agenciamento_aviso: 'Agenciamento — aviso de 30 ou 45 dias', agenciamento_divisao: 'Agenciamento — divisão 50/50' },
+    tipos: { agenciamento_aviso: 'Agenciamento — aviso de 30 ou 45 dias', agenciamento_divisao: 'Agenciamento — anúncio desatualizado (60 dias)' },
     render,
     foco(alvo) { if (alvo) { F.foco = alvo; F.st = 'todos'; F.cor = ''; F.pct = ''; F.q = ''; setTimeout(() => { const l = document.getElementById('agc-' + alvo); if (l) l.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80); } },
     selos(idImovel) {
@@ -371,7 +365,7 @@
       const M = agcCache(), g = M.A.get(ref); if (!g || (c.excluir_diretoria && g.cor.diretoria)) return [];
       const s = situacao(g, c, M.EV.get(ref) || []); if (!['aviso', 'aviso2', 'divisao', 'dividido'].includes(s.st)) return [];
       const av = emAviso(s.st);
-      return [{ txt: av ? `agenc.: ${s.dias} d` : 'agenc. 50/50', cls: av ? 'warn' : 'bad', alvo: ref, titulo: av ? `Sem atualização há ${s.dias} dias; divide em ${dt(s.divisao_em)}` : 'Agenciamento dividido 50/50, de vez; a Vivere atualiza o cadastro' }];
+      return [{ txt: av ? `agenc.: ${s.dias} d` : 'agenc. desatualizado', cls: av ? 'warn' : 'bad', alvo: ref, titulo: av ? `Sem atualização há ${s.dias} dias; desatualiza em ${dt(s.divisao_em)}` : `Anúncio desatualizado: ${s.dias} dias sem atualização` }];
     },
     busca(q) {
       const t = semAc(q).trim(); if (t.length < 3 || !/agenc|inativ|regra|dono|exclusiv|placa|comiss|herd|said/.test(t)) return [];
