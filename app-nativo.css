@@ -177,3 +177,8 @@ html[data-privado="1"] #app-nativo [data-sens]{filter:blur(6px);user-select:none
 #app-nativo .seg2fa .fator{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--linha,#ddd);border-radius:8px}
 #app-nativo .seg2fa .fator .s{display:block}
 #app-nativo .seg2fa .passos{padding-left:20px;margin:8px 0 14px}
+#app-nativo .seg2fa .baixar-ga{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin:10px 0 14px}
+#app-nativo .seg2fa .baixar-ga figure{margin:0;text-align:center;font-size:13px}
+#app-nativo .seg2fa .baixar-ga img{width:140px;height:140px;background:#fff;padding:6px;border-radius:8px;border:1px solid var(--linha,#ddd)}
+#app-nativo .seg2fa .baixar-ga figcaption{margin-top:4px;line-height:1.4}
+#app-nativo .seg2fa .baixar-ga a.btn{text-decoration:none;display:inline-flex;align-items:center}

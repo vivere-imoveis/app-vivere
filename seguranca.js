@@ -1,5 +1,5 @@
 /* seguranca.js — "Segurança da conta" (2FA) e a tela do código no login do app da Vivere (23/11/2026, fatia 1 do plano
-   claude/seguranca/PLANO_2FA_BLOQUEIO_2026-11-22.md). Autenticador por QR Code (Google ou Microsoft Authenticator), pelo
+   claude/seguranca/PLANO_2FA_BLOQUEIO_2026-11-22.md). Autenticador por QR Code (Google Authenticator), pelo
    Supabase Auth (TOTP). Nenhum código, segredo ou QR é guardado: o QR fica só na tela enquanto a pessoa cadastra.
    window.SEGURANCA.precisaCodigo(sb) → true se a conta tem 2FA e a sessão ainda não passou pelo código
    window.SEGURANCA.telaCodigo(raiz, ctx, aoEntrar)  — login: pede os 6 dígitos (ctx = { sb, esc, titulo, sair })
@@ -151,6 +151,28 @@
     return desenhar();
   }
 
+  /* 03/12/2026 (Renata): o QR do 2FA é um endereço otpauth://. Lido pela câmera do celular SEM autenticador instalado, o celular
+     procura na loja "qualquer app que abra esse endereço" e oferece outros autenticadores. Por isso a tela indica o Google
+     Authenticator com o link direto da loja: botão no celular (Android ou iPhone) e QR de download no computador. */
+  var LOJA_GA = { android: "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2", iphone: "https://apps.apple.com/app/google-authenticator/id388497605" };
+  var QR_LOJA = { android: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"164\" height=\"164\" class=\"segno\"><path transform=\"scale(4)\" class=\"qrline\" stroke=\"#000\" d=\"M2 2.5h7m2 0h1m2 0h1m1 0h2m3 0h5m1 0h1m2 0h1m1 0h7m-37 1h1m5 0h1m2 0h2m2 0h2m1 0h3m5 0h5m1 0h1m5 0h1m-37 1h1m1 0h3m1 0h1m1 0h2m1 0h1m3 0h1m3 0h4m1 0h1m1 0h2m2 0h1m1 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h1m2 0h3m1 0h1m1 0h4m1 0h1m2 0h3m2 0h1m1 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m2 0h6m1 0h1m2 0h1m1 0h1m1 0h3m1 0h1m-37 1h1m5 0h1m1 0h2m3 0h1m1 0h2m4 0h1m3 0h4m1 0h1m5 0h1m-37 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-29 1h2m1 0h1m1 0h2m3 0h1m2 0h1m1 0h1m4 0h1m-29 1h1m1 0h5m4 0h3m1 0h1m1 0h1m4 0h2m1 0h2m3 0h5m-35 1h1m2 0h2m2 0h2m1 0h1m1 0h1m2 0h1m1 0h7m4 0h1m2 0h1m3 0h1m-36 1h2m1 0h2m1 0h1m2 0h1m5 0h1m1 0h1m2 0h3m2 0h3m2 0h4m1 0h2m-37 1h2m1 0h1m1 0h1m3 0h1m1 0h1m1 0h2m5 0h2m2 0h1m1 0h1m1 0h1m1 0h2m1 0h1m2 0h1m-33 1h1m1 0h2m7 0h3m2 0h1m1 0h1m1 0h3m2 0h4m1 0h3m-37 1h1m3 0h2m2 0h4m1 0h2m1 0h6m1 0h2m3 0h1m2 0h1m-32 1h4m2 0h1m3 0h4m1 0h1m2 0h1m7 0h4m1 0h3m1 0h2m-37 1h1m2 0h1m3 0h1m1 0h1m1 0h2m1 0h3m4 0h2m5 0h2m1 0h2m2 0h2m-37 1h1m2 0h4m2 0h2m1 0h2m2 0h2m5 0h5m1 0h2m1 0h1m1 0h1m-33 1h3m2 0h1m2 0h1m1 0h1m1 0h1m3 0h3m2 0h1m1 0h2m4 0h1m2 0h2m-36 1h10m3 0h1m1 0h1m6 0h1m1 0h1m1 0h4m2 0h1m2 0h2m-37 1h1m3 0h2m1 0h3m2 0h3m3 0h1m2 0h3m3 0h2m1 0h3m3 0h1m-36 1h1m4 0h4m3 0h3m1 0h1m1 0h2m1 0h6m1 0h2m1 0h3m-32 1h1m1 0h1m3 0h3m2 0h1m1 0h1m1 0h3m1 0h2m4 0h1m4 0h1m-33 1h1m1 0h1m2 0h3m1 0h4m1 0h4m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m1 0h3m1 0h2m-36 1h5m3 0h2m1 0h2m1 0h1m5 0h1m1 0h1m4 0h2m1 0h2m2 0h1m-35 1h1m2 0h3m3 0h1m1 0h3m1 0h2m4 0h5m2 0h2m1 0h1m1 0h2m-36 1h3m1 0h1m3 0h3m2 0h1m2 0h1m1 0h4m1 0h2m3 0h1m4 0h1m-34 1h1m1 0h2m1 0h5m1 0h1m2 0h3m7 0h1m1 0h2m2 0h2m2 0h3m-37 1h1m2 0h2m2 0h1m2 0h1m1 0h2m2 0h1m3 0h2m4 0h7m3 0h1m-37 1h1m2 0h4m5 0h3m2 0h1m4 0h1m1 0h2m2 0h9m-29 1h1m1 0h2m4 0h1m2 0h3m1 0h1m1 0h1m1 0h2m3 0h2m1 0h1m-36 1h7m3 0h2m1 0h1m1 0h2m1 0h1m1 0h2m3 0h2m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m-37 1h1m5 0h1m1 0h1m1 0h2m2 0h2m3 0h6m1 0h3m3 0h2m1 0h1m-36 1h1m1 0h3m1 0h1m1 0h1m6 0h1m1 0h1m1 0h2m1 0h1m1 0h9m1 0h1m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h4m1 0h2m1 0h1m2 0h5m1 0h1m3 0h2m1 0h1m1 0h3m-37 1h1m1 0h3m1 0h1m1 0h8m4 0h3m2 0h5m4 0h3m-37 1h1m5 0h1m4 0h1m3 0h2m1 0h1m1 0h3m1 0h1m2 0h4m1 0h1m3 0h1m-37 1h7m1 0h1m1 0h3m1 0h2m1 0h1m5 0h4m2 0h1m2 0h5\"/></svg>", iphone: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"148\" height=\"148\" class=\"segno\"><path transform=\"scale(4)\" class=\"qrline\" stroke=\"#000\" d=\"M2 2.5h7m2 0h1m1 0h1m1 0h1m2 0h6m1 0h1m2 0h7m-33 1h1m5 0h1m4 0h1m1 0h4m1 0h1m1 0h3m1 0h1m1 0h1m5 0h1m-33 1h1m1 0h3m1 0h1m1 0h3m2 0h1m2 0h1m1 0h4m1 0h1m2 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h1m5 0h1m2 0h4m1 0h2m2 0h1m1 0h3m1 0h1m-33 1h1m1 0h3m1 0h1m1 0h4m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m2 0h1m1 0h3m1 0h1m-33 1h1m5 0h1m1 0h3m2 0h3m5 0h1m4 0h1m5 0h1m-33 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-25 1h3m1 0h1m1 0h2m5 0h2m1 0h1m-25 1h1m1 0h5m2 0h7m1 0h3m2 0h1m1 0h1m1 0h5m-30 1h3m3 0h1m2 0h3m3 0h1m1 0h3m1 0h3m1 0h2m1 0h2m1 0h1m-28 1h2m4 0h1m3 0h2m3 0h1m1 0h1m2 0h1m2 0h1m1 0h1m-30 1h1m1 0h1m3 0h4m3 0h1m1 0h1m1 0h2m1 0h5m2 0h4m-32 1h1m1 0h1m1 0h3m1 0h1m2 0h2m2 0h1m1 0h2m1 0h1m1 0h1m1 0h2m1 0h3m1 0h1m-31 1h2m2 0h1m1 0h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m1 0h3m2 0h1m2 0h1m1 0h2m-31 1h1m2 0h2m1 0h2m1 0h1m1 0h1m1 0h3m2 0h2m3 0h3m1 0h3m-32 1h2m1 0h1m3 0h2m2 0h1m1 0h4m2 0h1m1 0h1m1 0h8m-31 1h1m2 0h4m1 0h2m1 0h5m1 0h1m4 0h1m2 0h1m1 0h2m3 0h1m-33 1h1m2 0h1m3 0h3m1 0h1m1 0h1m2 0h8m2 0h2m1 0h2m1 0h1m-32 1h2m2 0h3m2 0h1m2 0h4m1 0h1m5 0h5m1 0h2m-30 1h4m3 0h2m1 0h1m1 0h1m1 0h1m2 0h3m2 0h1m1 0h5m-29 1h1m3 0h3m2 0h4m1 0h5m3 0h2m1 0h3m1 0h2m-33 1h2m1 0h1m3 0h3m1 0h4m4 0h1m1 0h1m1 0h1m1 0h2m3 0h1m1 0h1m-33 1h1m3 0h3m1 0h3m4 0h1m2 0h1m2 0h1m5 0h1m1 0h3m-32 1h1m2 0h3m1 0h2m3 0h1m2 0h1m4 0h2m2 0h2m3 0h4m-33 1h1m1 0h2m2 0h1m1 0h1m1 0h1m1 0h4m1 0h1m4 0h8m2 0h1m-25 1h2m1 0h3m5 0h1m3 0h2m3 0h1m1 0h1m1 0h1m-33 1h7m5 0h1m1 0h2m1 0h1m2 0h1m1 0h3m1 0h1m1 0h1m1 0h2m-32 1h1m5 0h1m1 0h1m1 0h2m1 0h3m4 0h5m3 0h5m-33 1h1m1 0h3m1 0h1m1 0h5m1 0h5m3 0h1m1 0h6m1 0h1m-32 1h1m1 0h3m1 0h1m1 0h2m1 0h3m5 0h2m3 0h2m2 0h5m-33 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m2 0h1m1 0h3m1 0h4m1 0h2m-31 1h1m5 0h1m6 0h1m2 0h1m1 0h1m2 0h1m3 0h1m2 0h3m-31 1h7m1 0h1m2 0h1m3 0h3m1 0h1m2 0h3m2 0h1m1 0h1m1 0h1\"/></svg>" };
+  function sistemaCelular() {
+    var u = (navigator && navigator.userAgent) || '';
+    if (/Android/i.test(u)) return 'android';
+    if (/iPhone|iPad|iPod/i.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return 'iphone';
+    return '';
+  }
+  function blocoBaixar() {
+    var so = sistemaCelular();
+    if (so) return '<div class="baixar-ga"><a class="btn pri" href="' + LOJA_GA[so] + '" target="_blank" rel="noopener">Baixar o Google Authenticator ' + (so === 'android' ? '(Play Store)' : '(App Store)') + '</a></div>';
+    var fig = function (k, rot) {
+      return '<figure><img alt="QR Code para baixar o Google Authenticator: ' + rot + '" width="140" height="140" src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(QR_LOJA[k]) + '">' +
+        '<figcaption>' + rot + '<br><a href="' + LOJA_GA[k] + '" target="_blank" rel="noopener">abrir o link</a></figcaption></figure>';
+    };
+    return '<p class="s">Para baixar, aponte a câmera do celular para o QR do seu aparelho: abre direto o Google Authenticator na loja.</p>' +
+      '<div class="baixar-ga">' + fig('android', 'Android (Play Store)') + fig('iphone', 'iPhone (App Store)') + '</div>';
+  }
+
   var vezTela = 0;
   async function desenhar() {
     var raiz = ativo.raiz, ctx = ativo.ctx, esc = ctx.esc || escP, minha = ++vezTela;
@@ -173,7 +195,8 @@
           '<p class="s">Trocar de celular: cadastra o autenticador do aparelho novo e, ao confirmar o código, apaga o antigo. Faça com o celular antigo ainda em mãos.</p>'
         : (ctx.obrigatorio ? '<div class="msg aviso">A partir de agora, a verificação em duas etapas é obrigatória para todos na Vivere. Ative abaixo para continuar: leva um minuto.</div>' : '') +
           '<p>Com ela ligada, o app pede, além da senha, o código de 6 dígitos que só o seu celular mostra.</p>' +
-          '<ol class="passos s"><li>Instale no celular o <b>Google Authenticator</b> ou o <b>Microsoft Authenticator</b> (grátis).</li><li>Toque em Ativar e leia o QR Code com o aplicativo.</li><li>Digite o código de 6 dígitos que aparecer.</li></ol>' +
+          '<ol class="passos s"><li>Instale no celular o <b>Google Authenticator</b> (grátis), pelo link abaixo.</li><li>Toque em Ativar, abra o Google Authenticator, toque em <b>+</b> › <b>Ler código QR</b> e leia o QR Code da Vivere.</li><li>Digite o código de 6 dígitos que aparecer.</li></ol>' +
+          blocoBaixar() +
           '<button class="btn pri" type="button" id="seg-add">Ativar</button>' + (ctx.obrigatorio && ctx.sair ? ' <button class="link" type="button" data-sair>Sair</button>' : '')) +
       '<div class="msg-seg" role="status" aria-live="polite"></div></div>';
     var bs = raiz.querySelector('[data-sair]'); if (bs) bs.onclick = function () { ctx.sair(); };
@@ -221,7 +244,8 @@
     var qr = i >= 0 ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.slice(i)) : svg;
     var grupos = String(c.segredo || '').replace(/(.{4})/g, '$1 ').trim();
     raiz.innerHTML = '<form class="form cartao seg2fa" novalidate><h2>Ler o QR Code</h2>' +
-      '<p class="s">No aplicativo autenticador, toque em <b>+</b> (Adicionar) › <b>Ler código QR</b> e aponte para a imagem.</p>' +
+      '<p class="s">Abra o <b>Google Authenticator</b>, toque em <b>+</b> (Adicionar) › <b>Ler código QR</b> e aponte para a imagem. Leia pelo próprio aplicativo: pela câmera do celular, sem o Google Authenticator instalado, a loja oferece outros autenticadores.</p>' +
+      '<details class="s"><summary>Ainda não tenho o Google Authenticator</summary>' + blocoBaixar() + '</details>' +
       '<div class="qr-caixa"><img alt="QR Code para o aplicativo autenticador" width="200" height="200"></div>' +
       '<details class="s"><summary>Não consigo ler o QR (estou no próprio celular)</summary><p>No aplicativo, escolha <b>Inserir chave de configuração</b> e digite esta chave (tipo: baseada em tempo):</p><p class="chave-2fa" data-sens>' + esc(grupos) + '</p></details>' +
       campoCodigo('codigo') + '<div class="msg-cad" role="status" aria-live="polite"></div>' +
