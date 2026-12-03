@@ -36,7 +36,7 @@
   "modulos/financeiro.js": "5f77b2c818dde29a",
   "modulos/funis-crm.js": "044a4e9c48a1ea68",
   "modulos/ia-hub.js": "8fa6ac11011423c9",
-  "modulos/inatividade-agenciamento.js": "ad95c7b07010c0bc",
+  "modulos/inatividade-agenciamento.js": "6db065c00e4b55ac",
   "modulos/institucional.js": "abbb02969a0da5f0",
   "modulos/inteligencia-crm.js": "3b015e4381df1186",
   "modulos/juridico.js": "8c63253e81fb7809",
@@ -126,5 +126,5 @@
   "nucleo/nucleo-6.js": "19bd0efa85ba6032",
   "nucleo/nucleo-7.js": "b72a22642a72f359"
  },
- "nota_20261203": "modulos/inatividade-agenciamento.js trocado sozinho pela versão do HUB 1796318395-1255 (sem divisão 50/50)"
+ "nota_20261203": "modulos/inatividade-agenciamento.js trocado sozinho pela versão do HUB 1796322328-e20c (sem 50/50; níveis 10/15/20 com fotos boas e condomínio)"
 }

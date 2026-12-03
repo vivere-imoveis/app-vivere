@@ -1,4 +1,5 @@
 // modulos/inatividade-agenciamento.js — aba "Agenciamentos" do Comercial no HUB Vivere (construção "inatividade-agenciamento", 24/10/2026)
+// trocas-hub-nivel (03/12/2026): 15% = placa + fotos boas + fotos do condomínio; 2ª pizza por nível; diretoria marca as fotos
 // trocas-hub-agenc-60d (03/12/2026): sem divisão 50/50; 60 dias = anúncio desatualizado (Cleiton, sessão VIS - Ajuste - Regras de agenciamento no painel)
 // Contrato: _hub\modulos\LEIA-ME.md.
 // REGRA NOVA (Cleiton, 16/11/2026 e 17/11/2026 — tarefa vis-agenciamento-regra-placa-60dias; substitui a de 24/10/2026):
@@ -113,12 +114,24 @@
     if (x.vence_em < hoje()) return { st: 'vencida', x };
     return { st: 'valida', x };
   }
+  // 03/12/2026 (reunião 23/11): fotos boas e fotos do condomínio por agenciamento (imoveis_divulgacao)
+  const COND_OK = ['tem', 'ja_no_anuncio', 'nao_tem', 'nao_e_cond'];
+  function fotosDe(g) {
+    const D = H.S[C_DV] || {}, v = g.ids.map((id) => (D[id] || {}).fotos_boas).filter((x) => x && x.situacao);
+    const st = v.some((x) => x.situacao === 'sim') ? 'sim' : v.some((x) => x.situacao === 'duvida') ? 'duvida' : v.some((x) => x.situacao === 'nao') ? 'nao' : '';
+    return { s: st, x: v.find((y) => y.situacao === st) || null };
+  }
+  function condDe(g) {
+    const D = H.S[C_DV] || {}, ds = g.ids.map((id) => D[id]).filter(Boolean);
+    return ds.some((d) => COND_OK.includes((d.lazer || {}).situacao)) || (ds.length > 0 && ds.every((d) => d.cond_calc === false));
+  }
   function comissao(g, c, evs) {
-    const P = c.pct_por_situacao, placa = placaDe(g), e = exclusividade(g.ref);
-    const pct = placa === 'sim' ? (e.st === 'valida' ? P.com_placa_e_exclusividade : P.com_placa) : P.sem_placa;
+    const P = c.pct_por_situacao, placa = placaDe(g), e = exclusividade(g.ref), fot = fotosDe(g), cond = condDe(g);
+    const bem = placa === 'sim' && fot.s === 'sim' && cond;
+    const pct = bem ? (e.st === 'valida' ? P.com_placa_e_exclusividade : P.com_placa) : P.sem_placa;
     // dica da Vivian: o último evento que informou exclusividade (só sugere; não muda o percentual)
     let dica = null; (evs || []).forEach((v) => { if (v.exclusivo_informado && (!dica || v.em > dica.em)) dica = v; });
-    return { pct, placa, exc: e, dica: dica && dica.exclusivo_informado === 'sim' && e.st !== 'valida' ? dica : null };
+    return { pct, placa, fot, cond, exc: e, dica: dica && dica.exclusivo_informado === 'sim' && e.st !== 'valida' ? dica : null };
   }
 
   // ------------------------------------------------------------ situação de cada agenciamento
@@ -188,10 +201,11 @@
   const PLACA_TXT = { sim: ['🪧 placa', 'ok', 'Placa colocada'], nao_permitido: ['🪧 não permitida', '', 'Placa não permitida: conta como sem placa'], ainda_nao: ['🪧 ainda não', 'warn', 'Placa ainda não colocada'], '': ['🪧 ?', '', 'Placa: sem informação'] };
   const EXC_TXT = { valida: ['🔒', 'ok', 'Exclusividade válida'], vencida: ['🔒 vencida', 'warn', 'Exclusividade vencida: volta a 15%'], incompleta: ['🔒 sem termo', 'warn', 'Exclusividade sem o termo assinado ou sem as datas'], nao: ['', '', ''], '': ['', '', ''] };
   const dtc = (s) => { const m = String(s || '').match(/^\d{2}(\d{2})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+  const FOT_TXT = { sim: ['📷 boas', 'ok', 'Fotos boas'], duvida: ['📷 dúvida', 'warn', 'Fotos em dúvida: a diretoria decide'], nao: ['📷 fracas', 'bad', 'Fotos abaixo do padrão do site'], '': ['📷 ?', '', 'Fotos ainda não avaliadas'] };
   function comissaoCel(g) {
     const k = g.k, p = PLACA_TXT[k.placa] || PLACA_TXT[''], e = EXC_TXT[k.exc.st] || EXC_TXT[''];
     const vEm = k.exc.st === 'valida' && k.exc.x && k.exc.x.vence_em ? ' até ' + dtc(k.exc.x.vence_em) : '';
-    return `<span style="display:flex;flex-wrap:wrap;gap:3px 4px;align-items:center"><b style="font-family:var(--display);font-size:15px;margin-right:2px">${k.pct}%</b>${chip(p[0], p[1], p[2])}${e[0] ? chip(e[0] + vEm, e[1], e[2]) : ''}${k.dica ? chip('💬 Vivian: exclusiva', 'info', 'Vivian informou exclusividade em ' + dt(k.dica.em) + ': falta registrar o termo assinado') : ''}`
+    return `<span style="display:flex;flex-wrap:wrap;gap:3px 4px;align-items:center"><b style="font-family:var(--display);font-size:15px;margin-right:2px">${k.pct}%</b>${chip(p[0], p[1], p[2])}${(() => { const f = FOT_TXT[k.fot.s] || FOT_TXT['']; const xx = k.fot.x || {}; return chip(f[0] + (xx.nota != null ? ' ' + xx.nota : ''), f[1], f[2] + (xx.por ? ' · avaliado por ' + xx.por : '')) + `<button class="lk" data-agc-fot="${esc(g.ref)}" title="Diretoria: marcar as fotos de ${esc(g.ref)} como ${k.fot.s === 'sim' ? 'fracas' : 'boas'}" aria-label="Avaliar as fotos de ${esc(g.ref)}" style="font-size:12px;padding:0 2px">${k.fot.s === 'sim' ? '👎' : '👍'}</button>`; })()}${k.cond ? '' : chip('🏢 falta condomínio', 'warn', 'Faltam as fotos do condomínio (áreas de lazer)')}${e[0] ? chip(e[0] + vEm, e[1], e[2]) : ''}${k.dica ? chip('💬 Vivian: exclusiva', 'info', 'Vivian informou exclusividade em ' + dt(k.dica.em) + ': falta registrar o termo assinado') : ''}`
       + `<button class="lk" data-agc-exc="${esc(g.ref)}" title="Registrar ou alterar a exclusividade de ${esc(g.ref)}" aria-label="Exclusividade de ${esc(g.ref)}" style="font-size:13px;padding:0 2px">✎</button></span>`;
   }
   function quando(g, c) {
@@ -239,7 +253,7 @@
   function regraHTML(c) {
     const P = c.pct_por_situacao;
     return `<div class="card" style="margin-bottom:14px"><h2>A regra</h2><ol style="margin:6px 0 0 18px;padding:0;font-size:13px;line-height:1.5;columns:2 340px;column-gap:28px">
-      <li><b>Comissão do agenciador</b>, na venda e na locação: <b>${P.sem_placa}%</b> sem placa · <b>${P.com_placa}%</b> com placa da Vivere · <b>${P.com_placa_e_exclusividade}%</b> com placa e <b>autorização com exclusividade</b> assinada pelo proprietário, com prazo. Vale a situação <b>no dia do fechamento</b> do negócio; a coluna Comissão mostra a de hoje.</li>
+      <li><b>Comissão do agenciador</b> (reunião de 23/11/2026), na venda e na locação: <b>${P.sem_placa}%</b> base · <b>${P.com_placa}%</b> bem feito = placa da Vivere + <b>fotos boas</b> do imóvel + fotos do condomínio (fora de condomínio, basta placa e fotos) · <b>${P.com_placa_e_exclusividade}%</b> bem feito com <b>autorização com exclusividade</b> assinada pelo proprietário, com prazo. Fotos boas: nota automática pelo padrão das fotos do site (📷 boas · dúvida · fracas); a diretoria decide a dúvida e corrige com 👍/👎 na coluna Comissão. Vale a situação <b>no dia do fechamento</b> do negócio; a coluna Comissão mostra a de hoje.</li>
       <li>Placa <b>não permitida</b> (o proprietário ou o condomínio não deixa) conta como <b>sem placa</b>: o motivo só tira a cobrança da Vivian.</li>
       <li>A exclusividade só conta com o <b>termo assinado anexado</b> aqui no HUB (link do Drive) e dentro do prazo; vencida, volta a ${P.com_placa}%. O app, o cadastro novo e a Vivian só sugerem.</li>
       <li>O corretor mantém o agenciamento atualizado no <b>app, no CRM ou na Vivian</b>: conversa com o proprietário, visita, fotos, descrição, valor e afins. Cada registro zera a contagem.</li>
@@ -312,6 +326,35 @@
     return `<div class="card" id="agc-pizza" style="margin-bottom:14px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;align-items:center"><h2 style="margin:0">Atualização dos agenciamentos</h2><select id="agc-pz" aria-label="Corretor do gráfico" style="${css}">${opt}</select></div>
       <div style="display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin-top:10px">${pizzaSVG(cont, 150)}<div style="flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:6px">${leg}<p class="nota" style="margin:2px 0 0">${tot} agenciamento${tot === 1 ? '' : 's'}${cont.sem ? ` · ${cont.sem} sem data` : ''}. Toque numa cor para ver a lista. ${vigente(cfg()) ? 'Conta o último registro do corretor no app, no CRM ou na Vivian.' : 'Prévia: até a regra valer, conta a última atualização do anúncio.'}</p></div></div></div>`;
   }
+  // 03/12/2026: 2ª pizza — nível dos agenciamentos (20 · 15 · 10%); tocar filtra a lista pela comissão
+  function pizzaNivelHTML(L) {
+    const P = cfg().pct_por_situacao, ks = [P.com_placa_e_exclusividade, P.com_placa, P.sem_placa];
+    const NV = { [ks[0]]: ['Com exclusividade', 'var(--ok)'], [ks[1]]: ['Bem feito', 'var(--teal, #2a9d8f)'], [ks[2]]: ['Base', 'var(--brass, #b08d57)'] };
+    const V = F.pz ? L.filter((g) => g.cor.chave === F.pz) : L, cont = {}; ks.forEach((k) => { cont[k] = 0; }); V.forEach((g) => { cont[g.k.pct] = (cont[g.k.pct] || 0) + 1; });
+    const tot = ks.reduce((a, k) => a + cont[k], 0), tam = 150, r = tam / 2, cx = r, cy = r; let a0 = -Math.PI / 2, out = '';
+    ks.forEach((k) => { const n = cont[k]; if (!n) return; const tit = `${NV[k][0]} (${k}%): ${n} — ${Math.round(n * 100 / tot)}%`;
+      if (n === tot) { out += `<circle cx="${cx}" cy="${cy}" r="${r - 1}" fill="${NV[k][1]}" data-agc-pctz="${k}" style="cursor:pointer"><title>${tit}</title></circle>`; return; }
+      const a1 = a0 + 2 * Math.PI * n / tot, pp = (a) => `${(cx + (r - 1) * Math.cos(a)).toFixed(2)} ${(cy + (r - 1) * Math.sin(a)).toFixed(2)}`;
+      out += `<path d="M ${cx} ${cy} L ${pp(a0)} A ${r - 1} ${r - 1} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${pp(a1)} Z" fill="${NV[k][1]}" stroke="var(--panel)" stroke-width="1.5" data-agc-pctz="${k}" style="cursor:pointer"><title>${tit}</title></path>`; a0 = a1; });
+    const svg = `<svg width="${tam}" height="${tam}" viewBox="0 0 ${tam} ${tam}" role="img" aria-label="Nível dos agenciamentos">${tot ? out : `<circle cx="${cx}" cy="${cy}" r="${r - 1}" fill="none" stroke="var(--line)" stroke-width="2"/>`}</svg>`;
+    const leg = ks.map((k) => `<button class="btn" data-agc-pctz="${k}" style="display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;flex-wrap:wrap;text-align:left"><span style="display:flex;gap:6px;align-items:center"><span style="width:12px;height:12px;border-radius:3px;background:${NV[k][1]};flex:0 0 12px"></span><b>${NV[k][0]}</b><span class="s" style="display:inline">${k}%</span></span><span><b>${cont[k]}</b>${tot ? ` · ${Math.round(cont[k] * 100 / tot)}%` : ''}</span></button>`).join('');
+    const fot = V.reduce((a, g) => { a[g.k.fot.s || 'sem'] = (a[g.k.fot.s || 'sem'] || 0) + 1; return a; }, {});
+    return `<div class="card" id="agc-nivel" style="margin-bottom:14px"><h2 style="margin:0">Nível dos agenciamentos${F.pz ? '' : ' · todos os corretores'}</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin-top:10px">${svg}<div style="flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:6px">${leg}<p class="nota" style="margin:2px 0 0">Bem feito = placa + fotos boas + fotos do condomínio. Fotos: ${fot.sim || 0} boas · ${fot.duvida || 0} em dúvida · ${fot.nao || 0} fracas · ${fot.sem || 0} sem avaliação. O corretor do gráfico é o mesmo da pizza de atualização. Toque numa cor para ver a lista.</p></div></div></div>`;
+  }
+  async function marcaFotos(ref) {
+    const db = H.db(); if (!db || !(H.carregado || {})[C_DV]) return;
+    const g = agenciamentos().find((x) => x.ref === ref); if (!g) return;
+    const novo = fotosDe(g).s === 'sim' ? 'nao' : 'sim', ag = agora(), D = H.S[C_DV] || {};
+    try {
+      for (const id of g.ids) {
+        const ant = D[id] || {}, base = {}; Object.keys(ant).forEach((k) => { if (k[0] !== '_') base[k] = ant[k]; });
+        const a = ant.fotos_boas || null;
+        await db.doc(C_DV + '/' + id).set(Object.assign(base, { fotos_boas: { situacao: novo, por: 'diretoria', em: ag, criterio: a && a.criterio || null, nota: a && a.nota != null ? a.nota : null, antes: a ? { situacao: a.situacao || null, por: a.por || null } : null } }));
+      }
+    } catch (e) { erroReg = 'Não gravou a avaliação das fotos de ' + ref + ' (' + ((e && e.code) || 'erro') + ').'; }
+    H.pede();
+  }
   function render() {
     const c = cfg(), vig = vigente(c), lig = agendada(c), L = linhas(c);
     if (vig) registra(L, c);
@@ -340,7 +383,7 @@
     const fil = `<div class="filtros">${[['todos', 'Todos'], ['em_dia', 'Em dia'], ['aviso', vig ? 'Em aviso' : 'Aviso'], ['divisao', 'Desatualizados']].map(([k, t]) => `<button class="btn" data-agc-st="${k}" aria-pressed="${F.st === k}">${t}</button>`).join('')}
       <select id="agc-cor" style="${css}">${optCor}</select><select id="agc-pct" style="${css}">${optPct}</select>
       <input id="agc-q" type="search" placeholder="Buscar ref., corretor ou bairro…" value="${esc(F.q)}" style="${css};flex:1 1 180px;padding:7px 10px"></div>`;
-    return `<h2>Agenciamentos e regras dos corretores</h2><p class="nota">Como funcionam, na Vivere, os leads, os clientes e os agenciamentos.</p>${pizzaHTML(L, pc)}${docHTML()}${leadsHTML()}${saidaHTML()}${valeHTML()}<h2 style="margin-top:22px">Agenciamento: comissão e atualização periódica</h2><p class="nota">Mostra a comissão de hoje de cada agenciamento (placa e exclusividade) e há quantos dias ele está sem atualização do corretor. Um agenciamento = uma ref. com anúncio ativo no site e agenciador cadastrado.</p>${faixaErro}${faixa}${regraHTML(c)}${cards}${tabCor}<h2 id="agc-lista" style="margin-top:24px">Agenciamentos</h2>${fil}<div id="agc-res">${blocoLista(c, L)}</div>${excHTML(L)}`;
+    return `<h2>Agenciamentos e regras dos corretores</h2><p class="nota">Como funcionam, na Vivere, os leads, os clientes e os agenciamentos.</p>${pizzaHTML(L, pc)}${pizzaNivelHTML(L)}${docHTML()}${leadsHTML()}${saidaHTML()}${valeHTML()}<h2 style="margin-top:22px">Agenciamento: comissão e atualização periódica</h2><p class="nota">Mostra a comissão de hoje de cada agenciamento (placa e exclusividade) e há quantos dias ele está sem atualização do corretor. Um agenciamento = uma ref. com anúncio ativo no site e agenciador cadastrado.</p>${faixaErro}${faixa}${regraHTML(c)}${cards}${tabCor}<h2 id="agc-lista" style="margin-top:24px">Agenciamentos</h2>${fil}<div id="agc-res">${blocoLista(c, L)}</div>${excHTML(L)}`;
   }
   function blocoLista(c, L) {
     const q = semAc(F.q).trim();
@@ -377,6 +420,8 @@
     const fx = e.target.closest('[data-agc-fx]'); if (fx) { F.fx = fx.getAttribute('data-agc-fx') || ''; if (F.fx) { F.cor = F.pz; F.st = 'todos'; F.pct = ''; F.q = ''; } F.foco = ''; H.pede(); if (F.fx) rolar('agc-lista'); return; }
     const s = e.target.closest('[data-agc-st]'); if (s) { F.st = s.dataset.agcSt; F.fx = ''; F.foco = ''; H.pede(); return; }
     const c = e.target.closest('[data-agc-cor]'); if (c) { F.cor = c.dataset.agcCor; F.st = 'todos'; F.foco = ''; H.pede(); rolar('agc-lista'); return; }
+    const pz2 = e.target.closest('[data-agc-pctz]'); if (pz2) { F.pct = pz2.getAttribute('data-agc-pctz'); F.cor = F.pz; F.st = 'todos'; F.fx = ''; F.q = ''; F.foco = ''; H.pede(); rolar('agc-lista'); return; }
+    const fo = e.target.closest('[data-agc-fot]'); if (fo) { marcaFotos(fo.getAttribute('data-agc-fot')); return; }
     const x = e.target.closest('[data-agc-exc]'); if (x) { const ref = x.dataset.agcExc, a = ref ? (H.S[C_EXC] || {})[ref] : null;
       F.exc = a ? { ref, exclusivo: a.exclusivo !== false, assinada_em: a.assinada_em || '', vence_em: a.vence_em || '', documento: a.documento || '', por: a.por || 'Cleiton' } : { ref, exclusivo: true };
       F.excMsg = ''; H.pede(); rolar('agc-exc'); return; }
