@@ -33,6 +33,11 @@ header.topo{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;backgroun
 .marca h1{font:500 13px/1.2 var(--display);letter-spacing:.28em;text-transform:uppercase;margin:0;color:var(--muted)}
 .marca .nome{font:500 22px/1.15 var(--display);letter-spacing:.04em;margin:2px 0 0}
 .marca .bloco{min-width:0;flex:1}
+/* 02/12/2026: foto do corretor (a mesma do site) no topo do painel; sem foto, a inicial, que leva à tela Minha foto */
+.foto-topo{flex:none;width:56px;height:56px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--panel,#1b2230);border:1px solid var(--line);color:var(--muted);font:600 22px/1 var(--display);text-decoration:none}
+.foto-topo img{width:100%;height:100%;object-fit:cover;display:block}
+.foto-topo[hidden]{display:none}
+@media (max-width:599px){.foto-topo{width:44px;height:44px;font-size:18px}}
 .btn-tema{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:7px 12px;font:500 13px var(--body);cursor:pointer;white-space:nowrap}
 .abas{display:flex;gap:4px;overflow-x:auto;margin-top:12px;scrollbar-width:none}
 .abas::-webkit-scrollbar{display:none}

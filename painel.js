@@ -2064,6 +2064,7 @@ function render() {
   if (S.aba === 'acaptar') { S.aba = 'inicio'; try { sessionStorage.setItem('painel.aba', 'inicio'); sessionStorage.setItem('painel.volta', location.pathname.split('/').pop() + location.search); } catch (e) {} if (window.PAINEL_DENTRO && PAINEL_DENTRO.ir) PAINEL_DENTRO.ir(acapUrl()); else location.href = acapUrl(); }
   desenharAbas();
   document.getElementById('nomeCorretor').textContent = S.gestor ? rotGestor() : (S.info.corretor || 'Corretor');
+  fotoTopo();
   const el = document.getElementById('conteudo');
   if (S.dbEstado === 'carregando') { el.innerHTML = '<div class="vazio">Carregando os seus dados…</div>'; return; }
   if (!db) { el.innerHTML = `<div class="painel vazio">Não foi possível abrir os seus dados. Entre no claude.ai com o e-mail que recebeu o convite e abra este painel de novo.</div>`; return; }
@@ -4440,6 +4441,23 @@ function itensMapa() {
   MP_CONT = { Venda: 0, 'Locação': 0, Temporada: 0 }; its0.forEach((x) => { MP_CONT[finMapa(x.fin)]++; });
   const its = its0.filter((x) => !(S.pmFinOff || {})[finMapa(x.fin)]);
   const fP = BA.filtra(its, qDe('mapa'), baImv); if (S.aba === 'mapa') qInfo(fP, 'pontos'); return fP.lista;
+}
+// 02/12/2026 (pedido do Cleiton): foto de quem está logado (a mesma do site, tela Minha foto) no topo do painel; uma leitura só
+let FOTO_TOPO = null;
+function fotoTopo() {
+  const a = document.getElementById('fotoTopo'); if (!a) return;
+  const P = window.VIVERE_PONTE, sb = P && P.contextoApp && P.contextoApp().sb;
+  if (!sb) return;
+  if (P && P.contextoApp && !window.__artefatoLoja) { a.onclick = (e) => { if (window.ABA_APP && window.ABA_APP.abre) { e.preventDefault(); window.ABA_APP.abre('foto'); } }; }
+  const pinta = (d) => {
+    const nome = String((d && d.nome) || S.info.corretor || '').trim();
+    a.innerHTML = d && d.url ? `<img src="${esc(d.url)}" alt="Sua foto">` : esc(nome.charAt(0).toUpperCase() || '+');
+    a.title = d && d.url ? 'Minha foto (a mesma do site)' : 'Pôr a minha foto (aparece no site)';
+    a.hidden = false;
+  };
+  if (FOTO_TOPO) return pinta(FOTO_TOPO);
+  FOTO_TOPO = { carregando: true };
+  sb.rpc('minha_foto').then((r) => { FOTO_TOPO = (!r.error && r.data) || {}; pinta(FOTO_TOPO); }).catch(() => { FOTO_TOPO = null; });
 }
 // Perto daqui (23/11/2026, vis-mapa-proximidades-imovel fatia B): proximidades prontas do HUB (mapa_proximidades) no cartão.
 const PX_V = '75404c05';
