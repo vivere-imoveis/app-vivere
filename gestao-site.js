@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-11-30.2'; // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-12-02.1'; // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -198,8 +198,9 @@
     }).join('');
     main.innerHTML =
       '<div class="cartao gs-topo"><div><h3>Gestão do site</h3><p class="s">Edite os anúncios do site: dados, valor, situação e agenciador. Tudo fica registrado com o seu nome e muda no site em 5 a 10 minutos.</p></div>' +
-      '<div class="linha-acoes">' + botaoNovo() + '<button class="btn" data-gs-estudio>Estúdio · pranchas' + (E.pendentes != null ? ' · ' + E.pendentes : '') + '</button>' + '<button class="btn" data-gs-pedidos>Cadastros e pedidos' + (P.contados != null ? ' · ' + P.contados : '') + '</button>' + '<button class="btn" data-gs-guia>Como fazer</button>' + links + '</div></div>' +
+      '<div class="linha-acoes">' + botaoNovo() + (gestor() ? '<button class="btn" data-gs-renomear>Renomear código</button>' : '') + '<button class="btn" data-gs-estudio>Estúdio · pranchas' + (E.pendentes != null ? ' · ' + E.pendentes : '') + '</button>' + '<button class="btn" data-gs-pedidos>Cadastros e pedidos' + (P.contados != null ? ' · ' + P.contados : '') + '</button>' + '<button class="btn" data-gs-guia>Como fazer</button>' + links + '</div></div>' +
       (G.erro ? '<div class="msg erro" style="margin-bottom:10px">' + esc(G.erro) + '</div>' : '') +
+      (RN.aberto ? '<div class="cartao" id="gsRenomear">' + renomearHtml() + '</div>' : '') +
       '<div class="cartao gs-resumo" id="gsResumoCad">' + resumoCadHtml() + '</div>' +
       '<div class="gs-chips" role="group" aria-label="Situação no site">' + chips + '</div>' +
       '<div class="gs-filtros"><input id="gsBusca" type="search" placeholder="Código, bairro, edifício, agenciador…" value="' + esc(G.q) + '" aria-label="Buscar anúncio">' +
@@ -222,9 +223,60 @@
     var be = main.querySelector('[data-gs-estudio]'); if (be) be.onclick = function () { abrirEstudio(main); };
     var bp = main.querySelector('[data-gs-pedidos]'); if (bp) bp.onclick = function () { abrirPedidos(main); };
     ligarResumo(main);
+    ligarRenomear(main);
     var bg = main.querySelector('[data-gs-guia]'); if (bg) bg.onclick = function () { abrirGuia(main); };
     contarPendentes(main);
   }
+  /* ---------- renomear código (02/12/2026, pedido do Cleiton: fim do -NOVO) ----------
+     Só o gestor. A função imovel-renomear confere se o código novo está livre, move as fotos, troca o código em todas as
+     tabelas vivas e deixa o código antigo como apelido (o link antigo continua abrindo o anúncio). */
+  var RN = { aberto: false, antigo: '', novo: '', conf: null, msg: '', erro: '', ocupado: false };
+  function gestor() { return !!(C && C.eu && C.eu.papel === 'gestor'); }
+  function renomearHtml() {
+    var c = RN.conf, pronto = c && c.ok && c.antigo === RN.antigo.toUpperCase() && c.novo === RN.novo.toUpperCase();
+    var info = '';
+    if (c && !c.ok) info = '<div class="msg erro">' + esc(c.erro || (!c.antigo_existe ? 'o código atual não foi encontrado' : 'o código novo já está em uso: ' + (c.novo_ocupado_em || []).join(', '))) + '</div>';
+    if (pronto) info = '<div class="msg ok">Pode renomear: ' + esc(c.antigo) + ' → ' + esc(c.novo) + ' · ' + (c.arquivos || 0) + ' arquivos de foto mudam de pasta.</div>';
+    return '<h3>Renomear código</h3><p class="s">Troca o código no site, no HUB, nos painéis e na Vivian. O código antigo continua abrindo o anúncio. Confira antes de renomear.</p>' +
+      '<div class="gs-filtros"><input id="gsRnA" placeholder="Código atual (ex.: AP429-NOVO)" value="' + esc(RN.antigo) + '" aria-label="Código atual">' +
+      '<input id="gsRnN" placeholder="Código novo (ex.: AP429)" value="' + esc(RN.novo) + '" aria-label="Código novo">' +
+      '<button class="btn" data-gs-rnconf' + (RN.ocupado ? ' disabled' : '') + '>Conferir</button>' +
+      '<button class="btn pri" data-gs-rnfaz' + (pronto && !RN.ocupado ? '' : ' disabled') + '>Renomear</button>' +
+      '<button class="btn" data-gs-rnfecha>Fechar</button></div>' + info +
+      (RN.erro ? '<div class="msg erro">' + esc(RN.erro) + '</div>' : '') + (RN.msg ? '<div class="msg ok">' + esc(RN.msg) + '</div>' : '') +
+      (RN.ocupado ? '<p class="s">Trabalhando… (mover as fotos leva alguns segundos)</p>' : '');
+  }
+  async function chamarRenomear(acao) {
+    var r = await C.sb.functions.invoke('imovel-renomear', { body: { acao: acao, antigo: RN.antigo, novo: RN.novo } });
+    var d = r.data;
+    if (!d && r.error && r.error.context && r.error.context.json) { try { d = await r.error.context.json(); } catch (e) { } }
+    if (!d) throw new Error((r.error && r.error.message) || 'sem resposta');
+    return d;
+  }
+  function ligarRenomear(main) {
+    var b = main.querySelector('[data-gs-renomear]'); if (b) b.onclick = function () { RN.aberto = !RN.aberto; desenhar(main); };
+    var box = main.querySelector('#gsRenomear'); if (!box) return;
+    var ler = function () { RN.antigo = box.querySelector('#gsRnA').value.trim(); RN.novo = box.querySelector('#gsRnN').value.trim(); };
+    box.querySelector('[data-gs-rnfecha]').onclick = function () { RN.aberto = false; RN.conf = null; RN.msg = ''; RN.erro = ''; desenhar(main); };
+    box.querySelector('[data-gs-rnconf]').onclick = async function () {
+      ler(); RN.erro = ''; RN.msg = ''; RN.conf = null; RN.ocupado = true; desenhar(main);
+      try { var d = await chamarRenomear('conferir'); if (d.conferencia) RN.conf = d.conferencia; else RN.erro = d.erro || 'não foi possível conferir'; }
+      catch (e) { RN.erro = 'Não foi possível conferir: ' + (e && e.message || e); }
+      RN.ocupado = false; desenhar(main);
+    };
+    box.querySelector('[data-gs-rnfaz]').onclick = async function () {
+      ler(); RN.erro = ''; RN.msg = ''; RN.ocupado = true; desenhar(main);
+      try {
+        var d = await chamarRenomear('renomear');
+        if (d.ok) { RN.msg = d.antigo + ' agora é ' + d.novo + ': ' + (d.arquivos || 0) + ' arquivos e ' + ((d.dados && d.dados.linhas) || 0) + ' registros trocados. O site atualiza em 5 a 10 minutos.'; RN.conf = null; RN.antigo = ''; RN.novo = ''; G.carregado = false; }
+        else { RN.erro = d.erro || (d.conferencia ? 'a conferência mudou; confira de novo' : 'não foi possível renomear'); RN.conf = d.conferencia || null; }
+      } catch (e) { RN.erro = 'Não foi possível renomear: ' + (e && e.message || e); }
+      RN.ocupado = false;
+      if (!G.carregado) { await carregar(); }
+      desenhar(main);
+    };
+  }
+
   // Cadastro de imóvel novo: dentro do painel, o botão com id novoImovel abre o formulário do painel (o mesmo da Vivian e dos
   // corretores, com a escolha do agenciador para a diretoria); fora dele, leva ao painel.
   function botaoNovo() {
@@ -1022,6 +1074,6 @@
     versao: VERSAO,
     pode: function (eu) { return !!eu && eu.ativo && (eu.papel === 'gestor' || eu.papel === 'diretor'); }, // quem manda é o banco
     tela: function (main, ctx, links) { C = ctx; G.links = links || ''; if (G.aberto && !G.det) G.aberto = ''; miniaturaReserva(main); abrir(main); },
-    sair: function () { F = null; H.aberto = false; P.aberto = false; P.dados = null; P.form = null; P.msg = ''; P.erro = ''; P.ocupado = ''; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
+    sair: function () { RN.aberto = false; RN.conf = null; RN.msg = ''; RN.erro = ''; F = null; H.aberto = false; P.aberto = false; P.dados = null; P.form = null; P.msg = ''; P.erro = ''; P.ocupado = ''; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
   };
 })();
