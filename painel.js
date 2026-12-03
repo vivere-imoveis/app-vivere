@@ -1,4 +1,4 @@
-/* trocas-20261203-cadastro-empreendimento */ /* painel.js do modelo dos painéis (base e61d91aa68350727), com 2 trocas para o app: mapa hospedado aqui e A CAPTAR do app. Montado por montar_painel_app.py. */ /* trocas-bloco6-regioes */ /* trocas-bloco5b-restaurar */ /* trocas-bloco5-textos */ /* trocas-bloco4-crm */ /* trocas-bloco3-fatiaB */ /* trocas-bloco3-form */ /* trocas-inicio-pendencias */ /* trocas-inicio-espaco */ /* trocas-proximidades */ /* trocas-tour-perto */ /* trocas-roteiro-mapa */ /* trocas-mapa-3d */ /* trocas-prazos-menu */ /* trocas-abas-dentro */ /* trocas-visoes-todos */ /* trocas-meus-cel */ /* trocas-paginacao-meus */ /* trocas-redesenho-f1 */ /* trocas-carregamento-f1d */ /* trocas-carregamento-f1c */ /* trocas-medir */ /* trocas-carregamento-f1 */ /* trocas-gestor-ao-vivo */ /* trocas-4b2 */ /* trocas-f3b-placa-lazer */ /* trocas-p3b-placa-lazer */ /* trocas-pizza-agenc */ /* trocas-leads-todos-primeiro */ /* trocas-sol-detalhe */ /* trocas-leads-arquivados */ /* trocas-perfil-confirmar */ /* trocas-followup-app */ /* trocas-usabilidade-f1 */ /* trocas-usabilidade-f2 */ /* trocas-usabilidade-f3 */ /* trocas-agenc-60d */
+/* trocas-20261203-cadastro-empreendimento */ /* painel.js do modelo dos painéis (base e61d91aa68350727), com 2 trocas para o app: mapa hospedado aqui e A CAPTAR do app. Montado por montar_painel_app.py. */ /* trocas-bloco6-regioes */ /* trocas-bloco5b-restaurar */ /* trocas-bloco5-textos */ /* trocas-bloco4-crm */ /* trocas-bloco3-fatiaB */ /* trocas-bloco3-form */ /* trocas-inicio-pendencias */ /* trocas-inicio-espaco */ /* trocas-proximidades */ /* trocas-tour-perto */ /* trocas-roteiro-mapa */ /* trocas-mapa-3d */ /* trocas-prazos-menu */ /* trocas-abas-dentro */ /* trocas-visoes-todos */ /* trocas-meus-cel */ /* trocas-paginacao-meus */ /* trocas-redesenho-f1 */ /* trocas-carregamento-f1d */ /* trocas-carregamento-f1c */ /* trocas-medir */ /* trocas-carregamento-f1 */ /* trocas-gestor-ao-vivo */ /* trocas-4b2 */ /* trocas-f3b-placa-lazer */ /* trocas-p3b-placa-lazer */ /* trocas-pizza-agenc */ /* trocas-leads-todos-primeiro */ /* trocas-sol-detalhe */ /* trocas-leads-arquivados */ /* trocas-perfil-confirmar */ /* trocas-followup-app */ /* trocas-usabilidade-f1 */ /* trocas-usabilidade-f2 */ /* trocas-usabilidade-f3 */ /* trocas-agenc-60d */ /* trocas-agenc-nivel */
 /* MODELO DO PAINEL DO CORRETOR · painel.js — os 5 blocos <script> do painel, na ordem original.
    Cada bloco roda isolado: um erro num bloco nao impede os seguintes (como em scripts separados). */
 
@@ -3105,6 +3105,7 @@ function seloDivulg(m) {
   const p = dv.placa || {}, l = dv.lazer, out = [], dica = 'Resolva em Pendências › Placa e lazer ou mande à Vivian';
   if (!m.ativo && !p.s && !(l && l.s)) return '';
   const pl = (cls, txt, tit) => `<span class="pill ${cls}" title="${esc(tit || '')}">${esc(txt)}</span>`;
+  if (m.ativo) { const nv = nivelAgenc(m); out.push(pl(nv.k === 'n10' ? '' : 'ok', '⭐ Nível ' + nv.pct + '%' + (nv.falta.length ? ' · falta: ' + nv.falta.join(', ') : ''), nv.falta.length ? 'Para subir de nível: ' + nv.falta.join(', ') : 'Nível máximo do agenciamento')); }
   // anúncio inativo não é cobrado nas Pendências: mostra só a resposta, sem falta (crítico da P3b)
   if (p.falta && m.ativo) out.push(pl('media', '🪧 ' + (p.falta === 'Placa da Vivere' ? 'Placa: falta informar' : p.falta), dica));
   else if (p.s === 'ainda_nao') out.push(pl('', '🪧 Placa ainda não colocada', 'Placa ainda não colocada'));
@@ -3140,12 +3141,46 @@ function pizzaAgenc(todos, sel) {
     <div style="flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:6px"><b>Atualização dos agenciamentos</b><div class="chips" style="flex-direction:column;align-items:stretch" role="group" aria-label="Filtrar pela atualização">${leg}</div>
     <p class="mut peq" style="margin:0">${tot} imóve${tot === 1 ? 'l' : 'is'} ativo${tot === 1 ? '' : 's'} no site. ${sel ? `Mostrando só: <b>${PZA[sel][0].toLowerCase()}</b> · toque de novo na cor para ver todos.` : 'Toque numa cor para ver só esses imóveis.'}</p></div></div>`;
 }
+// ---------- Nível do agenciamento (trocas-agenc-nivel, 03/12/2026; reunião de 23/11/2026) ----------
+const PZN = { n20: ['Com exclusividade', '20%', 'var(--ok)'], n15: ['Bem feito', '15%', 'var(--teal)'], n10: ['Base', '10%', 'var(--brass)'] };
+const COND_OK = ['tem', 'ja_no_anuncio', 'nao_tem', 'nao_e_cond'];
+function nivelAgenc(m) {
+  const dv = (m && m.divulgacao) || {}, p = dv.placa || {}, l = dv.lazer, fb = dv.fotos_boas || {}, ex = dv.exc || {};
+  const placa = p.s === 'sim', fotos = fb.s === 'sim', cond = !l || COND_OK.includes(l.s);
+  const exc = ex.s === 'valida' && (!ex.vence || ex.vence >= hojeISO());
+  const falta = [];
+  if (!placa) falta.push('placa da Vivere');
+  if (!fotos) falta.push(fb.s === 'duvida' ? 'fotos (em análise pela diretoria)' : fb.s === 'nao' ? 'fotos melhores do imóvel' : 'fotos boas (aguardando avaliação)');
+  if (!cond) falta.push('fotos do condomínio');
+  const bem = placa && fotos && cond;
+  if (bem && !exc) falta.push('exclusividade assinada');
+  return { k: bem ? (exc ? 'n20' : 'n15') : 'n10', pct: bem ? (exc ? 20 : 15) : 10, falta };
+}
+function pizzaNivel(todos, sel, attr) {
+  const A = attr || 'data-fm="nv|', ks = ['n20', 'n15', 'n10'], c = { n20: 0, n15: 0, n10: 0 };
+  todos.forEach((m) => { if (m.ativo) c[nivelAgenc(m).k]++; });
+  const tot = c.n20 + c.n15 + c.n10; if (!tot) return '';
+  const T = 132, r = T / 2 - 1, cx = T / 2, cy = T / 2, pt = (a) => `${(cx + r * Math.cos(a)).toFixed(2)} ${(cy + r * Math.sin(a)).toFixed(2)}`;
+  let a0 = -Math.PI / 2, fat = '';
+  ks.forEach((k) => {
+    const n = c[k]; if (!n) return; const tit = `${PZN[k][0]} (${PZN[k][1]}): ${n} — ${Math.round(n * 100 / tot)}%`, op = sel && sel !== k ? ' opacity="0.35"' : '';
+    if (n === tot) { fat += `<a ${A}${k}" role="button" aria-label="${tit}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${PZN[k][2]}"${op}><title>${tit}</title></circle></a>`; return; }
+    const a1 = a0 + 2 * Math.PI * n / tot;
+    fat += `<a ${A}${k}" role="button" aria-label="${tit}"><path d="M ${cx} ${cy} L ${pt(a0)} A ${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${pt(a1)} Z" fill="${PZN[k][2]}" stroke="var(--panel)" stroke-width="1.5"${op}><title>${tit}</title></path></a>`;
+    a0 = a1;
+  });
+  const leg = ks.map((k) => `<button type="button" ${A}${k}" aria-pressed="${sel === k}" style="display:flex;justify-content:space-between;gap:8px;align-items:center;width:100%;box-sizing:border-box;text-align:left"><span style="display:flex;gap:6px;align-items:center;min-width:0"><span style="width:11px;height:11px;border-radius:3px;background:${PZN[k][2]};flex:0 0 11px"></span><b>${PZN[k][0]}</b> <span class="mut peq">${PZN[k][1]}</span></span><span><b>${c[k]}</b> · ${Math.round(c[k] * 100 / tot)}%</span></button>`).join('');
+  const dica = attr ? 'Toque numa cor para abrir esses imóveis.' : sel ? `Mostrando só: <b>${PZN[sel][0].toLowerCase()}</b> · toque de novo na cor para ver todos.` : 'Toque numa cor para ver só esses imóveis.';
+  return `<div class="painel" style="display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center"><svg width="${T}" height="${T}" viewBox="0 0 ${T} ${T}" role="img" aria-label="Nível dos agenciamentos" style="flex:0 0 auto;cursor:pointer">${fat}</svg>
+    <div style="flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:6px"><b>Nível dos agenciamentos</b><div class="chips" style="flex-direction:column;align-items:stretch" role="group" aria-label="Filtrar pelo nível">${leg}</div>
+    <p class="mut peq" style="margin:0">${tot} imóve${tot === 1 ? 'l' : 'is'} ativo${tot === 1 ? '' : 's'} no site. Bem feito = placa + fotos boas + fotos do condomínio. ${dica}</p></div></div>`;
+}
 function vImoveis() {
   const st = S.sort.meus || { c: 'atu', d: -1 }; S.sort.meus = st;
   const cols = [['ref', 'Ref.'], ['_end', 'Endereço'], ['bairro', 'Bairro'], ['valor', 'Valor'], ['_m2', 'R$/m²'], ['atu', 'Atualizado'], ['_dag', 'Dias sem atualizar'], ['ativo', 'No site (ativo/inativo)']];
   const fm = S.fm || (S.fm = { fin: '', sit: '' });
   const todos = Object.entries(S.meus).map(([id, m]) => ({ id, ...m, _m2: m2De({ id, ...m }), _dag: ultimoAgenc(id).dias, _end: [m.logradouro || m.end, m.numero, m.complemento].filter(Boolean).join(', ') }));
-  const M0 = todos.filter((m) => (!fm.fin || m.fin === fm.fin) && (!fm.sit || (fm.sit === 'ativo') === !!m.ativo) && (!fm.fx || fxAgenc(m) === fm.fx))
+  const M0 = todos.filter((m) => (!fm.fin || m.fin === fm.fin) && (!fm.sit || (fm.sit === 'ativo') === !!m.ativo) && (!fm.fx || fxAgenc(m) === fm.fx) && (!fm.nv || (m.ativo && nivelAgenc(m).k === fm.nv)))
     .sort((a, b) => { const x = a[st.c], y = b[st.c]; if (x == null || x === '') return 1; if (y == null || y === '') return -1; return (typeof x === 'number' || typeof x === 'boolean' ? (x - y) : String(x).localeCompare(String(y), 'pt-BR', { numeric: true })) * st.d; });
   const fM = BA.filtra(M0, qDe(), baImv), M = fM.lista; qInfo(fM, 'imóveis');
   // trocas-paginacao-meus (22/11/2026): 50 ou 100 por página; filtro, ordem ou busca novos voltam à 1ª página
@@ -3156,7 +3191,7 @@ function vImoveis() {
   const pendDe = (id) => Object.entries(S.sol).filter(([sid, s]) => s.imovel_id === id && statusDe(sid, s) === 'pendente').length;
   const fins = [...new Set(todos.map((m) => m.fin).filter(Boolean))];
   let h = `<section class="sec"><div class="linha" style="justify-content:space-between"><h2>Meus imóveis agenciados</h2><button class="b p" type="button" id="novoImovel">+ Cadastrar imóvel</button></div>
-  ${pizzaAgenc(todos, fm.fx)}
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px">${pizzaAgenc(todos, fm.fx)}${pizzaNivel(todos, fm.nv)}</div>
   ${regrasAgencHTML(false)}
   <div class="chips" role="group" aria-label="Filtrar"><button type="button" data-fm="sit|" aria-pressed="${!fm.sit}">Todos (${todos.length})</button><button type="button" data-fm="sit|ativo" aria-pressed="${fm.sit === 'ativo'}">Ativos no site (${todos.filter((m) => m.ativo).length})</button><button type="button" data-fm="sit|inativo" aria-pressed="${fm.sit === 'inativo'}">Inativos (${todos.filter((m) => !m.ativo).length})</button>${fins.length > 1 ? fins.map((f) => `<button type="button" data-fm="fin|${esc(f)}" aria-pressed="${fm.fin === f}">${esc(f)}</button>`).join('') : ''}</div>
   <div class="chips" role="group" aria-label="Ordenar"><span class="mut peq" style="align-self:center">Ordenar por</span>${cols.map(([k, l]) => `<button type="button" data-ordm="${k}" aria-pressed="${st.c === k}">${l}${st.c === k ? (st.d > 0 ? ' ▲' : ' ▼') : ' ↕'}</button>`).join('')}</div>
@@ -5728,6 +5763,12 @@ function rdItemTarefa(t) {
   return `<div class="rd-it rd-it-tf"><button type="button" class="tf-ok" data-tf-ok="${esc(t.id)}" aria-pressed="false" aria-label="Marcar como feita: ${esc(t.titulo)}" title="Marcar como feita">✓</button><div class="rd-it-t"><b>${esc(t.titulo)}</b><span>${TF.atrasada(t) ? 'Atrasada · ' : ''}${esc(t.hora ? 'às ' + t.hora : 'sem hora')}${t.origem && t.origem !== 'corretor' ? ' · ' + esc(t.origem === 'diretoria' ? 'da diretoria' : 'da Vivian') : ''}</span></div><button class="b" type="button" data-abre="tarefa:${esc(t.id)}">Abrir</button></div>`;
 }
 // trocas-inicio-espaco (23/11/2026): pizza dos agenciamentos e agenda da semana no Início
+function rdPizzaNivel() {   // trocas-agenc-nivel: 2ª pizza no Início (tocar abre Imóveis filtrado pelo nível)
+  const todos = Object.entries(S.meus || {}).map(([id, m]) => ({ id, ...m }));
+  const h = pizzaNivel(todos, null, 'data-rd-nv="'); return h ? `<section class="rd-agenc" aria-label="Nível dos agenciamentos">${h}</section>` : '';
+}
+document.addEventListener('click', (ev) => { const t = ev.target.closest && ev.target.closest('[data-rd-nv]'); if (!t) return; ev.preventDefault();
+  S.fm = S.fm || { fin: '', sit: '' }; S.fm.nv = t.dataset.rdNv; window.PAINEL_IR('imoveis'); });
 function rdPizzaAgenc() {
   const todos = Object.entries(S.meus || {}).map(([id, m]) => ({ id, ...m, _dag: ultimoAgenc(id).dias }));
   const h = pizzaAgenc(todos, null); if (!h) return '';
@@ -5833,7 +5874,7 @@ function vInicioRD() {
       <div class="rd-acoes"><button class="b p" type="button" data-conversa="">${rdIc('balao')}Registrar conversa</button><button class="b" type="button" data-voz="" aria-label="Registrar por voz: como funciona">${rdIc('microfone')}Por voz</button><button class="b rd-ico" type="button" data-tela="inicio" aria-label="Personalizar o Início" title="Personalizar o Início">${rdIc('blocos')}</button></div></div>
     <div class="rd-grade">
       <div class="rd-col1">${rdPendencias()}${fila}${metas ? `<section class="rd-metas rd-metas2">${metas}</section>` : ''}</div>
-      <div class="rd-col2">${numeros}${rdPizzaAgenc()}${rdAgendaSemana()}</div>
+      <div class="rd-col2">${numeros}${rdPizzaAgenc()}${rdPizzaNivel()}${rdAgendaSemana()}</div>
     </div>
     <section class="rd-prazos" style="margin-top:16px">${painelPrazos()}</section>
     <p class="status">Dados atualizados em ${dt(S.info.atualizado_em)}.</p></section>`;   // tarefas-prazos: Prazos da Vivere no fim do Início
