@@ -1,4 +1,4 @@
-/* trocas-20261203-cadastro-empreendimento */ /* painel.js do modelo dos painéis (base e61d91aa68350727), com 2 trocas para o app: mapa hospedado aqui e A CAPTAR do app. Montado por montar_painel_app.py. */ /* trocas-bloco6-regioes */ /* trocas-bloco5b-restaurar */ /* trocas-bloco5-textos */ /* trocas-bloco4-crm */ /* trocas-bloco3-fatiaB */ /* trocas-bloco3-form */ /* trocas-inicio-pendencias */ /* trocas-inicio-espaco */ /* trocas-proximidades */ /* trocas-tour-perto */ /* trocas-roteiro-mapa */ /* trocas-mapa-3d */ /* trocas-prazos-menu */ /* trocas-abas-dentro */ /* trocas-visoes-todos */ /* trocas-meus-cel */ /* trocas-paginacao-meus */ /* trocas-redesenho-f1 */ /* trocas-carregamento-f1d */ /* trocas-carregamento-f1c */ /* trocas-medir */ /* trocas-carregamento-f1 */ /* trocas-gestor-ao-vivo */ /* trocas-4b2 */ /* trocas-f3b-placa-lazer */ /* trocas-p3b-placa-lazer */ /* trocas-pizza-agenc */ /* trocas-leads-todos-primeiro */ /* trocas-sol-detalhe */ /* trocas-leads-arquivados */ /* trocas-perfil-confirmar */ /* trocas-followup-app */ /* trocas-usabilidade-f1 */ /* trocas-usabilidade-f2 */ /* trocas-usabilidade-f3 */
+/* trocas-20261203-cadastro-empreendimento */ /* painel.js do modelo dos painéis (base e61d91aa68350727), com 2 trocas para o app: mapa hospedado aqui e A CAPTAR do app. Montado por montar_painel_app.py. */ /* trocas-bloco6-regioes */ /* trocas-bloco5b-restaurar */ /* trocas-bloco5-textos */ /* trocas-bloco4-crm */ /* trocas-bloco3-fatiaB */ /* trocas-bloco3-form */ /* trocas-inicio-pendencias */ /* trocas-inicio-espaco */ /* trocas-proximidades */ /* trocas-tour-perto */ /* trocas-roteiro-mapa */ /* trocas-mapa-3d */ /* trocas-prazos-menu */ /* trocas-abas-dentro */ /* trocas-visoes-todos */ /* trocas-meus-cel */ /* trocas-paginacao-meus */ /* trocas-redesenho-f1 */ /* trocas-carregamento-f1d */ /* trocas-carregamento-f1c */ /* trocas-medir */ /* trocas-carregamento-f1 */ /* trocas-gestor-ao-vivo */ /* trocas-4b2 */ /* trocas-f3b-placa-lazer */ /* trocas-p3b-placa-lazer */ /* trocas-pizza-agenc */ /* trocas-leads-todos-primeiro */ /* trocas-sol-detalhe */ /* trocas-leads-arquivados */ /* trocas-perfil-confirmar */ /* trocas-followup-app */ /* trocas-usabilidade-f1 */ /* trocas-usabilidade-f2 */ /* trocas-usabilidade-f3 */ /* trocas-agenc-60d */
 /* MODELO DO PAINEL DO CORRETOR · painel.js — os 5 blocos <script> do painel, na ordem original.
    Cada bloco roda isolado: um erro num bloco nao impede os seguintes (como em scripts separados). */
 
@@ -3157,6 +3157,7 @@ function vImoveis() {
   const fins = [...new Set(todos.map((m) => m.fin).filter(Boolean))];
   let h = `<section class="sec"><div class="linha" style="justify-content:space-between"><h2>Meus imóveis agenciados</h2><button class="b p" type="button" id="novoImovel">+ Cadastrar imóvel</button></div>
   ${pizzaAgenc(todos, fm.fx)}
+  ${regrasAgencHTML(false)}
   <div class="chips" role="group" aria-label="Filtrar"><button type="button" data-fm="sit|" aria-pressed="${!fm.sit}">Todos (${todos.length})</button><button type="button" data-fm="sit|ativo" aria-pressed="${fm.sit === 'ativo'}">Ativos no site (${todos.filter((m) => m.ativo).length})</button><button type="button" data-fm="sit|inativo" aria-pressed="${fm.sit === 'inativo'}">Inativos (${todos.filter((m) => !m.ativo).length})</button>${fins.length > 1 ? fins.map((f) => `<button type="button" data-fm="fin|${esc(f)}" aria-pressed="${fm.fin === f}">${esc(f)}</button>`).join('') : ''}</div>
   <div class="chips" role="group" aria-label="Ordenar"><span class="mut peq" style="align-self:center">Ordenar por</span>${cols.map(([k, l]) => `<button type="button" data-ordm="${k}" aria-pressed="${st.c === k}">${l}${st.c === k ? (st.d > 0 ? ' ▲' : ' ▼') : ' ↕'}</button>`).join('')}</div>
   <p class="mut peq" style="margin:0">${M.length} de ${todos.length} imóve${todos.length === 1 ? 'l' : 'is'}</p>`; /* trocas-premium-f7 */
@@ -3886,22 +3887,39 @@ async function decidir(id, status) {
 }
 
 // ---------- Prazos da Vivere ----------
-const PRAZOS_PADRAO = { primeiro_contato_h: 1, info_cliente_dias: 1, proposta_retorno_dias: 3, lead_parado_dias: 7, recontato_dias: 15, agenc_aviso_dias: 20, agenc_limite_dias: 30, agenc_inicio: '2026-10-25' };
+const PRAZOS_PADRAO = { primeiro_contato_h: 1, info_cliente_dias: 1, proposta_retorno_dias: 3, lead_parado_dias: 7, recontato_dias: 15, agenc_aviso_dias: 30, agenc_limite_dias: 60, agenc_inicio: '2026-10-25' };
 const PRAZOS_ROT = [
   ['primeiro_contato_h', 'Primeiro contato com lead novo', 'horas'],
   ['info_cliente_dias', 'Enviar informações pedidas pelo cliente', 'dias'],
   ['proposta_retorno_dias', 'Retorno em proposta ou negociação', 'dias'],
   ['lead_parado_dias', 'Lead em aberto sem nenhum registro', 'dias'],
   ['recontato_dias', 'Recontato de todos os leads (inclusive fechados)', 'dias'],
-  ['agenc_aviso_dias', 'Agenciamento sem atualização: aviso', 'dias'],
-  ['agenc_limite_dias', 'Agenciamento sem atualização: prazo final (divisão 50/50 com a Vivere)', 'dias'],
+  ['agenc_aviso_dias', 'Agenciamento sem atualização: aviso (falta atualizar)', 'dias'],
+  ['agenc_limite_dias', 'Agenciamento sem atualização: anúncio considerado desatualizado', 'dias'],
 ];
 const PZ = () => ({ ...PRAZOS_PADRAO, ...(S.prazos || {}) });
 const somaDias = (iso, n) => { const d = new Date(iso.slice(0, 10) + 'T12:00'); d.setDate(d.getDate() + Number(n || 0)); return d.toISOString().slice(0, 10); };
+// trocas-agenc-60d (03/12/2026): regras do agenciamento (reunião de 23/11/2026, vigência dez/2026) — texto para o corretor
+function regrasAgencHTML(aberto) {
+  const p = PZ();
+  return `<details class="painel" style="margin-top:10px"${aberto ? ' open' : ''}><summary><b>Regras do agenciamento</b> <span class="mut peq">(a partir de dez/2026)</span></summary>
+    <table style="margin-top:8px;width:100%;border-collapse:collapse"><tr><th style="text-align:left">Nível</th><th style="text-align:left">O que precisa ter</th><th class="n">Ganho</th></tr>
+      <tr><td><b>Base</b></td><td>Agenciamento normal</td><td class="n"><b>10%</b></td></tr>
+      <tr><td><b>Bem feito</b></td><td>Placa da Vivere no imóvel + fotos boas do imóvel + fotos do condomínio</td><td class="n"><b>15%</b></td></tr>
+      <tr><td><b>Bem feito com exclusividade</b></td><td>Tudo do “bem feito” + autorização com exclusividade assinada pelo proprietário</td><td class="n"><b>20%</b></td></tr></table>
+    <ul class="peq" style="margin:8px 0 0;padding-left:18px;display:grid;gap:3px">
+      <li>O ganho é a parte do agenciador na comissão e vale a situação do imóvel no dia do fechamento do negócio.</li>
+      <li>Fotos boas: a Vivian e a diretoria avaliam pelo padrão de qualidade das fotos do site; na dúvida, a diretoria decide.</li>
+      <li>Atualize cada agenciamento (conversa com o proprietário, visita, fotos, valor) pelo app, pelo CRM ou pela Vivian: cada registro zera a contagem.</li>
+      <li>Gráfico da atualização: <b>até 30 dias</b> atualizado · <b>31 a ${p.agenc_limite_dias} dias</b> falta atualizar · <b>mais de ${p.agenc_limite_dias} dias</b> o anúncio é considerado <b>desatualizado</b>.</li>
+      <li>Imóveis bem precificados e com pouca concorrência recebem investimento da Vivere em divulgação, e os clientes desses imóveis vão para o agenciador. No site novo, cada imóvel mostra o contato do agenciador, e a diretoria acompanha a qualidade do atendimento.</li>
+    </ul></details>`;
+}
 function painelPrazos() {
   const p = PZ();
   return `<div class="painel"><h2>Prazos da Vivere</h2>
     <div class="fatos" style="margin-top:10px">${PRAZOS_ROT.map(([k, l, u]) => `<div><span>${esc(l)}</span>${S.ehDono ? `<input id="pz_${k}" type="number" min="0" inputmode="numeric" value="${esc(p[k])}" style="max-width:110px" aria-label="${esc(l)} (${u})"> <span class="mut peq">${u}</span>` : `<b>${esc(p[k])} ${u}</b>`}</div>`).join('')}</div>
+    ${regrasAgencHTML(true)}
     ${blocoAutoTarefas()}
     ${blocoParadoEtapas(p)}
     ${S.ehDono ? '<div class="linha" style="margin-top:10px"><button class="b p" type="button" id="salvarPrazos">Salvar prazos</button><span class="mut peq">Valem para os avisos de todos os corretores deste painel.</span></div>' : '<p class="status" style="margin:8px 0 0">Os avisos do painel seguem estes prazos. A contagem dos agenciamentos começa em ' + dt(p.agenc_inicio) + '.</p>'}</div>`;
@@ -3952,7 +3970,7 @@ async function salvarPrazos() {
   await gravar(() => db.doc('controle/prazos').set(novo), 'Prazos salvos.');
 }
 
-// ---------- Agenciamento: últimas atualizações e prazo de 30 dias ----------
+// ---------- Agenciamento: últimas atualizações; aviso no 30º dia, desatualizado no 60º (trocas-agenc-60d, 03/12/2026: sem divisão 50/50) ----------
 const TIPOS_AGENC = ['Conversa com o proprietário', 'Visita ao imóvel', 'Fotos novas', 'Ajuste de valor', 'Proposta recebida', 'Atualização do anúncio', 'Outro'];
 function eventosDe(imovelId) { return Object.values(S.eventos).filter((e) => e.imovel_id === imovelId).sort((a, b) => String(b.em).localeCompare(String(a.em))); }
 function ultimoAgenc(imovelId) {
@@ -3965,7 +3983,7 @@ function ultimoAgenc(imovelId) {
 function seloAgenc(imovelId) {
   const p = PZ(), u = ultimoAgenc(imovelId);
   const cls = u.dias >= p.agenc_limite_dias ? 'alta' : u.dias >= p.agenc_aviso_dias ? 'media' : 'ok';
-  if (u.dias >= p.agenc_limite_dias) return `<span class="pill alta" title="Último registro em ${dt(u.em)}">Agenciamento dividido 50/50 com a Vivere (${u.dias} dias sem atualização)</span>`;
+  if (u.dias >= p.agenc_limite_dias) return `<span class="pill alta" title="Último registro em ${dt(u.em)}">Anúncio desatualizado (${u.dias} dias sem atualização)</span>`;
   return `<span class="pill ${cls}" title="Último registro em ${dt(u.em)}">Agenciamento: ${u.dias} dia${u.dias === 1 ? '' : 's'} sem atualização</span>`;
 }
 function avisosAgenc() {
@@ -3973,8 +3991,8 @@ function avisosAgenc() {
   for (const [id, m] of Object.entries(S.meus)) {
     if (!m.ativo) continue;
     const u = ultimoAgenc(id);
-    if (u.dias >= p.agenc_limite_dias) out.push({ p: 'alta', t: 'Agenciamento dividido 50/50 com a Vivere', o: `${m.ref}: ${u.dias} dias sem atualização (prazo de ${p.agenc_limite_dias})`, imv: id, nome: m.ref });
-    else if (u.dias >= p.agenc_aviso_dias) out.push({ p: 'media', t: 'Atualizar agenciamento', o: `${m.ref}: faltam ${p.agenc_limite_dias - u.dias} dias; no ${p.agenc_limite_dias}º dia sem atualização o agenciamento passa a ser dividido 50/50 com a Vivere`, imv: id, nome: m.ref });
+    if (u.dias >= p.agenc_limite_dias) out.push({ p: 'alta', t: 'Anúncio desatualizado', o: `${m.ref}: ${u.dias} dias sem atualização (a partir de ${p.agenc_limite_dias} dias o anúncio é considerado desatualizado)`, imv: id, nome: m.ref });
+    else if (u.dias >= p.agenc_aviso_dias) out.push({ p: 'media', t: 'Atualizar agenciamento', o: `${m.ref}: faltam ${p.agenc_limite_dias - u.dias} dias; no ${p.agenc_limite_dias}º dia sem atualização o anúncio passa a ser considerado desatualizado`, imv: id, nome: m.ref });
   }
   return out;
 }
@@ -4366,7 +4384,7 @@ function gavetaVoz() {
       <ul class="peq" style="margin:0;padding-left:18px;display:grid;gap:4px">
         <li><b>Registrar conversa:</b> toque em <b>🎤 Ditar</b> (no computador) ou no 🎤 do teclado do celular e conte o contato com o cliente; também dá para colar a conversa do WhatsApp ou anexar a conversa exportada. A IA organiza etapa, próxima ação, data e perfil, e você confere antes de salvar.</li>
         <li><b>Atalho em cada lead:</b> o botão <b>✦ Conversa</b> no Kanban e na Lista já abre o registro com o cliente escolhido.</li>
-        <li><b>Atualizar agenciamento:</b> fale o que combinou com o proprietário; conta para o prazo de 30 dias.</li>
+        <li><b>Atualizar agenciamento:</b> fale o que combinou com o proprietário; zera a contagem dos 60 dias.</li>
         <li><b>Cadastrar imóvel:</b> dite os campos e a descrição; fotos e documentos você anexa no próprio formulário.</li>
       </ul>
       <div class="linha"><button class="b p" type="button" data-conversa="">✦ Registrar conversa agora</button></div>
@@ -5782,7 +5800,7 @@ function vInicioRD() {
     const A = G[k] || [], T = k === 'hoje' ? tfs : [], n = A.length + T.length; if (!n) return '';
     const lim = 8, its = T.map(rdItemTarefa).concat(A.slice(0, Math.max(0, lim - T.length)).map(rdItemAviso)).join('');
     const resto = n - Math.min(n, lim);
-    const mais = k === 'agenc' ? `<p class="rd-nota">No ${PZ().agenc_limite_dias}º dia sem atualização, o agenciamento passa a ser dividido 50/50 com a Vivere.</p>` : '';
+    const mais = k === 'agenc' ? `<p class="rd-nota">A partir de ${PZ().agenc_limite_dias} dias sem atualização, o anúncio é considerado desatualizado.</p>` : '';
     const fim = resto > 0 ? `<p class="rd-nota">E mais ${resto}. <button class="copiar" type="button" data-aba="${k === 'agenc' ? 'oportunidades' : 'leads'}">Ver todos em ${k === 'agenc' ? 'Imóveis' : 'Leads'}</button></p>` : '';
     return `<details class="rd-g rd-g-${k}" data-rd-g="${k}"${(S.rdAbertos ? S.rdAbertos.has(k) : k === prim1) || qDe() ? ' open' : ''}><summary><span class="rd-g-n num">${n}</span><span class="rd-g-t"><b>${rot}</b><span>${sub}</span></span><span class="rd-g-seta" aria-hidden="true"></span></summary><div class="rd-g-c">${mais}${its}${fim}</div></details>`;
   };
