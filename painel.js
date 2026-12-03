@@ -2094,6 +2094,7 @@ const gCurto = (slug) => { const p = (S.G.paineis || {})[slug]; return (p && p.c
    (nome e último sobrenome, como em public.corretores), nunca o primeiro nome curto: "Fe" e as três Fernandas confundiam. */
 const gExib = (slug) => { if (!slug) return '—'; let n = String(gNome(slug) || slug).trim();
   if (n === slug) n = slug.split('-').map((w) => w ? w.charAt(0).toUpperCase() + w.slice(1) : w).join(' ');
+  if (/\S \be\b \S/.test(n.replace(/\(.*?\)/, ''))) return n.trim();   // 03/12/2026 (Cleiton): painel de dupla ("Thaymison e Fernanda Crissie") aparece com os dois nomes, inteiro
   const par = (n.match(/\(.*?\)/) || [''])[0], t = n.replace(par, '').split(/\s+/).filter(Boolean);
   const cu = String(((S.G.paineis || {})[slug] || {}).curto || ''), dupla = / e /.test(cu) ? cu.split(' e ').slice(1).join(' e ') : '';   // dupla (ex.: "Fe e Thaymison")
   return (t.length > 2 ? t[0] + ' ' + t[t.length - 1] : t.join(' ')) + (dupla ? ' e ' + dupla : '') + (par ? ' ' + par : ''); };
