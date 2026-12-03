@@ -6,10 +6,10 @@
    window.MINHAFOTO.tela(raiz, ctx) — ctx = { sb, esc, toast, titulo } */
 (function () {
   'use strict';
-  var VERSAO = 'minhafoto 2026-11-30.1';
+  var VERSAO = 'minhafoto 2026-12-02.1'; // .12-02.1: ajustar o enquadramento da foto atual (sem nova foto) e o gestor escolhe de quem é a foto (equipe_foto_ler/gravar)
   var LADO = 600, BALDE = 'equipe-fotos';
   var escP = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var S = { raiz: null, ctx: null, eu: null, previa: null, blob: null, ocupado: '', msg: '', erro: '', zoom: 1, dx: 0, dy: 0, img: null };
+  var S = { alvo: '', lista: null, raiz: null, ctx: null, eu: null, previa: null, blob: null, ocupado: '', msg: '', erro: '', zoom: 1, dx: 0, dy: 0, img: null };
   var MOTIVO = { sem_cadastro: 'O seu login não está ligado a um cadastro de corretor. Fale com a diretoria.', caminho_invalido: 'O arquivo foi para uma pasta errada. Tente de novo.', arquivo_nao_encontrado: 'O envio da foto não terminou. Tente de novo.' };
 
   function estilo() {
@@ -26,9 +26,21 @@
   }
 
   async function carregar() {
-    var r = await S.ctx.sb.rpc('minha_foto');
+    var r = S.alvo ? await S.ctx.sb.rpc('equipe_foto_ler', { p_alvo: S.alvo }) : await S.ctx.sb.rpc('minha_foto');
     if (r.error) throw new Error(r.error.message || 'o banco recusou');
     S.eu = r.data || {};
+    if (S.lista === null) {  // gestor: lista da equipe para escolher de quem é a foto (outros recebem null)
+      try { var g = await S.ctx.sb.rpc('equipe_fotos_gestor'); S.lista = (!g.error && Array.isArray(g.data)) ? g.data : false; } catch (e) { S.lista = false; }
+    }
+  }
+  // ajustar o enquadramento da foto que já está no site, sem escolher outra (02/12/2026)
+  function ajustarAtual() {
+    var u = S.eu && S.eu.url; if (!u) return;
+    S.erro = ''; S.msg = '';
+    var img = new Image(); img.crossOrigin = 'anonymous';
+    img.onload = function () { S.img = img; S.zoom = 1; S.dx = 0; S.dy = 0; desenhar(); atualizarPrevia(); };
+    img.onerror = function () { S.erro = 'Não deu para abrir a foto atual. Escolha o arquivo de novo.'; desenhar(); };
+    img.src = u + (u.indexOf('?') < 0 ? '?' : '&') + 'ajuste=' + Date.now();
   }
 
   // corta em quadrado (centro + zoom + deslocamento) e reduz para LADO × LADO
@@ -70,11 +82,11 @@
       var caminho = id + '/' + Date.now() + '.jpg';
       var up = await S.ctx.sb.storage.from(BALDE).upload(caminho, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' });
       if (up.error) throw new Error(up.error.message || 'o envio falhou');
-      var r = await S.ctx.sb.rpc('minha_foto_gravar', { p_caminho: caminho });
+      var r = S.alvo ? await S.ctx.sb.rpc('equipe_foto_gravar', { p_caminho: caminho, p_alvo: S.alvo }) : await S.ctx.sb.rpc('minha_foto_gravar', { p_caminho: caminho });
       if (r.error) throw new Error(r.error.message || 'o banco recusou');
       if (!r.data || !r.data.ok) { try { await S.ctx.sb.storage.from(BALDE).remove([caminho]); } catch (e) { } throw new Error(MOTIVO[r.data && r.data.motivo] || 'não gravou'); }
       if (r.data.antigo) { try { await S.ctx.sb.storage.from(BALDE).remove([r.data.antigo]); } catch (e) { } }
-      S.img = null; S.previa = null; S.msg = 'Foto salva. Ela aparece nos seus anúncios e na página Sobre do site em até 10 minutos.';
+      S.img = null; S.previa = null; S.msg = 'Foto salva. Ela aparece nos anúncios e na página Sobre do site em até 10 minutos.';
       if (S.ctx.toast) S.ctx.toast('Foto salva.');
       await carregar();
     } catch (e) { S.erro = 'Não deu certo: ' + (e && e.message || e); }
@@ -107,7 +119,9 @@
         '<div class="linha-acoes" style="margin-top:12px"><button class="btn pri" type="button" data-mf-salvar' + dis + '>' + (S.ocupado === 'salvar' ? 'Salvando…' : 'Salvar no site') + '</button>' +
         '<button class="btn" type="button" data-mf-cancelar' + dis + '>Cancelar</button></div></div></div>'
       : '';
-    raiz.innerHTML = '<div class="form cartao minhafoto"><h2>Minha foto</h2>' +
+    var escolha = S.lista ? '<label class="s" style="display:grid;gap:4px;max-width:340px;margin:0 0 12px">De quem é a foto (gestor)<select data-mf-alvo' + dis + '><option value="">A minha</option>' +
+      S.lista.map(function (c) { return '<option value="' + esc(c.id) + '"' + (S.alvo === c.id ? ' selected' : '') + '>' + esc(c.nome) + (c.url ? '' : ' · sem foto') + '</option>'; }).join('') + '</select></label>' : '';
+    raiz.innerHTML = '<div class="form cartao minhafoto"><h2>' + (S.alvo ? 'Foto de ' + esc(nome) : 'Minha foto') + '</h2>' + escolha +
       '<p class="s" style="margin:0 0 12px">Esta foto aparece nos seus anúncios no site da Vivere, junto do seu nome, e na página Sobre.</p>' +
       '<div class="mf-grade"><div>' + atual + '</div><div><b>Dicas para uma boa foto</b><ul class="mf-dicas s">' +
       '<li>Rosto e ombros, de frente, sorrindo.</li><li>Luz natural, de dia, sem sombra no rosto.</li>' +
@@ -119,10 +133,17 @@
       editor +
       (S.img ? '' : '<div class="linha-acoes mf-arquivo"><label class="btn pri" style="cursor:pointer">' + (eu.url ? 'Trocar a foto' : 'Escolher a foto') +
         '<input type="file" accept="image/*" data-mf-arquivo hidden' + dis + '></label>' +
-        (eu.url ? '<button class="btn" type="button" data-mf-remover' + dis + '>' + (S.ocupado === 'remover' ? 'Removendo…' : 'Remover a foto') + '</button>' : '') + '</div>') +
+        (eu.url ? '<button class="btn" type="button" data-mf-ajustar' + dis + '>Ajustar o enquadramento</button>' : '') +
+        (eu.url && !S.alvo ? '<button class="btn" type="button" data-mf-remover' + dis + '>' + (S.ocupado === 'remover' ? 'Removendo…' : 'Remover a foto') + '</button>' : '') + '</div>') +
       '<p class="s" style="margin-top:16px">' + VERSAO + '</p></div>';
     var arq = raiz.querySelector('[data-mf-arquivo]'); if (arq) arq.onchange = function () { lerArquivo(arq.files && arq.files[0]); };
     var rm = raiz.querySelector('[data-mf-remover]'); if (rm) rm.onclick = remover;
+    var aj = raiz.querySelector('[data-mf-ajustar]'); if (aj) aj.onclick = ajustarAtual;
+    var al = raiz.querySelector('[data-mf-alvo]'); if (al) al.onchange = async function () {
+      S.alvo = al.value; S.img = null; S.previa = null; S.msg = ''; S.erro = '';
+      try { await carregar(); } catch (e) { S.erro = 'Não deu para abrir: ' + (e && e.message || e); }
+      desenhar();
+    };
     var sv = raiz.querySelector('[data-mf-salvar]'); if (sv) sv.onclick = salvar;
     var ca = raiz.querySelector('[data-mf-cancelar]'); if (ca) ca.onclick = function () { S.img = null; S.previa = null; desenhar(); };
     [['data-mf-zoom', 'zoom'], ['data-mf-dx', 'dx'], ['data-mf-dy', 'dy']].forEach(function (p) {
