@@ -1,4 +1,4 @@
-/* painel.js do modelo dos painéis (base e61d91aa68350727), com 2 trocas para o app: mapa hospedado aqui e A CAPTAR do app. Montado por montar_painel_app.py. */ /* trocas-bloco6-regioes */ /* trocas-bloco5b-restaurar */ /* trocas-bloco5-textos */ /* trocas-bloco4-crm */ /* trocas-bloco3-fatiaB */ /* trocas-bloco3-form */ /* trocas-inicio-pendencias */ /* trocas-inicio-espaco */ /* trocas-proximidades */ /* trocas-tour-perto */ /* trocas-roteiro-mapa */ /* trocas-mapa-3d */ /* trocas-prazos-menu */ /* trocas-abas-dentro */ /* trocas-visoes-todos */ /* trocas-meus-cel */ /* trocas-paginacao-meus */ /* trocas-redesenho-f1 */ /* trocas-carregamento-f1d */ /* trocas-carregamento-f1c */ /* trocas-medir */ /* trocas-carregamento-f1 */ /* trocas-gestor-ao-vivo */ /* trocas-4b2 */ /* trocas-f3b-placa-lazer */ /* trocas-p3b-placa-lazer */ /* trocas-pizza-agenc */ /* trocas-leads-todos-primeiro */ /* trocas-sol-detalhe */ /* trocas-leads-arquivados */ /* trocas-perfil-confirmar */ /* trocas-followup-app */ /* trocas-usabilidade-f1 */ /* trocas-usabilidade-f2 */ /* trocas-usabilidade-f3 */
+/* trocas-20261203-cadastro-empreendimento */ /* painel.js do modelo dos painéis (base e61d91aa68350727), com 2 trocas para o app: mapa hospedado aqui e A CAPTAR do app. Montado por montar_painel_app.py. */ /* trocas-bloco6-regioes */ /* trocas-bloco5b-restaurar */ /* trocas-bloco5-textos */ /* trocas-bloco4-crm */ /* trocas-bloco3-fatiaB */ /* trocas-bloco3-form */ /* trocas-inicio-pendencias */ /* trocas-inicio-espaco */ /* trocas-proximidades */ /* trocas-tour-perto */ /* trocas-roteiro-mapa */ /* trocas-mapa-3d */ /* trocas-prazos-menu */ /* trocas-abas-dentro */ /* trocas-visoes-todos */ /* trocas-meus-cel */ /* trocas-paginacao-meus */ /* trocas-redesenho-f1 */ /* trocas-carregamento-f1d */ /* trocas-carregamento-f1c */ /* trocas-medir */ /* trocas-carregamento-f1 */ /* trocas-gestor-ao-vivo */ /* trocas-4b2 */ /* trocas-f3b-placa-lazer */ /* trocas-p3b-placa-lazer */ /* trocas-pizza-agenc */ /* trocas-leads-todos-primeiro */ /* trocas-sol-detalhe */ /* trocas-leads-arquivados */ /* trocas-perfil-confirmar */ /* trocas-followup-app */ /* trocas-usabilidade-f1 */ /* trocas-usabilidade-f2 */ /* trocas-usabilidade-f3 */
 /* MODELO DO PAINEL DO CORRETOR · painel.js — os 5 blocos <script> do painel, na ordem original.
    Cada bloco roda isolado: um erro num bloco nao impede os seguintes (como em scripts separados). */
 
@@ -3467,7 +3467,10 @@ const SECOES = [
     { k: 'complemento', l: 'Unidade, bloco ou casa', obr: (d) => /Apartamento|Cobertura|Sala|condomínio|Geminado/.test(d.tipo || '') },
     { k: 'bairro', l: 'Bairro', obr: 1 },
     { k: 'cidade', l: 'Cidade', obr: 1, ph: 'Florianópolis' },
-    { k: 'condominio_nome', l: 'Nome do condomínio ou empreendimento', obr: (d) => /Apartamento|Cobertura|condomínio|Sala/.test(d.tipo || '') },
+    { k: 'condominio_nome', l: 'Nome do condomínio, loteamento ou edifício', obr: (d) => /Apartamento|Cobertura|condomínio|Sala/.test(d.tipo || '') },
+    // 2026-12-03 (Cleiton, caso NV-025: Bali Eco Residence, da EcoBuilding, dentro do Loteamento Pamplona): o empreendimento de casas
+    // que fica DENTRO de um loteamento ou condomínio vai aqui; no site ele é o nome do empreendimento e o loteamento vai junto do endereço
+    { k: 'empreendimento', l: 'Empreendimento das casas, quando fica dentro de um loteamento ou condomínio (ex.: Bali Eco Residence)' },
   ]],
   ['Características', [
     { k: 'dorm', l: 'Dormitórios', t: 'number', obr: naoTerreno },
@@ -3509,13 +3512,14 @@ const SECOES = [
     { k: 'onus', l: 'Ônus, dívidas ou restrições conhecidas', t: 'area', w: 1 },
   ]],
   ['Placa e áreas de lazer', [
-    { k: 'placa', l: 'Placa da Vivere no imóvel', t: 'sel', obr: 1, op: ['Sim, já colocada', 'Ainda não', 'Não é permitido'] },
+    // 2026-12-03 (Cleiton): placa e exclusividade em branco = não tem; não são cobradas nem contam como faltantes
+    { k: 'placa', l: 'Placa da Vivere no imóvel', t: 'sel', op: ['Sim, já colocada', 'Ainda não', 'Não é permitido'] },
     { k: 'placa_data', l: 'Data em que a placa foi colocada', t: 'date', obr: temPlaca, se: temPlaca },
     { k: 'placa_motivo', l: 'Por que não pode ter placa', t: 'sel', obr: semPlaca, se: semPlaca, op: ['Proprietário não autoriza', 'Condomínio não permite', 'Outro motivo (explique nas observações)'] },
     { k: 'lazer', l: 'Condomínio, prédio ou loteamento com área de lazer', t: 'sel', obr: 1, op: ['Sim, tem área de lazer', 'Não tem área de lazer', 'Não é condomínio, prédio nem loteamento'] },
   ]],
   ['Agenciamento e visitas', [
-    { k: 'exclusivo', l: 'Exclusividade', t: 'sel', obr: 1, op: ['Sim', 'Não'] },
+    { k: 'exclusivo', l: 'Exclusividade (em branco = não)', t: 'sel', op: ['Sim', 'Não'] },
     { k: 'prazo_dias', l: 'Prazo da autorização (dias)', t: 'number', obr: (d) => d.exclusivo === 'Sim' },
     { k: 'comissao', l: 'Comissão acordada', obr: 1, ph: 'Venda: 6% · Locação: adm. 10% + 1 aluguel' },
     { k: 'chaves', l: 'Onde estão as chaves' },
