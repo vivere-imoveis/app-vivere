@@ -6,7 +6,7 @@
    window.MINHAFOTO.tela(raiz, ctx) — ctx = { sb, esc, toast, titulo } */
 (function () {
   'use strict';
-  var VERSAO = 'minhafoto 2026-12-02.2'; // .2: cartão mais largo e dicas sem espremer (bug visual no painel do gestor) · // .12-02.1: ajustar o enquadramento da foto atual (sem nova foto) e o gestor escolhe de quem é a foto (equipe_foto_ler/gravar)
+  var VERSAO = 'minhafoto 2026-12-03.1'; // .3: o cartão sai da grade genérica do .form (repeat auto-fit 150px), que espalhava título, seletor, texto e foto em colunas e jogava as dicas para fora no notebook · // .2: cartão mais largo e dicas sem espremer (bug visual no painel do gestor) · // .12-02.1: ajustar o enquadramento da foto atual (sem nova foto) e o gestor escolhe de quem é a foto (equipe_foto_ler/gravar)
   var LADO = 600, BALDE = 'equipe-fotos';
   var escP = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var S = { alvo: '', lista: null, raiz: null, ctx: null, eu: null, previa: null, blob: null, ocupado: '', msg: '', erro: '', zoom: 1, dx: 0, dy: 0, img: null };
@@ -15,7 +15,7 @@
   function estilo() {
     if (document.getElementById('css-minhafoto')) return;
     var st = document.createElement('style'); st.id = 'css-minhafoto';
-    st.textContent = '.form.minhafoto{max-width:760px;width:100%}' /* 02/12/2026: cartão mais largo, as dicas não espremem */
+    st.textContent = '.form.minhafoto{display:block;max-width:760px;width:100%}.form.minhafoto>h2{margin-bottom:12px}' /* 02/12/2026: cartão mais largo, as dicas não espremem */
       + '.mf-grade{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start}.mf-grade>div{min-width:0}.mf-dicas,.minhafoto p{text-align:left;hyphens:none;overflow-wrap:normal}'
       + '.mf-foto{width:200px;height:200px;border-radius:50%;object-fit:cover;display:block;border:1px solid var(--line);background:var(--panel)}'
       + '.mf-sem{width:200px;height:200px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 64px/1 var(--body,inherit);color:var(--muted);border:1px dashed var(--line)}'
