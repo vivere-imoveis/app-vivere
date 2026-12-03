@@ -6,7 +6,7 @@
    window.MINHAFOTO.tela(raiz, ctx) — ctx = { sb, esc, toast, titulo } */
 (function () {
   'use strict';
-  var VERSAO = 'minhafoto 2026-12-02.1'; // .12-02.1: ajustar o enquadramento da foto atual (sem nova foto) e o gestor escolhe de quem é a foto (equipe_foto_ler/gravar)
+  var VERSAO = 'minhafoto 2026-12-02.2'; // .2: cartão mais largo e dicas sem espremer (bug visual no painel do gestor) · // .12-02.1: ajustar o enquadramento da foto atual (sem nova foto) e o gestor escolhe de quem é a foto (equipe_foto_ler/gravar)
   var LADO = 600, BALDE = 'equipe-fotos';
   var escP = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var S = { alvo: '', lista: null, raiz: null, ctx: null, eu: null, previa: null, blob: null, ocupado: '', msg: '', erro: '', zoom: 1, dx: 0, dy: 0, img: null };
@@ -15,13 +15,14 @@
   function estilo() {
     if (document.getElementById('css-minhafoto')) return;
     var st = document.createElement('style'); st.id = 'css-minhafoto';
-    st.textContent = '.mf-grade{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:20px;align-items:start}'
+    st.textContent = '.form.minhafoto{max-width:760px;width:100%}' /* 02/12/2026: cartão mais largo, as dicas não espremem */
+      + '.mf-grade{display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start}.mf-grade>div{min-width:0}.mf-dicas,.minhafoto p{text-align:left;hyphens:none;overflow-wrap:normal}'
       + '.mf-foto{width:200px;height:200px;border-radius:50%;object-fit:cover;display:block;border:1px solid var(--line);background:var(--panel)}'
       + '.mf-sem{width:200px;height:200px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 64px/1 var(--body,inherit);color:var(--muted);border:1px dashed var(--line)}'
       + '.mf-dicas{margin:6px 0 0;padding-left:20px}.mf-dicas li{margin:3px 0}'
       + '.mf-ajuste{display:grid;gap:8px;margin-top:10px;max-width:320px}.mf-ajuste label{display:grid;gap:2px;font-size:13px}'
       + '.mf-arquivo{margin-top:12px}'
-      + '@media (max-width:599px){.mf-grade{grid-template-columns:1fr}.mf-foto,.mf-sem{width:160px;height:160px;margin:0 auto}.mf-sem{font-size:52px}}';
+      + '@media (max-width:599px){.mf-grade{grid-template-columns:1fr;justify-items:center}.mf-grade>div{width:100%}.mf-foto,.mf-sem{width:160px;height:160px;margin:0 auto}.mf-sem{font-size:52px}}';
     document.head.appendChild(st);
   }
 
