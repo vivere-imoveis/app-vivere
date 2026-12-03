@@ -19,7 +19,7 @@
     ['privativa', 'Área privativa (m²)', 'area'], ['total', 'Área total (m²)', 'area'], ['terreno', 'Terreno (m²)', 'area'],
     ['condominio', 'Condomínio (R$/mês)', 'money'], ['iptu', 'IPTU (R$/ano)', 'money'],
     ['edificio', 'Edifício / condomínio', 'text'], ['anoconstrucao', 'Ano de construção', 'int'], ['numeroandar', 'Andar', 'text'],
-    ['mobiliado', 'Mobiliado', 'simnao'], ['emcondominio', 'Em condomínio', 'simnao'],
+    ['mobiliado', 'Mobília (Sim, Semimobiliado ou Não; vazio = não sabemos)', 'mobilia'], ['emcondominio', 'Em condomínio', 'simnao'],
     ['cep', 'CEP', 'text'], ['logradouro', 'Rua', 'text'], ['numero', 'Número', 'text'], ['complemento', 'Complemento', 'text']];
   var SEO = [['seo_title', 'Título para o Google'], ['seo_description', 'Descrição para o Google']];
   var MOTIVO_AG = [['correcao', 'Correção do cadastro'], ['redistribuicao', 'Redistribuição'], ['heranca', 'Herança (corretor saiu)']];
@@ -463,7 +463,7 @@
     var campos = CAMPOS.map(function (f) {
       var v = c[f[0]] == null ? '' : String(c[f[0]]);
       var modo = f[2] === 'int' ? ' inputmode="numeric"' : f[2] === 'area' || f[2] === 'money' ? ' inputmode="decimal"' : '';
-      var lista = f[2] === 'simnao' ? ' list="gsSimNao"' : '';
+      var lista = f[2] === 'simnao' ? ' list="gsSimNao"' : f[2] === 'mobilia' ? ' list="gsMobilia"' : '';
       return '<label>' + f[1] + '<input data-gs-campo="' + f[0] + '" value="' + esc(v) + '"' + modo + lista + dis + '></label>';
     }).join('');
     main.innerHTML =
@@ -504,6 +504,7 @@
       // dados
       '<div class="cartao"><h3>Dados do anúncio</h3><div class="gs-campos">' + campos + '</div>' +
         '<datalist id="gsSimNao"><option value="Sim"><option value="Não"></datalist>' +
+        '<datalist id="gsMobilia"><option value="Sim"><option value="Semimobiliado"><option value="Não"></datalist>' +
         '<div class="gs-barra"><b style="font-size:14px">Descrição</b><button type="button" class="btn" data-gs-negrito title="Negrito (Ctrl+B)"' + dis + '><b>N</b> Negrito</button>' +
         '<span class="s">Enter abre um parágrafo novo.</span></div>' +
         '<div class="gs-desc" id="gsDesc" contenteditable="' + (G.ocupado ? 'false' : 'true') + '" role="textbox" aria-multiline="true" aria-label="Descrição do anúncio">' + limparHtml(c.descricao) + '</div>' +

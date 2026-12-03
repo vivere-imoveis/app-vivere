@@ -3079,7 +3079,8 @@ if (!document.getElementById('css-m2')) { const st = document.createElement('sty
 // ---------- Meus imóveis ----------
 const curtoBRL = (v) => v == null || v === '' ? '' : v >= 1e6 ? 'R$ ' + num(v / 1e6, 2) + ' mi' : v >= 1e3 ? 'R$ ' + num(v / 1e3, 0) + ' mil' : brl(v);
 function fatosCurtos(x) {
-  const f = [x.dorm ? `<span><b>${esc(x.dorm)}</b> dorm.${x.suites ? ` (${esc(x.suites)} suíte${x.suites > 1 ? 's' : ''})` : ''}</span>` : '', x.banh ? `<span><b>${esc(x.banh)}</b> banh.</span>` : '', x.vagas ? `<span><b>${esc(x.vagas)}</b> vaga${x.vagas > 1 ? 's' : ''}</span>` : '', x.area ? `<span><b>${num(x.area, 0)}</b> m²</span>` : '', x.area_total ? `<span>total ${num(x.area_total, 0)} m²</span>` : '', m2De(x) != null ? `<span><b>${m2Rot(x)}</b></span>` : ''].filter(Boolean);
+  const f = [x.dorm ? `<span><b>${esc(x.dorm)}</b> dorm.${x.suites ? ` (${esc(x.suites)} suíte${x.suites > 1 ? 's' : ''})` : ''}</span>` : '', x.banh ? `<span><b>${esc(x.banh)}</b> banh.</span>` : '', x.vagas ? `<span><b>${esc(x.vagas)}</b> vaga${x.vagas > 1 ? 's' : ''}</span>` : '', x.area ? `<span><b>${num(x.area, 0)}</b> m²</span>` : '', x.area_total ? `<span>total ${num(x.area_total, 0)} m²</span>` : '', m2De(x) != null ? `<span><b>${m2Rot(x)}</b></span>` : '',
+    x.mobilia ? `<span>${esc(x.mobilia)}</span>` : ''].filter(Boolean); // 03/12/2026: mobília só quando a Vivere sabe
   return f.join('');
 }
 function valoresCurtos(x) {
@@ -3087,6 +3088,7 @@ function valoresCurtos(x) {
 }
 function fatos(m) {
   const f = [['Valor', brl(m.valor)], ['Condomínio', brl(m.cond)], ['IPTU', brl(m.iptu)], ['Área privativa', m.area ? num(m.area, 2) + ' m²' : '—'], ['Área total', m.area_total ? num(m.area_total, 2) + ' m²' : '—'], ['Dormitórios', num(m.dorm)], ['Suítes', num(m.suites)], ['Banheiros', num(m.banh)], ['Vagas', num(m.vagas)], ['R$/m² (área privativa)', m2De(m) != null ? m2Rot(m) : '—']];
+  if (m.mobilia) f.push(['Mobília', esc(m.mobilia)]); // 03/12/2026: Mobiliado, Semimobiliado ou Sem mobília; vazio não aparece
   return `<div class="fatos">${f.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
 }
 // WhatsApp do proprietário (Nicolas, 26/10/2026): conversa em branco ou com a mensagem de atualização do agenciamento
