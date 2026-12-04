@@ -3232,7 +3232,16 @@ function faltaProp(pr) {
 function camposAlterar(m) {
   const v = (k) => k === 'situacao' ? (m.ativo ? 'Ativo' : 'Inativo') : (m[k] ?? '');
   return `<fieldset class="inteiro prop-alt"><legend>Dados do proprietário${faltaProp(m.proprietario).length ? ` · faltam: ${esc(faltaProp(m.proprietario).join(', '))}` : ''}</legend>${CAMPOS_PROP.map(([k, l, t]) => `<label class="c">${l}<input id="ap_${k}" type="${t}" ${t === 'tel' ? 'inputmode="tel"' : ''} autocomplete="off" value="${esc((m.proprietario || {})[k] || '')}"></label>`).join('')}</fieldset>
-      ${CAMPOS_ALT.map(([k, l, t]) => t === 'texto' ? `<label class="c inteiro">${l}<textarea id="a_${k}" rows="8">${esc(v(k))}</textarea></label><div class="inteiro linha"><button class="b" type="button" data-ia="a_descricao">${iaDesc() ? '✦ Reescrever a descrição com IA' : 'Pedir nova descrição à Vivere'}</button></div>` : t === 'sel' ? `<label class="c">${l}<select id="a_${k}">${['Ativo', 'Inativo'].map((o) => `<option ${o === v(k) ? 'selected' : ''}>${o}</option>`).join('')}</select></label>` : `<label class="c">${l}<input id="a_${k}" ${VLR_ALT.has(k) ? `${VLR} value="${esc(fmtVlr(v(k)))}"` : `type="number" step="any" inputmode="decimal" value="${esc(v(k))}"`}></label>`).join('')}`;
+      ${CAMPOS_ALT.map(([k, l, t]) => t === 'texto' ? `<label class="c inteiro">${l}<textarea id="a_${k}" rows="8">${esc(v(k))}</textarea></label><div class="inteiro linha"><button class="b" type="button" data-ia="a_descricao">${iaDesc() ? '✦ Reescrever a descrição com IA' : 'Pedir nova descrição à Vivere'}</button></div>` : t === 'sel' ? `<label class="c">${l}<select id="a_${k}">${['Ativo', 'Inativo'].map((o) => `<option ${o === v(k) ? 'selected' : ''}>${o}</option>`).join('')}</select></label>${m.ativo ? `<label class="c">Motivo da retirada (obrigatório se Inativo)<select id="a_motivo_ret"><option value="">—</option>${MOTIVOS_RET.map((o) => `<option>${o}</option>`).join('')}</select></label><label class="c">Detalhe do motivo<input id="a_motivo_det" autocomplete="off" placeholder="Vendido: por quem e por quanto"></label>` : ''}` : `<label class="c">${l}<input id="a_${k}" ${VLR_ALT.has(k) ? `${VLR} value="${esc(fmtVlr(v(k)))}"` : `type="number" step="any" inputmode="decimal" value="${esc(v(k))}"`}></label>`).join('')}`;
+}
+// RETIRADA-MOTIVO (04/12/2026, decisão do Cleiton, caso Hugo): tirar do site exige o motivo de cada imóvel; quem autoriza é o William
+const MOTIVOS_RET = ['Vendido', 'Alugado', 'Proprietário desistiu', 'Exclusividade com outra imobiliária', 'Sem contato com o proprietário', 'Outro'];
+function motivoRetirada(alt, err) {
+  if (!(alt.situacao && alt.situacao.para === 'Inativo')) return '';
+  const mot = val('a_motivo_ret'), det = val('a_motivo_det');
+  if (!mot) { err.textContent = 'Para tirar do site, escolha o motivo da retirada.'; return null; }
+  if ((mot === 'Vendido' || mot === 'Outro') && !det) { err.textContent = mot === 'Vendido' ? 'Vendido: informe por quem e por quanto no detalhe.' : 'Explique o motivo no detalhe.'; return null; }
+  return 'Motivo da retirada: ' + mot + (det ? ' (' + det + ')' : '') + '.';
 }
 // compara o formulário com o imóvel: { campo: {de, para} } (mesma regra do envio antigo)
 function lerAlteracoes(m) {
@@ -3435,10 +3444,11 @@ async function salvarCardImovel(form) {
   if (!m) return;
   const texto = val('agTexto'), tipo = val('agTipo'), alt = lerAlteracoes(m), nAlt = Object.keys(alt).length;
   if (!texto && !nAlt) { err.textContent = 'Escreva o resumo ou mude algum dado.'; return; }
+  const motRet = motivoRetirada(alt, err); if (motRet === null) return;
   const em = agora().slice(0, 16), resumoAlt = Object.entries(alt).map(([k, x]) => `${ROT_ALT[k] || k}: ${k === 'descricao' ? 'nova descrição' : fmtAlt(k, x.de) + ' → ' + fmtAlt(k, x.para)}`).join('; ');
   const textoEv = [texto, nAlt ? 'Pedido de alteração enviado à diretoria (' + resumoAlt + ').' : ''].filter(Boolean).join(' ');
   if (nAlt) {
-    const ok = await gravar(() => db.collection('solicitacoes').doc('s-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref, alteracoes: alt, obs: texto, status: 'pendente', criado_em: agora(), corretor: S.info.slug || '', origem: 'card' }), 'Enviado para aprovação.');
+    const ok = await gravar(() => db.collection('solicitacoes').doc('s-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref, alteracoes: alt, obs: [motRet, texto].filter(Boolean).join(' '), motivo_retirada: motRet || null, status: 'pendente', criado_em: agora(), corretor: S.info.slug || '', origem: 'card' }), 'Enviado para aprovação.');
     if (!ok) return;
   }
   const ok2 = await gravar(() => db.collection('eventos_agenciamento').doc('e-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref || '', tipo, texto: textoEv, em, corretor: S.info.slug || '', origem: 'painel' }), nAlt ? 'Atualização registrada e alteração enviada para aprovação (veja em Solicitações).' : 'Atualização registrada.');
@@ -5024,7 +5034,8 @@ async function enviarAlteracao(form) {
   const alt = lerAlteracoes(m);
   const obs = val('a_obs');
   if (!Object.keys(alt).length && !obs) { err.textContent = 'Nada mudou. Altere algum campo ou escreva uma observação.'; return; }
-  const ok = await gravar(() => db.collection('solicitacoes').doc('s-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref, alteracoes: alt, obs, status: 'pendente', criado_em: agora(), corretor: S.info.slug || '' }), 'Enviado para aprovação.');
+  const motRet = motivoRetirada(alt, err); if (motRet === null) return;
+  const ok = await gravar(() => db.collection('solicitacoes').doc('s-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref, alteracoes: alt, obs: [motRet, obs].filter(Boolean).join(' '), motivo_retirada: motRet || null, status: 'pendente', criado_em: agora(), corretor: S.info.slug || '' }), 'Enviado para aprovação.');
   if (ok) { fechar(); S.aba = 'solicitacoes'; try { sessionStorage.setItem('painel.aba', S.aba); } catch (e) {} render(); }
 }
 
