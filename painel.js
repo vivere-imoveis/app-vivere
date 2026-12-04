@@ -1,4 +1,4 @@
-/* trocas-20261203-cadastro-empreendimento */ /* painel.js do modelo dos painéis (base e61d91aa68350727), com 2 trocas para o app: mapa hospedado aqui e A CAPTAR do app. Montado por montar_painel_app.py. */ /* trocas-bloco6-regioes */ /* trocas-bloco5b-restaurar */ /* trocas-bloco5-textos */ /* trocas-bloco4-crm */ /* trocas-bloco3-fatiaB */ /* trocas-bloco3-form */ /* trocas-inicio-pendencias */ /* trocas-inicio-espaco */ /* trocas-proximidades */ /* trocas-tour-perto */ /* trocas-roteiro-mapa */ /* trocas-mapa-3d */ /* trocas-prazos-menu */ /* trocas-abas-dentro */ /* trocas-visoes-todos */ /* trocas-meus-cel */ /* trocas-paginacao-meus */ /* trocas-redesenho-f1 */ /* trocas-carregamento-f1d */ /* trocas-carregamento-f1c */ /* trocas-medir */ /* trocas-carregamento-f1 */ /* trocas-gestor-ao-vivo */ /* trocas-4b2 */ /* trocas-f3b-placa-lazer */ /* trocas-p3b-placa-lazer */ /* trocas-pizza-agenc */ /* trocas-leads-todos-primeiro */ /* trocas-sol-detalhe */ /* trocas-leads-arquivados */ /* trocas-perfil-confirmar */ /* trocas-followup-app */ /* trocas-usabilidade-f1 */ /* trocas-usabilidade-f2 */ /* trocas-usabilidade-f3 */ /* trocas-agenc-60d */ /* trocas-agenc-nivel */
+/* trocas-20261204-ver-so-leitura */ /* trocas-20261203-cadastro-empreendimento */ /* painel.js do modelo dos painéis (base e61d91aa68350727), com 2 trocas para o app: mapa hospedado aqui e A CAPTAR do app. Montado por montar_painel_app.py. */ /* trocas-bloco6-regioes */ /* trocas-bloco5b-restaurar */ /* trocas-bloco5-textos */ /* trocas-bloco4-crm */ /* trocas-bloco3-fatiaB */ /* trocas-bloco3-form */ /* trocas-inicio-pendencias */ /* trocas-inicio-espaco */ /* trocas-proximidades */ /* trocas-tour-perto */ /* trocas-roteiro-mapa */ /* trocas-mapa-3d */ /* trocas-prazos-menu */ /* trocas-abas-dentro */ /* trocas-visoes-todos */ /* trocas-meus-cel */ /* trocas-paginacao-meus */ /* trocas-redesenho-f1 */ /* trocas-carregamento-f1d */ /* trocas-carregamento-f1c */ /* trocas-medir */ /* trocas-carregamento-f1 */ /* trocas-gestor-ao-vivo */ /* trocas-4b2 */ /* trocas-f3b-placa-lazer */ /* trocas-p3b-placa-lazer */ /* trocas-pizza-agenc */ /* trocas-leads-todos-primeiro */ /* trocas-sol-detalhe */ /* trocas-leads-arquivados */ /* trocas-perfil-confirmar */ /* trocas-followup-app */ /* trocas-usabilidade-f1 */ /* trocas-usabilidade-f2 */ /* trocas-usabilidade-f3 */ /* trocas-agenc-60d */ /* trocas-agenc-nivel */
 /* MODELO DO PAINEL DO CORRETOR · painel.js — os 5 blocos <script> do painel, na ordem original.
    Cada bloco roda isolado: um erro num bloco nao impede os seguintes (como em scripts separados). */
 
@@ -807,6 +807,8 @@ let db = null;
 // Só vale com config/painel {papel:"gestor"} no banco do próprio artefato; nos painéis dos corretores nada muda.
 S.gestor = false; S.G = {}; S.verComo = (() => { try { return sessionStorage.getItem('painel.ver') || 'todos'; } catch (e) { return 'todos'; } })();
 const SO_LEITURA = 'Painel do gestor: só leitura. As mudanças se fazem no painel do corretor.';
+const soVerOutro = () => !!(window.VIVERE_PONTE && window.VIVERE_PONTE.estado && window.VIVERE_PONTE.estado().ver);   // trocas-20261204-ver-so-leitura: visão de outro painel (?ver=) não grava
+const AVISO_VER_FORM = '<div class="faixa-dono"><b>Você está vendo o painel de outro corretor: só leitura.</b> Daqui nada é salvo nem enviado. Para cadastrar em nome dele, volte ao seu painel e use Novo imóvel escolhendo o agenciador. Fotos de imóvel já cadastrado vão pela Vivian, com o código.</div>';
 const AVISO_GESTOR_FORM = '<div class="faixa-dono"><b>Painel do gestor: só leitura.</b> Daqui as fotos de um imóvel já cadastrado não são enviadas. Peça ao corretor ou mande à Vivian.</div>';   // trocas-bloco3-fatiaB: só na gaveta de fotos
 // trocas-bloco3-fatiaB (188/189): a diretoria cadastra em nome do agenciador escolhido; quem fez e quando ficam no documento
 function gestorPodeEditar(n) { return !!(n && n.feito_por && n.feito_por.uid && n.feito_por.uid === S.uid); }
@@ -3653,7 +3655,7 @@ function gavetaNovoImovel() {
   return `<div class="gaveta larga" role="dialog" aria-modal="true" aria-label="Cadastrar imóvel">
     <div class="cab"><div><p class="mut peq" style="margin:0">Cadastro de imóvel · vai para aprovação antes de ir ao site</p><h3>${esc(d.tipo || 'Imóvel novo')}${d.bairro ? ' · ' + esc(d.bairro) : ''}</h3></div><button class="b" type="button" data-fechar>Fechar</button></div>
     ${n.status_atual === 'complemento' && (S.decisoes[n.id] || {}).resposta ? `<div class="faixa-dono"><b>A diretoria pediu:</b> ${esc(S.decisoes[n.id].resposta)}</div>` : ''}
-    ${S.gestor ? gestorFormHTML(n) : ''}
+    ${soVerOutro() ? AVISO_VER_FORM : S.gestor ? gestorFormHTML(n) : ''}
     <div class="painel" id="progNovo">${progressoHTML(n)}</div>
     <p class="peq mut" style="margin:0">🎤 Dica: toque no microfone do teclado para ditar os campos. <button class="copiar" type="button" data-voz="">Como funciona e o que vem por aí</button></p>
     <form id="fNovo" class="sec" novalidate>
@@ -3686,7 +3688,7 @@ function gavetaFotosImv() {
   const n = S.novo, m = S.meus[n.imovel_id] || {};
   return `<div class="gaveta" role="dialog" aria-modal="true" aria-label="Adicionar fotos">
     <div class="cab"><div><p class="mut peq" style="margin:0">Fotos novas · vão para aprovação</p><h3>${esc(m.ref || '')} · ${esc(m.bairro || '')}</h3></div><button class="b" type="button" data-fechar>Fechar</button></div>
-    ${S.gestor ? AVISO_GESTOR_FORM : ''}
+    ${soVerOutro() ? AVISO_VER_FORM : S.gestor ? AVISO_GESTOR_FORM : ''}
     <div id="listaFotos">${htmlFotos(n.fotos || [], true)}</div>
     <div class="linha"><label class="b" for="upFotos">+ Escolher fotos</label><input id="upFotos" type="file" accept="image/*" multiple hidden><label class="b p" for="camFotos">📷 Tirar fotos</label><input id="camFotos" type="file" accept="image/*" capture="environment" hidden></div>
     <p class="peq mut" style="margin:0">Escolher fotos abre a galeria, os arquivos e o Google Drive do celular; no computador, as pastas do computador. Tirar fotos abre a câmera.</p>
@@ -3697,6 +3699,7 @@ function novoRegistro(tipo, extra = {}) {
   return { id: (tipo === 'fotos' ? 'f-' : 'c-') + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo, dados: {}, fotos: [], docs: [], descricao: '', pede_descricao: false, ...extra };
 }
 async function gravarNovo(status, silencioso) {
+  if (soVerOutro()) { if (!silencioso) toast('Só leitura: você está vendo o painel de outro corretor. Volte ao seu painel para cadastrar.'); return false; }
   if (S.gestor && !gestorPodeGravar(S.novo, silencioso)) return false;
   const n = S.novo; if (!n) return false;
   // Pedido devolvido para complemento: os salvamentos intermediários mantêm a situação de complemento (o corretor reenvia no botão).
@@ -3725,6 +3728,7 @@ async function gravarNovo(status, silencioso) {
 // trocas-bloco3-form (184): onde a pessoa vê que o rascunho está guardado
 function rascTexto(n) {
   if (S.gestor && !(n.tipo === 'novo_imovel' && n.agenciador && (!n.criado_em || gestorPodeEditar(n)))) return n.tipo === 'novo_imovel' && !n.agenciador ? 'Escolha o agenciador para salvar' : 'Não fica salvo no painel do gestor';
+  if (soVerOutro()) return 'Só leitura: painel de outro corretor';
   if (n.erroSalvar) return 'Rascunho não salvo: confira a internet';
   const t = n.salvoEm || (n.atualizado_em ? Date.parse(n.atualizado_em) : 0);
   return t ? 'Rascunho salvo às ' + new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'O rascunho se salva sozinho enquanto você digita';
