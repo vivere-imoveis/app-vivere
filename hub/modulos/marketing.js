@@ -13,16 +13,23 @@
 //   quem respondeu, persona provável e leitura. Arquivo modulos/marketing-dossies.js (window.HUB_MKT_DOSSIES), carregado só
 //   quando um dossiê ou a Estratégia é aberto; o botão "Gravar os dossiês no banco" grava em marketing_dossies (+ _sintese)
 //   para a Vivian e a diretoria lerem.
+// • Medição do site (30/11/2026, sessão VIS - Integração - Analytics e Search Console): visão nova com as 6 fontes de
+//   medição (Cloudflare, GA4, Search Console, Leads do site, Pixel da Meta, conversões do Google Ads), o que cada uma mede e
+//   onde ver, o resumo das visitas (marketing_medicao/site_visitas) e o resumo ao vivo dos leads do site (site_leads/_resumo).
+//   A Estratégia passa a mostrar a situação das 5 frentes e o plano de 60 dias com os checks dos 3 diretores.
+// • Registros (04/12/2026, ponte do Nicollas): visão "Registros" lê marketing_registros — o que a diretoria registrou pelo
+//   Claude dela (conector Vivere Diretoria, ferramenta marketing_registrar): Reels, campanhas, resultados, checks e observações.
+//   Só leitura nesta tela; gravação só pela porta da diretoria (só inclusão).
 (function () {
   const H = window.HUB; if (!H) return;
   const esc = H.esc, brl = H.brl, brl0 = H.brl0;
   const ID = 'marketing';
-  const C = { camp: 'marketing_campanhas', contas: 'marketing_contas', funil: 'marketing_funil', est: 'marketing_estrategia', ctl: 'marketing_controle', dos: 'marketing_dossies' };
-  const SUBS = [['visao', 'Visão geral'], ['campanhas', 'Campanhas'], ['funil', 'Funil'], ['estrategia', 'Estratégia']];
+  const C = { med: 'marketing_medicao', sl: 'site_leads', camp: 'marketing_campanhas', contas: 'marketing_contas', funil: 'marketing_funil', est: 'marketing_estrategia', ctl: 'marketing_controle', dos: 'marketing_dossies', reg: 'marketing_registros' };
+  const SUBS = [['visao', 'Visão geral'], ['metas', 'Metas'], ['medicao', 'Medição do site'], ['campanhas', 'Campanhas'], ['funil', 'Funil'], ['estrategia', 'Estratégia'], ['registros', 'Registros']];
   const OBJ = { conversa: 'Conversa no WhatsApp', formulario: 'Cadastro (formulário)', alcance: 'Reconhecimento (alcance)', clique: 'Cliques', visita_perfil: 'Visitas ao perfil', engajamento: 'Engajamento', '?': 'Sem resultado medido' };
   const RES = { conversa: 'conversas', formulario: 'cadastros', alcance: 'pessoas alcançadas', clique: 'cliques', visita_perfil: 'visitas ao perfil', engajamento: 'engajamentos', '?': '—' };
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
-  const V = { sub: ls('hubv.mkt.sub') || 'visao', q: '', obj: '', ano: '', sit: '', ord: { k: 'gasto', dir: 'desc' }, pg: 0, pp: +(ls('hubv.mkt.pp') || 50) === 100 ? 100 : 50, aberto: {} };
+  const V = { regTipo: '', sub: ls('hubv.mkt.sub') || 'visao', q: '', obj: '', ano: '', sit: '', ord: { k: 'gasto', dir: 'desc' }, pg: 0, pp: +(ls('hubv.mkt.pp') || 50) === 100 ? 100 : 50, aberto: {} };
   const n0 = (v) => (v == null || isNaN(v) ? '—' : Number(v).toLocaleString('pt-BR'));
   const mesBR = (m) => { const x = String(m || '').match(/^(\d{4})-(\d{2})/); return x ? x[2] + '/' + x[1] : '—'; };
   const IMP = () => window.HUB_MKT_IMPORT || null;
@@ -124,7 +131,7 @@
     });
     const cpc = (g, r) => (r ? brl(g / r) : '—');
     const cards = `<div class="resumo-cob">
-      <div class="card"><div class="s">Investido na Meta</div><div class="num vmenos" data-sens style="white-space:nowrap">${H.menos(tot, brl0)}</div><div class="s">${L.length} campanhas com gasto</div></div>
+      <div class="card"><div class="s">Investido (Meta e Google)</div><div class="num vmenos" data-sens style="white-space:nowrap">${H.menos(tot, brl0)}</div><div class="s">${L.length} campanhas com gasto</div></div>
       <div class="card"><div class="s">Conversas no WhatsApp</div><div class="num">${n0(nc)}</div><div class="s">campanhas de mensagem</div></div>
       <div class="card"><div class="s">Custo médio por conversa</div><div class="num">${cpc(gc, nc)}</div><div class="s">todo o período</div></div>
       <div class="card"><div class="s">Ativas agora</div><div class="num" style="color:var(--${ativas.length ? 'ok' : 'muted'})">${ativas.length}</div><div class="s">${ativas.length ? esc(ativas.map((c) => c.nome).join(' · ')) : 'nenhuma'}</div></div>
@@ -132,12 +139,128 @@
     const anos = Object.keys(A).sort().map((a) => `<tr><td><b>${a}</b></td>${gastoCel(A[a].g)}<td class="n">${A[a].c.size}</td><td class="n">${n0(A[a].nc)}</td><td class="n">${cpc(A[a].gc, A[a].nc)}</td></tr>`).join('');
     const objs = Object.entries(O).sort((x, y) => y[1].g - x[1].g).map(([o, x]) => `<tr><td>${esc(OBJ[o] || o)}</td>${gastoCel(x.g)}<td class="n">${x.n}</td><td class="n">${o === '?' ? '—' : n0(x.r) + ' ' + esc(RES[o] || '')}</td><td class="n">${o === '?' || o === 'alcance' ? '—' : cpc(x.g, x.r)}</td></tr>`).join('');
     const meses = Object.keys(M).sort().reverse().map((m) => `<tr><td>${mesBR(m)}</td>${gastoCel(M[m].g)}<td class="n">${M[m].c.size}</td><td class="n">${n0(M[m].nc)}</td><td class="n">${cpc(M[m].gc, M[m].nc)}</td></tr>`).join('');
-    const contas = L_(C.contas).sort((a, b) => (+b.gasto || 0) - (+a.gasto || 0)).map((c) => `<tr><td><b>${esc(c.nome)}</b><span class="s">conta ${esc(c.act || '')}</span></td><td class="n">${n0(c.campanhas)}</td>${gastoCel(c.gasto)}<td>${esc(c.obs || '')}</td></tr>`).join('');
+    const contas = L_(C.contas).sort((a, b) => (+b.gasto || 0) - (+a.gasto || 0)).map((c) => `<tr><td><b>${esc(c.nome)}</b><span class="s">${c.plataforma === 'google' ? 'Google Ads' : 'Meta'} · conta ${esc(c.act || c.id || '')}</span></td><td class="n">${n0(c.campanhas)}</td>${gastoCel(c.gasto)}<td>${esc(c.obs || '')}</td></tr>`).join('');
     return `${cards}
       <h3>Por ano</h3><div class="tabela"><table><thead><tr><th>Ano</th><th class="n">Investido</th><th class="n">Campanhas</th><th class="n">Conversas</th><th class="n">R$ por conversa</th></tr></thead><tbody>${anos}</tbody></table></div>
       <h3>Por objetivo</h3><div class="tabela"><table><thead><tr><th>Objetivo</th><th class="n">Investido</th><th class="n">Campanhas</th><th class="n">Resultados</th><th class="n">Custo por resultado</th></tr></thead><tbody>${objs}</tbody></table></div>
       <h3>Por mês</h3><div class="tabela"><table><thead><tr><th>Mês</th><th class="n">Investido</th><th class="n">Campanhas</th><th class="n">Conversas</th><th class="n">R$ por conversa</th></tr></thead><tbody>${meses}</tbody></table></div>
       ${contas ? `<h3>Contas de anúncio</h3><div class="tabela"><table><thead><tr><th>Conta</th><th class="n">Campanhas</th><th class="n">Investido</th><th>Observação</th></tr></thead><tbody>${contas}</tbody></table></div>` : ''}`;
+  }
+
+  // ---------- Metas (04/12/2026, tarefa vis-mkt-07-metas-painel) ----------
+  // marketing_estrategia/atual.metas_marketing: linha de base de 04/12 e marcos de 30, 60 e 90 dias. A coluna Atual sai sozinha
+  // da medição já carregada nesta aba (Instagram, Cloudflare, Search Console, leads do site); sem leitura nova no banco.
+  const AUTO = {
+    ig_seg: (M) => { const x = M.instagram_insights; return x && x.linha_base ? [x.linha_base.seguidores, x.atualizado_em || x.periodo] : null; },
+    ig_novos: (M) => { const x = M.instagram_insights; return x && x.linha_base ? [x.linha_base.novos_seguidores_28d, x.periodo] : null; },
+    ig_views: (M) => { const x = M.instagram_insights; return x && x.linha_base ? [x.linha_base.visualizacoes_28d, x.periodo] : null; },
+    ig_alc: (M) => { const x = M.instagram_insights; return x && x.linha_base ? [x.linha_base.contas_alcancadas_28d, x.periodo] : null; },
+    ig_conv: (M) => { const x = M.instagram_insights; return x && x.linha_base ? [x.linha_base.conversas_iniciadas_28d, x.periodo] : null; },
+    ig_idade: (M) => { const i = (M.instagram_insights || {}).publico_idade; if (!i) return null; const v = (+i['35-44'] || 0) + (+i['45-54'] || 0) + (+i['55-64'] || 0); return v ? [Math.round(v * 10) / 10, M.instagram_insights.periodo] : null; },
+    site_dia: (M) => { const v = M.site_visitas || {}, h = String(v.atualizado_em || '').slice(0, 10) || new Date().toISOString().slice(0, 10), ini = new Date(new Date(h + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10); const d = (v.dias || []).filter((x) => x[0] < h && x[0] >= ini); return d.length ? [Math.round(d.reduce((s, x) => s + (+x[2] || 0), 0) / d.length), M.site_visitas.atualizado_em] : null; },
+    site_ig: (M) => { const v = M.site_visitas; if (!v || !v.origem_br || !v.total) return null; const o = v.origem_br.find((x) => /instagram/i.test(x[0])); return v.total.visitas_br ? [Math.round(((o ? +o[1] : 0) / v.total.visitas_br) * 1000) / 10, v.atualizado_em] : null; },
+    site_google: (M) => { const v = M.site_visitas; if (!v || !v.origem_br || !v.total) return null; const o = v.origem_br.find((x) => /^google$/i.test(x[0])); return v.total.visitas_br ? [Math.round(((o ? +o[1] : 0) / v.total.visitas_br) * 1000) / 10, v.atualizado_em] : null; },
+    sc_alvo: (M) => { const k = Object.keys(M).filter((x) => /^search_console_/.test(x)).sort().pop(); const s = k && M[k]; return s && s.buscas_alvo ? [s.buscas_alvo.filter((x) => +x[3] > 0 && +x[3] <= 10).length, s.periodo] : null; },
+    sc_marca: (M) => { const k = Object.keys(M).filter((x) => /^search_console_/.test(x)).sort().pop(); const s = k && M[k]; const m = s && (s.marca || []).find((x) => /^vivere im[oó]veis$/i.test(x[0])); return m ? [+m[3], s.periodo] : null; },
+    site_cont: (M, R) => (R ? [(+((R.formularios || {}).d30) || 0) + (+((R.cliques || {}).d30) || 0), R.atualizado_em] : null),
+  };
+  function metas() {
+    const E = O_(C.est).atual, MM = E && E.metas_marketing;
+    if (!MM) return H.vazio(H.carregado[C.est] ? 'As metas ainda não foram gravadas.' : 'Carregando…');
+    const M = O_(C.med), R = (O_(C.sl) || {})._resumo;
+    const fmt = (v, it) => (v == null || v === '' ? '—' : it.unid === 'R$' ? brl(v) : n0(v) + (it.unid === '%' ? '%' : ''));
+    const marcoAtual = () => { const ds = (MM.marcos || []).map((m) => { const x = String(m).match(/(\d{2})\/(\d{2})\/(\d{4})/); return x ? new Date(+x[3], +x[2] - 1, +x[1], 23, 59) : null; }); if (ds.length && ds.every(Boolean)) { const k = ds.findIndex((d) => Date.now() <= d); return k < 0 ? ds.length - 1 : k; } const x = String(MM.linha_base_em || '').match(/(\d{2})\/(\d{2})\/(\d{4})/), lb = x ? new Date(+x[3], +x[2] - 1, +x[1]) : new Date(2026, 11, 4), dias = Math.floor((Date.now() - lb) / 864e5); return dias <= 30 ? 0 : dias <= 60 ? 1 : 2; };
+    const mi = marcoAtual();
+    const grupos = {};
+    (MM.itens || []).forEach((it) => { (grupos[it.grupo] = grupos[it.grupo] || []).push(it); });
+    let bateu = 0, total = 0;
+    const linhas = Object.entries(grupos).map(([g, its]) => `<tr><td colspan="7" style="background:var(--soft)"><b>${esc(g)}</b></td></tr>` + its.map((it) => {
+      const a = it.auto && AUTO[it.auto] ? AUTO[it.auto](M, R) : null;
+      const atual = a ? a[0] : it.atual, em = a ? a[1] : it.atual_em;
+      const alvo = it.metas ? it.metas[mi] : null;
+      let pill = '<span class="s">—</span>';
+      if (atual != null && alvo != null) {
+        total++; const ok = it.menor ? atual <= alvo : atual >= alvo; if (ok) bateu++;
+        const fim = it.metas[2], b = it.base; let pct = 0;
+        if (b != null && fim !== b) pct = Math.max(0, Math.min(100, Math.round(((atual - b) / (fim - b)) * 100)));
+        pill = `<span class="pill ${ok ? 'ok' : 'warn'}">${ok ? 'na meta' : 'a caminho'}</span><div style="height:4px;background:var(--soft);border-radius:2px;margin-top:4px"><div style="height:4px;width:${pct}%;background:var(--${ok ? 'ok' : 'accent'});border-radius:2px"></div></div>`;
+      }
+      const mt = (i) => (it.metas_txt ? esc(it.metas_txt[i] || '') : fmt((it.metas || [])[i], it));
+      return `<tr><td>${esc(it.indicador)}<span class="s">${esc(it.fonte || '')}</span></td><td class="n">${it.base == null || it.base_txt ? esc(it.base_txt || '—') : fmt(it.base, it)}</td><td class="n"><b>${fmt(atual, it)}</b>${em ? `<span class="s">${esc(H.dt(em) || em)}${a ? ' · automático' : ''}</span>` : ''}</td>${[0, 1, 2].map((i) => `<td class="n"${i === mi ? ' style="font-weight:600"' : ''}>${mt(i)}</td>`).join('')}<td>${pill}</td></tr>`;
+    }).join('')).join('');
+    const cards = `<div class="resumo-cob">
+      <div class="card"><div class="s">Linha de base</div><div class="num">${esc(MM.linha_base_em || '')}</div><div class="s">${esc(MM.situacao || '')}</div></div>
+      <div class="card"><div class="s">Marco da vez</div><div class="num">${esc((MM.marcos || [])[mi] || '')}</div><div class="s">os marcos seguintes ficam ao lado</div></div>
+      <div class="card"><div class="s">Na meta do marco</div><div class="num" style="color:var(--${bateu === total && total ? 'ok' : 'muted'})">${bateu} de ${total}</div><div class="s">indicadores com número atual</div></div>
+    </div>`;
+    return `${cards}<div class="tabela"><table><thead><tr><th>Indicador</th><th class="n">Base</th><th class="n">Atual</th>${(MM.marcos || ['30 dias', '60 dias', '90 dias']).map((m) => `<th class="n">${esc(m)}</th>`).join('')}<th>Situação</th></tr></thead><tbody>${linhas}</tbody></table></div>
+      <p class="nota">${esc(MM.nota || '')} · gravado em ${esc(H.dt(MM.gravado_em) || MM.gravado_em || '')}</p>`;
+  }
+
+  // ---------- Medição do site (30/11/2026) ----------
+  function medicao() {
+    const M = O_(C.med), F = M.fontes, Vv = M.site_visitas, R = (O_(C.sl) || {})._resumo;
+    if (!F && !Vv) return H.vazio(H.carregado[C.med] ? 'A medição ainda não foi gravada.' : 'Carregando…');
+    const dtd = (d) => { const x = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return x ? x[3] + '/' + x[2] : esc(d); };
+    const lnk = (u) => /^https?:/.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener">abrir</a>` : esc(u || '');
+    const tab = (cab, linhas) => `<div class="tabela"><table><thead><tr>${cab.map((c, i) => `<th${i ? ' class="n"' : ''}>${c}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table></div>`;
+    let h = '';
+    if (F && F.regra) h += `<div class="card" style="margin-bottom:12px"><b>Qual número vale</b><p style="margin:6px 0 0">${esc(F.regra)}</p></div>`;
+    if (Vv) {
+      const T = Vv.total || {}, d = Vv.dias || [];
+      const cliq = R && R.cliques ? R.cliques : {}, form = R && R.formularios ? R.formularios : {};
+      h += `<div class="resumo-cob">
+        <div class="card"><div class="s">Visitas do Brasil</div><div class="num">${n0(T.visitas_br)}</div><div class="s">${esc(Vv.periodo || '')}</div></div>
+        <div class="card"><div class="s">Visitas (todas)</div><div class="num">${n0(T.visitas)}</div><div class="s">${T.provaveis_robos ? n0(T.provaveis_robos) + ' prováveis robôs' : 'inclui robôs de fora do país'}</div></div>
+        <div class="card"><div class="s">Formulários do site (30 dias)</div><div class="num">${n0(form.d30)}</div><div class="s">${n0(form.d7)} nos últimos 7 dias · ao vivo</div></div>
+        <div class="card"><div class="s">Cliques no WhatsApp (30 dias)</div><div class="num">${n0((cliq.por_acao_d30 || {}).whatsapp)}</div><div class="s">${n0(cliq.d7)} cliques em 7 dias · ao vivo</div></div>
+      </div>`;
+      h += `<h3>Visitas por dia</h3>` + tab(['Dia', 'Visitas (todas)', 'Visitas do Brasil', 'Páginas vistas'], d.map((x) => `<tr><td>${dtd(x[0])}</td><td class="n">${n0(x[1])}</td><td class="n"><b>${n0(x[2])}</b></td><td class="n">${n0(x[3])}</td></tr>`).join(''));
+      const par = (a, t1, t2) => tab([t1, t2], (a || []).map((x) => `<tr><td>${esc(x[0])}</td><td class="n">${n0(x[1])}</td></tr>`).join(''));
+      h += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+        <div><h3>De onde vieram (Brasil)</h3>${par(Vv.origem_br, 'Origem', 'Visitas')}</div>
+        <div><h3>Aparelho (Brasil)</h3>${par(Vv.aparelho_br, 'Aparelho', 'Visitas')}</div>
+        <div><h3>País</h3>${par(Vv.paises, 'País', 'Visitas')}</div></div>`;
+      h += `<h3>Páginas mais vistas (Brasil)</h3>` + tab(['Página', 'Visitas'], (Vv.paginas_br || []).map((x) => `<tr><td><a href="https://www.viverenapraia.com.br${esc(x[0])}" target="_blank" rel="noopener">${esc(x[0])}</a></td><td class="n">${n0(x[1])}</td></tr>`).join(''));
+      if (R && R.por_origem) h += `<h3>Contatos do site por origem (30 dias)</h3>` + tab(['Origem', 'Cliques'], R.por_origem.map((x) => `<tr><td>${esc(x.origem)}</td><td class="n">${n0(x.d30)}</td></tr>`).join(''));
+      if (Vv.leitura && Vv.leitura.length) h += `<div class="card" style="margin:12px 0"><b>Leitura</b> <span class="pill warn">análise do Claude</span><ol style="margin:6px 0 0 18px;padding:0">${Vv.leitura.map((x) => `<li style="margin:4px 0">${esc(x)}</li>`).join('')}</ol></div>`;
+      h += `<p class="nota">${esc(Vv.fonte || '')}</p>`;
+    }
+    const Rb = M.robos;
+    if (Rb && Rb.quem) h += `<div class="card" style="margin:12px 0"><b>Robôs que visitam o site</b>${tab(['Quem é', 'O que faz'], Rb.quem.map((x) => `<tr><td>${esc(x[0])}</td><td>${esc(x[1])}</td></tr>`).join(''))}<p style="margin:6px 0 0">${esc(Rb.efeito || '')}</p><p style="margin:6px 0 0"><b>Medidas:</b> ${esc(Rb.medidas || '')}</p><p class="nota">${esc(Rb.como_conta || '')}</p></div>`;
+    const G = M.ga4;
+    if (G && G.total) {
+      const t = G.total, temDado = (+t.sessoes || 0) > 0;
+      h += `<h3>Google Analytics 4 · ${esc(G.periodo || '')}</h3><p class="nota">Só quem aceitou os cookies. Atualizado em ${esc(G.atualizado_em || '')} (todo dia às 6h).</p>`;
+      if (!temDado) h += `<div class="card" style="margin-bottom:12px"><span class="s">O GA4 foi ligado em 30/11/2026: os relatórios do Google levam até 48 horas para mostrar as primeiras visitas.</span></div>`;
+      else {
+        h += `<div class="resumo-cob">
+          <div class="card"><div class="s">Usuários</div><div class="num">${n0(t.usuarios)}</div><div class="s">${n0(t.novos)} novos</div></div>
+          <div class="card"><div class="s">Sessões</div><div class="num">${n0(t.sessoes)}</div><div class="s">${Math.round((+t.engajamento || 0) * 100)}% engajadas · ${n0(t.duracao_media_s)} s em média</div></div>
+          <div class="card"><div class="s">Formulários (GA4)</div><div class="num">${n0(t.formularios)}</div><div class="s">evento generate_lead</div></div>
+          <div class="card"><div class="s">Contatos no WhatsApp (GA4)</div><div class="num">${n0(t.contatos)}</div><div class="s">evento contact</div></div>
+        </div>`;
+        const t3 = (a, c1) => tab([c1, 'Sessões', 'Usuários'], (a || []).map((x) => `<tr><td>${esc(x[0])}</td><td class="n">${n0(x[1])}</td><td class="n">${n0(x[2])}</td></tr>`).join(''));
+        h += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+          <div><h3>Canais</h3>${t3(G.canais, 'Canal')}</div><div><h3>Cidades</h3>${t3(G.cidades, 'Cidade')}</div><div><h3>Aparelho</h3>${t3(G.aparelhos, 'Aparelho')}</div></div>
+          <h3>Origem e mídia</h3>${t3(G.origem_midia, 'Origem / mídia')}
+          ${(() => {
+            const EQ = G.equipe || []; if (!EQ.length) return '';
+            const nomes = {}; ((M.equipe_links || {}).pessoas || []).forEach((p) => { nomes[p.id] = p.nome; });
+            const rot = (t) => (t === 'cliente' ? 'Clientes' : t === 'claude' ? 'Claude' : 'Equipe Vivere');
+            return `<h3>Clientes × equipe × Claude</h3>${tab(['Quem', 'Pessoa', 'Sessões', 'Usuários'], EQ.map((x) => `<tr><td>${rot(x[0])}</td><td>${esc(x[0] === 'claude' ? 'navegador do app do Claude' : nomes[x[1]] || x[1] || '')}</td><td class="n">${n0(x[2])}</td><td class="n">${n0(x[3])}</td></tr>`).join(''))}`;
+          })()}
+          <h3>Páginas mais vistas (GA4)</h3>${tab(['Página', 'Visualizações', 'Usuários'], (G.paginas || []).map((x) => `<tr><td><a href="https://www.viverenapraia.com.br${esc(x[0])}" target="_blank" rel="noopener">${esc(x[0])}</a></td><td class="n">${n0(x[1])}</td><td class="n">${n0(x[2])}</td></tr>`).join(''))}`;
+      }
+    }
+    if (F && F.fontes) {
+      const L = F.fontes.slice().sort((a, b) => (a.ordem || 9) - (b.ordem || 9));
+      h += `<h3>Onde cada número é medido</h3><div class="tabela"><table><thead><tr><th>Ferramenta</th><th>O que mede</th><th>Conta</th><th>Cookie?</th><th>Situação</th><th>No HUB</th><th>Onde ver</th></tr></thead><tbody>${L.map((f) => `<tr><td><b>${esc(f.nome)}</b>${f.obs ? `<span class="s">${esc(f.obs)}</span>` : ''}</td><td>${esc(f.mede)}</td><td>${esc(f.conta)}</td><td>${f.cookie ? 'só com aceite' : 'não usa'}</td><td><span class="pill ${f.situacao === 'ligado' ? 'ok' : 'warn'}">${esc(f.situacao)}</span><span class="s">desde ${esc(H.dt(f.ligado_em) || f.ligado_em || '')}</span></td><td>${esc(f.no_hub || '')}</td><td>${lnk(f.onde_ver)}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+    const EL = M.equipe_links;
+    if (EL && EL.pessoas) h += `<details class="card" style="margin:12px 0"><summary><b>Marcar os aparelhos da equipe</b> <span class="s">(${EL.pessoas.length} pessoas · abrir o link uma vez em cada aparelho)</span></summary><p style="margin:6px 0">${esc(EL.como || '')}</p>${tab(['Pessoa', 'Papel', 'Link'], EL.pessoas.map((p) => `<tr><td>${esc(p.nome)}</td><td>${esc(p.papel)}</td><td><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.link.replace('https://www.', ''))}</a></td></tr>`).join(''))}</details>`;
+    const K = O_(C.ctl).medicao; if (K && K.como_atualiza) h += `<p class="nota">Como se atualiza: ${esc(K.como_atualiza)}</p>`;
+    return h;
   }
 
   // ---------- Campanhas ----------
@@ -267,11 +390,40 @@
     const E = O_(C.est).atual;
     if (!E) return H.vazio(H.carregado[C.est] ? 'A estratégia ainda não foi gravada.' : 'Carregando…');
     const li = (a) => `<ol style="margin:6px 0 0 18px;padding:0">${(a || []).map((x) => `<li style="margin:4px 0">${esc(x)}</li>`).join('')}</ol>`;
-    return `${sinteseHTML()}<div class="card" style="margin-bottom:12px"><b>Diagnóstico</b>${li(E.diagnostico)}</div>
+    const SF = E.situacao_frentes, P6 = E.plano_60_dias;
+    const frentes = SF && SF.itens ? `<div class="card" style="margin-bottom:12px"><b>As 5 frentes aprovadas — situação</b> <span class="s">em ${esc(H.dt(SF.atualizado_em) || SF.atualizado_em || '')}</span><div class="tabela"><table><thead><tr><th>Frente</th><th>Situação</th><th>O que já está feito e o que falta</th></tr></thead><tbody>${SF.itens.map((x) => `<tr><td><b>${esc(x[0])}</b></td><td><span class="pill ${/pronto/.test(x[1]) ? 'ok' : 'warn'}">${esc(x[1])}</span></td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table></div></div>` : '';
+    const ck = (v) => (v ? '✅' : '·');
+    const plano = P6 && P6.aprovacao && P6.aprovacao.itens ? `<div class="card" style="margin-bottom:12px"><b>Plano de 60 dias — check dos 3 diretores</b> <span class="pill warn">${esc(P6.situacao || '')}</span><p class="nota">${esc(P6.periodo || '')} · revisões ${esc((P6.revisoes || []).join(', '))}</p><div class="tabela"><table><thead><tr><th>#</th><th>Item</th><th class="n">Cleiton</th><th class="n">Deivis</th><th class="n">Nicollas</th></tr></thead><tbody>${P6.aprovacao.itens.map((i) => `<tr><td>${i.n}</td><td>${esc(i.item)}</td><td class="n">${ck(i.checks.cleiton)}</td><td class="n">${ck(i.checks.deivis)}</td><td class="n">${ck(i.checks.nicollas)}</td></tr>`).join('')}</tbody></table></div><p class="nota">${esc(P6.aprovacao.regra || '')}</p></div>` : '';
+    return `${frentes}${plano}${sinteseHTML()}<div class="card" style="margin-bottom:12px"><b>Diagnóstico</b>${li(E.diagnostico)}</div>
       <div class="card" style="margin-bottom:12px"><b>Propostas para decidir</b> <span class="pill warn">sugestões do Claude</span>${li(E.propostas)}</div>
       ${planosHTML(E)}
       <div class="card" style="margin-bottom:12px"><b>Pendências</b>${li(E.pendencias)}</div>
       <p class="nota">Atualizado em ${esc(H.dt(E.atualizado_em) || E.atualizado_em || '')} · ${esc(E.fonte || '')}</p>`;
+  }
+
+  // ---------- Registros da diretoria (04/12/2026) ----------
+  const TIPO_REG = { reels: ['Reels', 'ok'], campanha: ['Campanha', ''], resultado: ['Resultado', 'warn'], check: ['Check', 'ok'], observacao: ['Observação', ''] };
+  const DEC = { aprovo: 'aprovo', ajustar: 'ajustar', nao_aprovo: 'não aprovo' };
+  const linkOk = (u) => /^https:\/\//i.test(String(u || ''));
+  function registros() {
+    if (!H.carregado[C.reg]) return H.vazio('Carregando…');
+    const todos = H.lista(C.reg).slice().sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')) || String(b.criado_em || '').localeCompare(String(a.criado_em || '')));
+    const sete = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const cont = {}; todos.filter((r) => String(r.data || '') >= sete).forEach((r) => { cont[r.tipo] = (cont[r.tipo] || 0) + 1; });
+    const L = V.regTipo ? todos.filter((r) => r.tipo === V.regTipo) : todos;
+    const filtros = `<div class="filtros"><button class="btn" data-mkt-regtipo=""${!V.regTipo ? ' style="border-color:var(--accent);font-weight:600"' : ''}>Todos (${todos.length})</button>${Object.entries(TIPO_REG).map(([k, t]) => `<button class="btn" data-mkt-regtipo="${k}"${V.regTipo === k ? ' style="border-color:var(--accent);font-weight:600"' : ''}>${t[0]}</button>`).join('')}</div>`;
+    const cards = `<div class="resumo-cob">${Object.entries(TIPO_REG).map(([k, t]) => `<div class="card"><div class="s">${t[0]} · 7 dias</div><div class="num">${cont[k] || 0}</div></div>`).join('')}</div>`;
+    const met = (m) => (m && typeof m === 'object' ? Object.entries(m).slice(0, 8).map(([k, v]) => `<span class="pill">${esc(k.replace(/_/g, ' '))}: ${esc(typeof v === 'number' ? v.toLocaleString('pt-BR') : v)}</span>`).join(' ') : '');
+    const linhas = L.slice(0, 200).map((r) => {
+      const t = TIPO_REG[r.tipo] || [r.tipo || '—', ''];
+      const lk = (Array.isArray(r.links) ? r.links : []).filter(linkOk).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">link ${i + 1}</a>`).join(' · ');
+      return `<tr><td class="n">${esc(H.dt(r.data) || r.data || '—')}</td><td><span class="pill ${t[1]}">${esc(t[0])}</span>${r.decisao ? `<span class="s">${esc(DEC[r.decisao] || r.decisao)}</span>` : ''}</td>
+        <td><b>${esc(r.titulo || '')}</b>${r.texto ? `<div class="s" style="white-space:pre-wrap">${esc(r.texto)}</div>` : ''}${met(r.metricas) ? `<div style="margin-top:4px">${met(r.metricas)}</div>` : ''}${lk ? `<div class="s">${lk}</div>` : ''}</td>
+        <td>${esc(r.ref || '')}${r.imovel ? `<span class="s">${esc(r.imovel)}</span>` : ''}</td><td>${esc(r.autor || '')}<span class="s">${esc(H.dt(r.criado_em) || '')}</span></td></tr>`;
+    }).join('');
+    const vazio = !todos.length ? H.vazio('Nenhum registro ainda. O Claude do Nicollas grava aqui pelo conector Vivere Diretoria (ferramenta marketing_registrar), sempre depois do sim dele no chat.') : '';
+    return `${cards}${filtros}${vazio || `<div class="tabela"><table><thead><tr><th class="n">Data</th><th>Tipo</th><th>O que foi feito</th><th>Ref. / imóvel</th><th>Quem registrou</th></tr></thead><tbody>${linhas}</tbody></table></div>`}
+      <p class="nota">Registros da diretoria pelo Claude dela (só inclusão; correção = registro novo apontando o anterior). Sem financeiro nem dados de cliente.${L.length > 200 ? ' Mostrando os 200 mais recentes.' : ''}</p>`;
   }
 
   function render() {
@@ -279,15 +431,15 @@
     if (!L.length) { if (H.carregado[C.camp]) pedeDados(); return '<h2>Marketing e tráfego pago</h2>' + H.vazio(H.carregado[C.camp] && pediuDados && gravando ? gravando : 'Carregando…'); }
     const aviso = !temBanco() ? `<div class="card" style="margin-bottom:12px;border-color:var(--warn-selo)"><b>Histórico ainda não gravado no banco</b><div class="s" style="margin:4px 0 8px">Esta tela mostra a carga importada em 21/11/2026. Grave no banco para a Vivian e os painéis poderem ler (gravação no artefato e no Supabase).</div><button class="btn" data-mkt-grava style="border-color:var(--accent);font-weight:600">Gravar no banco</button> <span class="s" id="mkt-grava">${esc(gravando)}</span></div>` : (gravando ? `<p class="nota">${esc(gravando)}</p>` : '');
     const I = O_(C.ctl).info || {};
-    const corpo = V.sub === 'campanhas' ? campanhas(L) : V.sub === 'funil' ? funil() : V.sub === 'estrategia' ? estrategia() : visao(L);
+    const corpo = V.sub === 'metas' ? metas() : V.sub === 'medicao' ? medicao() : V.sub === 'campanhas' ? campanhas(L) : V.sub === 'funil' ? funil() : V.sub === 'estrategia' ? estrategia() : V.sub === 'registros' ? registros() : visao(L);
     return `<h2>Marketing e tráfego pago</h2>
-      <p class="nota">Meta Ads (Facebook e Instagram) · ${esc(I.periodo || '')}${I.importado_em ? ' · importado em ' + esc(H.dt(I.importado_em) || I.importado_em) : ''}. Google Ads entra quando o acesso for liberado.</p>
+      <p class="nota">Meta Ads (Facebook e Instagram) · ${esc(I.periodo || '')}${I.importado_em ? ' · importado em ' + esc(H.dt(I.importado_em) || I.importado_em) : ''} · Google Ads (dez/2023 a nov/2026) · Medição do site: Cloudflare, Google Analytics 4, Search Console e leads do site.</p>
       ${aviso}${nav()}<div id="mkt-res">${corpo}</div>`;
   }
   function redesenha() { const el = document.getElementById('mkt-res'); if (el && V.sub === 'campanhas') el.innerHTML = campanhas(camps()); else H.pede(); }
 
   H.registrar({
-    id: ID, aba: 'Marketing', grupo: 'crm', depois: 'portais', colecoes: [C.camp, C.contas, C.funil, C.est, C.ctl, C.dos, 'marketing_mapa', 'leads_contatos', 'crm_leads', 'crm_etapas', 'paineis_leads'], render,
+    id: ID, aba: 'Marketing', grupo: 'crm', depois: 'portais', colecoes: [C.camp, C.med, C.sl, C.contas, C.funil, C.est, C.ctl, C.dos, C.reg, 'marketing_mapa', 'leads_contatos', 'crm_leads', 'crm_etapas', 'paineis_leads'], render,
     busca(q) {
       const t = String(q || '').toLowerCase(); if (!t) return [];
       return camps().filter((c) => String(c.nome).toLowerCase().includes(t)).slice(0, 8)
@@ -298,6 +450,7 @@
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-mkt-grava-dos]')) { if (!gravandoDos || /^Parou|^O banco|^Não/.test(gravandoDos)) { gravandoDos = 'Gravando…'; H.pede(); gravaDossies(); } return; }
     if (e.target.closest('[data-mkt-grava]')) { if (!gravando || /^Parou|^O banco|^Não/.test(gravando)) { gravando = 'Gravando…'; H.pede(); gravaBanco(); } return; }
+    const rt = e.target.closest('[data-mkt-regtipo]'); if (rt) { V.regTipo = rt.dataset.mktRegtipo; H.pede(); return; }
     const s = e.target.closest('[data-mkt-sub]'); if (s) { V.sub = s.dataset.mktSub; ls('hubv.mkt.sub', V.sub); H.pede(); return; }
     const o = e.target.closest('[data-mkt-ord]'); if (o) { const k = o.dataset.mktOrd; V.ord = !V.ord || V.ord.k !== k ? { k, dir: 'desc' } : V.ord.dir === 'desc' ? { k, dir: 'asc' } : null; V.pg = 0; redesenha(); return; }
     const p = e.target.closest('[data-mkt-pg]'); if (p) { V.pg = Math.max(0, V.pg + (+p.dataset.mktPg)); redesenha(); return; }

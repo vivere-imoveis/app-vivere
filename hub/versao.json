@@ -90,7 +90,7 @@
   "modulos/mapa-ruas-9-6.js": "4f404a3cf65e4a4e",
   "modulos/mapa.js": "4473b05b840a936d",
   "modulos/mapa3d.js": "97ccd7d6d85b291f",
-  "modulos/marketing.js": "d8a7ca447b8c476b",
+  "modulos/marketing.js": "62e80cbd388e3842",
   "modulos/metas-corretores.js": "dc5e842369b64d47",
   "modulos/orcamento.js": "603687339daca111",
   "modulos/parceiros.js": "5de6790a9ec265eb",
@@ -126,5 +126,6 @@
   "nucleo/nucleo-6.js": "19bd0efa85ba6032",
   "nucleo/nucleo-7.js": "b72a22642a72f359"
  },
- "nota_20261203": "modulos/inatividade-agenciamento.js trocado sozinho pela versão do HUB 1796322328-e20c (sem 50/50; níveis 10/15/20 com fotos boas e condomínio)"
+ "nota_20261203": "modulos/inatividade-agenciamento.js trocado sozinho pela versão do HUB 1796322328-e20c (sem 50/50; níveis 10/15/20 com fotos boas e condomínio)",
+ "nota_20261204": "modulos/marketing.js trocado sozinho pela versão do HUB 1796434197-079d (Metas, Medição do site e Registros da diretoria)"
 }
