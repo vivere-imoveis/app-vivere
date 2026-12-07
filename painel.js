@@ -2832,7 +2832,7 @@ function gavetaLead(id) {
     <form id="fLead" class="form" data-id="${esc(id || '')}">
       ${novo ? `<label class="c inteiro">Nome<input id="lNome" required></label><label class="c">Telefone<input id="lTel" inputmode="tel" required></label><label class="c">Origem<select id="lOrig">${['Indicação', 'Plantão', 'Portal', 'Instagram', 'Site', 'Outro'].map((o) => `<option>${o}</option>`).join('')}</select></label>` : `<label class="c inteiro">Nome<input id="lNomeEd" value="${esc(l.nome || '')}" required></label><label class="c">Telefone<input id="lTelEd" inputmode="tel" value="${esc(l.telefone || '')}"></label><label class="c">E-mail<input id="lMailEd" type="email" value="${esc(l.email || '')}"></label>`}
       <label class="c">Interesse<select id="lInt">${optInt(novo ? 'a_definir' : interesseDe(l))}</select></label>
-      <label class="c">Etapa<select id="lEtapa">${optEtapas(novo ? 'definir' : funilDe(l), novo ? 'Novo' : etapaDe(l))}</select></label>
+      <label class="c">Etapa<select id="lEtapa">${optEtapas(novo ? 'definir' : funilDe(l), novo ? 'Novo' : etapaDe(l))}</select><span id="dicaDefinir" class="mut peq" style="display:block;margin-top:3px"${(novo ? 'definir' : funilDe(l)) === 'definir' ? '' : ' hidden'}>Para Visita, Proposta e as demais etapas, escolha antes o Interesse (ex.: Comprador).</span></label>
       <label class="c" id="wMotivo" ${etapaDe(l) === 'Perdido' ? '' : 'hidden'}>Motivo da perda<select id="lMotivo"><option value="">Escolha</option>${optMotivos(novo ? 'definir' : funilDe(l), l.motivo)}</select></label>
       <label class="c">Próxima ação<input id="lProx" value="${esc(l.prox_acao || '')}" placeholder="Ex.: ligar, enviar opções"></label>
       <label class="c">Data da próxima ação<input id="lData" type="date" value="${esc(l.data_prox || '')}"></label>
@@ -5164,6 +5164,7 @@ document.addEventListener('change', (ev) => {
   if (id === 'lInt') { // 16/11/2026: trocar o interesse leva o lead ao funil novo (etapa equivalente, motivos e campos do funil)
     const fz = FC.funilDoInteresse(ev.target.value), se = document.getElementById('lEtapa'), sm = document.getElementById('lMotivo'), cf = document.getElementById('campFunil');
     const fid = (document.getElementById('fLead') || {}).dataset || {}, l0 = S.leads[fid.id] || {};
+    const dd = document.getElementById('dicaDefinir'); if (dd) dd.hidden = fz !== 'definir';   // 07/12/2026: caso Fernanda/Gabriel, a Proposta só aparece depois do Interesse
     if (se) { const e = FC.etapaNoFunil(se.value, fz); se.innerHTML = optEtapas(fz, e); document.getElementById('wMotivo').hidden = e !== 'Perdido'; document.getElementById('wFech').hidden = !FC.ganho(e, fz); }
     if (sm) sm.innerHTML = '<option value="">Escolha</option>' + optMotivos(fz, sm.value);
     if (cf) cf.innerHTML = camposFunilHTML(fz, l0.campos);
