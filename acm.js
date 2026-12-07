@@ -43,7 +43,7 @@
 
   /* ---------- dados ---------- */
   async function carregarLista() {
-    var r = await C.sb.from('acm_estudos').select('id,codigo,painel,destinatario,finalidade,imovel_ref,lead_id,cliente_nome,ficha,status,resultado,criado_por,atualizado_em').order('atualizado_em', { ascending: false }).limit(1000);
+    var r = await C.sb.from('acm_estudos').select('id,codigo,nome,painel,destinatario,finalidade,imovel_ref,lead_id,cliente_nome,ficha,status,resultado,criado_por,atualizado_em').order('atualizado_em', { ascending: false }).limit(1000);
     if (r.error) throw new Error(r.error.message);
     A.lista = r.data || []; A.carregado = true;
   }
@@ -63,7 +63,7 @@
   function filtrados() {
     var q = norm(A.q), L = A.lista;
     if (A.st) L = L.filter(function (x) { return x.status === A.st; });
-    if (q) L = L.filter(function (x) { return norm([x.codigo, x.imovel_ref, x.cliente_nome, x.ficha && x.ficha.bairro, x.ficha && x.ficha.tipo, x.painel].join(' ')).indexOf(q) >= 0; });
+    if (q) L = L.filter(function (x) { return norm([x.nome, x.codigo, x.imovel_ref, x.cliente_nome, x.ficha && x.ficha.bairro, x.ficha && x.ficha.tipo, x.painel].join(' ')).indexOf(q) >= 0; });
     var o = A.ordem, val = function (x) { return o.k === 'valor' ? (x.resultado && x.resultado.valor_final) : o.k === 'bairro' ? (x.ficha && x.ficha.bairro) : x[o.k]; };
     return L.slice().sort(function (a, b) {
       var va = val(a), vb = val(b);
@@ -84,7 +84,7 @@
     var nav = L.length > POR ? '<div class="linha-acoes" style="margin:8px 0"><button class="btn" data-acm-pg="-1"' + (A.pg ? '' : ' disabled') + '>‹ Anterior</button><span class="s" style="display:inline">' + (A.pg * POR + 1) + '–' + Math.min(L.length, (A.pg + 1) * POR) + ' de ' + L.length + '</span><button class="btn" data-acm-pg="1"' + (A.pg < nPg - 1 ? '' : ' disabled') + '>Próxima ›</button></div>' : '';
     var linhas = L.slice(A.pg * POR, (A.pg + 1) * POR).map(function (x) {
       var f = x.ficha || {}, r = x.resultado || {};
-      return '<tr><td class="c-nome"><b>' + esc(x.codigo) + '</b><span class="s">' + (x.destinatario === 'comprador' ? 'Para comprador' : 'Para vendedor') + '</span></td>' +
+      return '<tr><td class="c-nome"><b>' + esc(x.nome || x.codigo) + '</b><span class="s">' + (x.destinatario === 'comprador' ? 'Para comprador' : 'Para vendedor') + '</span></td>' +
         '<td data-r="Imóvel">' + esc([x.imovel_ref, f.tipo, f.bairro].filter(Boolean).join(' · ') || '—') + (f.area ? '<span class="s">' + esc(f.area) + ' m²</span>' : '') + '</td>' +
         '<td data-r="Cliente"><span data-sens>' + esc(x.cliente_nome || '—') + '</span></td>' +
         (dir() ? '<td data-r="Painel">' + esc(x.painel) + '</td>' : '') +
@@ -234,7 +234,7 @@
       '<label style="display:block;margin-bottom:8px">Observação (obrigatória para devolver)<input id="acmObs" type="text" maxlength="300"></label>' +
       '<div class="linha-acoes">' + bt.map(function (x) { return '<button class="btn ' + x[2] + '" data-acm-st="' + x[0] + '"' + (A.ocupado ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' +
       // 06/12/2026 (Cleiton): PDF do estudo (modelo aprovado em 19/11) só depois de aprovado; a diretoria que aprova vê antes
-      (['aprovado', 'apresentado', 'assinado', 'vendido'].indexOf(s) >= 0 || (s === 'em_analise' && pa) ? '<div class="linha-acoes" style="margin-top:8px"><button class="btn" id="acmPdf"' + (A.ocupado ? ' disabled' : '') + '>📄 PDF do estudo</button></div>' : '') +
+      (['aprovado', 'apresentado', 'assinado', 'vendido'].indexOf(s) >= 0 || (s === 'em_analise' && pa) ? '<div class="linha-acoes" style="margin-top:8px"><button class="btn" id="acmPdf"' + (A.ocupado ? ' disabled' : '') + '>📄 Ver PDF do estudo</button></div>' : '') +
       (s === 'em_analise' || s === 'criado' || s === 'devolvido' ? '' : '<p class="s" style="margin:8px 0 0">' + (e.aprovado_por ? 'Aprovado por ' + esc(e.aprovado_por) + (e.aprovado_em ? ' em ' + dataBR(e.aprovado_em) : '') + '.' : '') + '</p>') + '</div>';
   }
 
@@ -268,7 +268,7 @@
   function telaEstudo(main) {
     var e = A.est, f = e.ficha || {}, ed = editavel(), lote = function (x) { return (x.caracteristicas || {}).componente === 'terreno'; },
       am = A.amostras.filter(function (x) { return !lote(x); }), lt = A.amostras.filter(lote), inc = am.filter(function (x) { return x.incluida; }).length;
-    C.titulo('Estudo ' + e.codigo);
+    C.titulo('Estudo ' + (e.nome || e.codigo));
     var campo = function (id, rot, val, tipo, ph) { return '<label>' + rot + '<input id="' + id + '" type="text"' + (tipo === 'n' ? ' inputmode="decimal"' : '') + ' value="' + esc(val == null ? '' : val) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (ed ? '' : ' disabled') + '></label>'; };
     var ficha = '<div class="cartao" style="margin-bottom:14px"><h3 style="margin:0 0 8px">Ficha do imóvel avaliado</h3>' +
       '<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px">' +
@@ -299,7 +299,7 @@
     var hist = (e.historico || []).slice().reverse().map(function (h) { return '<li><span class="s" style="display:inline">' + esc(h.em) + ' · ' + esc(h.por) + '</span> — ' + esc(h.o_que) + '</li>'; }).join('');
     main.innerHTML =
       '<div class="linha-acoes" style="margin-bottom:12px"><button class="btn" id="acmVolta">‹ Voltar aos estudos</button><button class="btn" id="acmRecarrega">Atualizar</button></div>' +
-      '<div class="cartao" style="margin-bottom:14px"><div class="linha-acoes" style="justify-content:space-between;align-items:flex-start"><div><h3 style="margin:0 0 4px">' + esc(e.codigo) + ' · Estudo de Mercado</h3>' +
+      '<div class="cartao" style="margin-bottom:14px"><div class="linha-acoes" style="justify-content:space-between;align-items:flex-start"><div><h3 style="margin:0 0 4px">' + esc(e.nome || e.codigo) + ' · Estudo de Mercado</h3>' +
       '<p class="s" style="margin:0">' + (e.destinatario === 'comprador' ? 'Para comprador' : 'Para vendedor') + ' · ' + (e.finalidade === 'locacao' ? 'Locação' : 'Venda') +
       (e.imovel_ref ? ' · imóvel ' + esc(e.imovel_ref) : ' · imóvel fora do site') + (e.cliente_nome ? ' · cliente <span data-sens>' + esc(e.cliente_nome) + '</span>' : '') +
       (e.lead_id ? ' · ligado ao lead' : '') + (dir() ? ' · painel ' + esc(e.painel) : '') + '</p></div>' + pill(e.status) + '</div></div>' +
@@ -366,13 +366,16 @@
     });
     if ((b = main.querySelector('#acmPdf'))) b.onclick = async function () {
       var bt = this; bt.disabled = true; bt.textContent = 'Gerando o PDF…';
+      var jan = null; try { jan = window.open('', '_blank'); if (jan) jan.document.write('<p style="font:16px sans-serif;padding:24px">Gerando o PDF do estudo…</p>'); } catch (x) { jan = null; }
       try {
         var r = await C.sb.functions.invoke('acm-pdf', { body: { estudo_id: e.id } });
         var j = r.data || {};
         if (r.error || !j.url) { var m = j.erro; try { m = m || (await r.error.context.json()).erro; } catch (x) { /* sem corpo */ } throw new Error(m || 'não consegui gerar o PDF'); }
-        location.href = j.url; C.toast('PDF pronto: baixando.');
-      } catch (x) { C.toast(String(x.message || x)); }
-      bt.disabled = false; bt.textContent = '📄 PDF do estudo';
+        var ver = j.url_ver || j.url;
+        if (jan && !jan.closed) jan.location.href = ver; else location.href = ver;
+        C.toast('PDF aberto. Para baixar, use o botão de download do visualizador.');
+      } catch (x) { try { if (jan) jan.close(); } catch (y) { /* já fechada */ } C.toast(String(x.message || x)); }
+      bt.disabled = false; bt.textContent = '📄 Ver PDF do estudo';
     };
     main.querySelectorAll('[data-acm-st]').forEach(function (x) {
       x.onclick = function () {
