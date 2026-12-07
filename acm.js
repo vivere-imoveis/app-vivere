@@ -3,7 +3,11 @@
    imóvel; 3 faixas com margem de 5%; todos os fatores de ajuste; mínimo de 5 amostras (abaixo, baixa confiança); amostras do
    HUB + concorrentes + portais (coleta assistida, com link); fluxo Criado → Em análise → Devolvido → Aprovado → Apresentado →
    Assinado → Vendido/Suspenso, qualquer diretor aprova; ajuste manual de preço bloqueado para o corretor.
-   Lê pelas regras do banco (acm_estudos, acm_amostras, acm_config) e grava só pelas funções acm_*, que conferem de novo quem pode. */
+   Lê pelas regras do banco (acm_estudos, acm_amostras, acm_config) e grava só pelas funções acm_*, que conferem de novo quem pode.
+   06/12/2026 (decisões do Cleiton): casas mostram terreno + construção (método evolutivo) com os lotes num bloco à parte; ficha da
+   casa com terreno, ano e esquina; quem aprova é o diretor da região (Norte = Deivis; Leste e Sul = Luciano; demais = qualquer
+   diretor; o Cleiton aprova todas), lido de acm_aprovadores; só vai à análise com o mínimo de comparáveis válidos; aviso de que
+   zoneamento e geoprocessamento do terreno ainda estão em construção. */
 (function () {
   'use strict';
   var POR = 50;
@@ -22,7 +26,7 @@
   var ORIG = { hub: 'Vivere (site)', concorrente: 'Concorrente', portal: 'Portal', manual: 'Manual' };
   var FAIXA = { competitivo: 'Competitivo', mercado: 'Mercado', improvavel: 'Improvável' };
   var A = { lista: [], carregado: false, erro: '', q: '', st: '', pg: 0, ordem: { k: 'atualizado_em', d: -1 }, vista: 'lista',
-    est: null, amostras: [], cfg: null, ocupado: false, novo: null, params: null };
+    est: null, amostras: [], cfg: null, ocupado: false, novo: null, params: null, aprov: null };
   var C = null;
 
   function esc(v) { return C.esc(v == null ? '' : v); }
@@ -52,6 +56,7 @@
     var s = await C.sb.from('acm_amostras').select('*').eq('estudo_id', id).order('criado_em');
     if (s.error) throw new Error(s.error.message);
     A.amostras = s.data || [];
+    try { A.aprov = await rpc('acm_aprovadores', { p_id: id }); } catch (e) { A.aprov = null; }
   }
 
   /* ---------- lista ---------- */
@@ -185,22 +190,47 @@
     return '<div class="cartao" style="margin-bottom:14px"><div class="linha-acoes" style="justify-content:space-between;align-items:flex-start"><h3 style="margin:0">Resultado</h3>' +
       (r.confianca === 'baixa' ? '<span class="pill bad">Baixa confiança: ' + r.amostras_validas + ' de ' + r.minimo + ' amostras</span>' : '<span class="pill ok">' + r.amostras_validas + ' amostras válidas</span>') + '</div>' +
       '<p style="font-size:26px;margin:8px 0 0"><b data-sens>' + brl(r.valor_final) + '</b></p>' +
-      '<p class="s" style="margin:2px 0 0">Valor de mercado' + (r.ajuste_manual ? ' com ajuste manual (calculado: <span data-sens>' + brl(r.valor_mercado_calculado) + '</span>)' : '') + ' · ' + m2(r.rs_m2_medio) + ' × ' + esc(r.area) + ' m² · variação ' + (r.coef_variacao != null ? Number(r.coef_variacao).toLocaleString('pt-BR') + '%' : '—') + ' · calculado em ' + esc(r.calculado_em) + '</p>' +
+      '<p class="s" style="margin:2px 0 0">Valor de mercado' + (r.ajuste_manual ? ' com ajuste manual (calculado: <span data-sens>' + brl(r.valor_mercado_calculado) + '</span>)' : '') + ' · ' + (r.metodo_prevalente === 'evolutivo' ? 'pelo terreno + construção (comparativo: <span data-sens>' + brl(r.valor_comparativo) + '</span>, ' + m2(r.rs_m2_medio) + ')' : r.metodo_prevalente === 'media' ? 'média do comparativo e do terreno + construção' : m2(r.rs_m2_medio) + ' × ' + esc(r.area) + ' m²') + ' · variação ' + (r.coef_variacao != null ? Number(r.coef_variacao).toLocaleString('pt-BR') + '%' : '—') + ' · calculado em ' + esc(r.calculado_em) + '</p>' +
       barra + (ver ? '<p style="margin:10px 0 0">' + ver + '</p>' : '<p class="s" style="margin:10px 0 0">Informe o valor pedido na ficha para ver em que faixa ele cai.</p>') +
-      (r.amostras_saneadas ? '<p class="s" style="margin:6px 0 0">' + r.amostras_saneadas + ' amostra' + (r.amostras_saneadas === 1 ? '' : 's') + ' fora da média (mais de ' + r.parametros.corte_saneamento + '%) ficou de fora do cálculo.</p>' : '') + '</div>';
+      (r.amostras_saneadas ? '<p class="s" style="margin:6px 0 0">' + r.amostras_saneadas + ' amostra' + (r.amostras_saneadas === 1 ? '' : 's') + ' fora da média (mais de ' + r.parametros.corte_saneamento + '%) ficou de fora do cálculo.</p>' : '') + blocoTerreno(r) + avisoPotencial() + '</div>';
+  }
+
+  /* 06/12/2026: terreno + construção (método evolutivo, calculado no banco desde a fatia 8) */
+  function blocoTerreno(r) {
+    var t = r && r.terreno_construcao; if (!t) return '';
+    var tr = t.terreno || {}, co = t.construcao || {};
+    if (t.erro || !co.valor) return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--linha,#e5e5e5)"><b>Terreno + construção</b><p class="s" style="margin:4px 0 0">' + esc(t.motivo || 'não calculado') + '</p></div>';
+    var num1 = function (v, d) { return v == null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: d == null ? 0 : d }); };
+    var linha = function (a, b) { return '<tr><td>' + a + '</td><td class="num">' + b + '</td></tr>'; };
+    return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--linha,#e5e5e5)"><div class="linha-acoes" style="justify-content:space-between"><b>Terreno + construção (casa)</b>' +
+      '<span class="pill ' + (t.prevalece === 'evolutivo' ? 'ok' : '') + '">' + (t.prevalece === 'evolutivo' ? 'Este é o valor usado' : t.prevalece === 'media' ? 'Entra na média' : 'Só como referência') + '</span></div>' +
+      '<div class="lista-acessos"><table class="ac"><tbody>' +
+      linha('Terreno: ' + num1(tr.area, 1) + ' m² × ' + m2(tr.rs_m2_medio) + (tr.esquina ? ' (esquina)' : '') + ' · ' + num1(tr.amostras_validas) + ' lote' + (tr.amostras_validas === 1 ? '' : 's') + (tr.confianca === 'baixa' ? ' · <b>baixa confiança</b>' : ''), '<span data-sens>' + brl(tr.valor) + '</span>') +
+      linha('Construção: ' + num1(co.area, 1) + ' m² · padrão ' + esc(co.padrao) + ' · CUB ' + m2(co.cub_m2) + ' + ' + num1(co.custos_fora_cub) + '% · ' + (co.idade != null ? num1(co.idade) + ' anos' : 'idade não informada') + ' · estado ' + esc(co.estado) + (co.estado_suposto ? ' (suposto)' : '') + ' · depreciação × ' + num1(co.fator_depreciacao, 2), '<span data-sens>' + brl(co.valor) + '</span>') +
+      linha('<b>Terreno + construção</b>' + (t.fc && t.fc !== 1 ? ' × fator de comercialização ' + num1(t.fc, 2) : ''), '<b data-sens>' + brl(t.valor_evolutivo) + '</b>') +
+      linha('Comparativo (R$/m² × área)', '<span data-sens>' + brl(t.valor_comparativo) + '</span>') +
+      '</tbody></table></div><p class="s" style="margin:6px 0 0">' + esc(t.motivo || '') + (co.cub_ref ? ' · CUB: ' + esc(co.cub_ref) : '') + '</p></div>';
+  }
+  function avisoPotencial() {
+    var t = A.cfg && A.cfg.fatores && A.cfg.fatores.aviso_potencial;
+    return t ? '<p class="s" style="margin:10px 0 0">⚠️ ' + esc(t) + '</p>' : '';
   }
 
   function blocoFluxo() {
-    var e = A.est, s = e.status, d = dir(), bt = [];
-    if (s === 'criado' || s === 'devolvido') bt.push(['em_analise', 'Enviar para análise', 'pri']);
-    if (s === 'em_analise' && d) { bt.push(['aprovado', 'Aprovar', 'pri']); bt.push(['devolvido', 'Devolver para ajustes', '']); }
+    var e = A.est, s = e.status, d = dir(), bt = [], ap = A.aprov, pa = ap ? !!ap.posso_aprovar : d;
+    var min = (A.cfg && A.cfg.min_amostras) || 5, val = e.resultado ? (e.resultado.amostras_validas || 0) : 0, falta = e.resultado && val < min;
+    var quem = ap && ap.nomes && ap.nomes.length ? ap.nomes.join(' ou ') + (ap.regiao_nome ? ' (' + ap.regiao_nome + ')' : '') : 'um diretor';
+    if ((s === 'criado' || s === 'devolvido') && !falta) bt.push(['em_analise', 'Enviar para análise', 'pri']);
+    if (s === 'em_analise' && pa) { bt.push(['aprovado', 'Aprovar', 'pri']); bt.push(['devolvido', 'Devolver para ajustes', '']); }
     if (s === 'aprovado') bt.push(['apresentado', 'Marcar como apresentado ao cliente', 'pri']);
     if (s === 'apresentado') bt.push(['assinado', 'Marcar como assinado', 'pri']);
     if (s === 'apresentado' || s === 'assinado') bt.push(['vendido', 'Marcar como vendido', '']);
     if (s !== 'vendido' && s !== 'suspenso') bt.push(['suspenso', 'Suspender', 'perigo']);
     if (s === 'suspenso' && d) bt.push(['criado', 'Reabrir', '']);
-    var aviso = s === 'em_analise' && !d ? '<p class="s" style="margin:0 0 8px">Aguardando a aprovação de um diretor.</p>' : s === 'devolvido' ? '<p class="s" style="margin:0 0 8px">Devolvido: veja o motivo no histórico, ajuste e envie de novo.</p>' : '';
+    var aviso = (s === 'criado' || s === 'devolvido') && falta ? '<p class="s" style="margin:0 0 8px">Para enviar à análise faltam ' + (min - val) + ' comparáve' + (min - val === 1 ? 'l' : 'is') + ' válido' + (min - val === 1 ? '' : 's') + ' (mínimo ' + min + '). Acrescente amostras e calcule de novo.</p>' :
+      s === 'em_analise' && !pa ? '<p class="s" style="margin:0 0 8px">Aguardando a aprovação de ' + esc(quem) + '.</p>' : s === 'devolvido' ? '<p class="s" style="margin:0 0 8px">Devolvido: veja o motivo no histórico, ajuste e envie de novo.</p>' : '';
     return '<div class="cartao" style="margin-bottom:14px"><h3 style="margin:0 0 8px">Andamento</h3>' + aviso +
+      (ap ? '<p class="s" style="margin:0 0 8px">Quem aprova: ' + esc(quem) + '.</p>' : '') +
       '<label style="display:block;margin-bottom:8px">Observação (obrigatória para devolver)<input id="acmObs" type="text" maxlength="300"></label>' +
       '<div class="linha-acoes">' + bt.map(function (x) { return '<button class="btn ' + x[2] + '" data-acm-st="' + x[0] + '"' + (A.ocupado ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' +
       (s === 'em_analise' || s === 'criado' || s === 'devolvido' ? '' : '<p class="s" style="margin:8px 0 0">' + (e.aprovado_por ? 'Aprovado por ' + esc(e.aprovado_por) + (e.aprovado_em ? ' em ' + dataBR(e.aprovado_em) : '') + '.' : '') + '</p>') + '</div>';
@@ -219,8 +249,10 @@
   function linhaAmostra(x, ed) {
     var c = x.calc || {}, aj = c.ajustes || {}, cr = x.caracteristicas || {};
     var ajTxt = Object.keys(aj).map(function (k) { return (FAT[k] ? FAT[k][0] : k === 'vagas' ? 'Vagas' : k) + ' ' + (aj[k] > 0 ? '+' : '') + aj[k] + '%'; }).join(', ');
+    var ehLote = cr.componente === 'terreno';
+    if (ehLote && c.fator_area != null) ajTxt = 'área × ' + Number(c.fator_area).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + (c.fator_esquina != null && Number(c.fator_esquina) !== 1 ? ' · esquina × ' + Number(c.fator_esquina).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) : '');
     var fonte = link(x.link) ? '<a href="' + esc(x.link) + '" target="_blank" rel="noopener noreferrer">' + esc(x.ref || x.fonte_nome || 'abrir anúncio') + '</a>' : esc(x.ref || x.fonte_nome || '—');
-    var det = ed ? '<details style="margin-top:6px"><summary class="s">Características da amostra</summary><div class="filtros-ac" style="margin-top:6px">' +
+    var det = ed && !ehLote ? '<details style="margin-top:6px"><summary class="s">Características da amostra</summary><div class="filtros-ac" style="margin-top:6px">' +
       Object.keys(FAT).map(function (k) { return '<label style="font-size:12.5px">' + FAT[k][0] + sel('acmAm-' + x.id + '-' + k, k, cr[k]) + '</label>'; }).join('') +
       '</div><button class="btn" data-acm-amc="' + esc(x.id) + '">Salvar características</button></details>' : '';
     return '<tr class="' + (x.incluida ? '' : 'desligado') + '"><td class="c-nome"><b>' + esc(ORIG[x.origem] || x.origem) + '</b> · ' + fonte +
@@ -232,7 +264,8 @@
   }
 
   function telaEstudo(main) {
-    var e = A.est, f = e.ficha || {}, ed = editavel(), am = A.amostras, inc = am.filter(function (x) { return x.incluida; }).length;
+    var e = A.est, f = e.ficha || {}, ed = editavel(), lote = function (x) { return (x.caracteristicas || {}).componente === 'terreno'; },
+      am = A.amostras.filter(function (x) { return !lote(x); }), lt = A.amostras.filter(lote), inc = am.filter(function (x) { return x.incluida; }).length;
     C.titulo('Estudo ' + e.codigo);
     var campo = function (id, rot, val, tipo, ph) { return '<label>' + rot + '<input id="' + id + '" type="text"' + (tipo === 'n' ? ' inputmode="decimal"' : '') + ' value="' + esc(val == null ? '' : val) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (ed ? '' : ' disabled') + '></label>'; };
     var ficha = '<div class="cartao" style="margin-bottom:14px"><h3 style="margin:0 0 8px">Ficha do imóvel avaliado</h3>' +
@@ -241,6 +274,10 @@
       campo('acmF-dorm', 'Dormitórios', f.dorm, 'n') + campo('acmF-suites', 'Suítes', f.suites, 'n') + campo('acmF-vagas', 'Vagas', f.vagas, 'n') +
       campo('acmF-valor', e.destinatario === 'comprador' ? 'Valor pedido pelo vendedor' : 'Preço pedido pelo proprietário', f.valor_pedido, 'n') +
       Object.keys(FAT).map(function (k) { return '<label>' + FAT[k][0] + sel('acmF-' + k, k, f[k], !ed) + '</label>'; }).join('') + '</div>' +
+      '<p class="s" style="margin:12px 0 6px"><b>Casa:</b> preencha para calcular também o terreno + construção.</p>' +
+      '<div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px">' +
+      campo('acmF-terreno', 'Área do terreno (m²)', f.terreno, 'n') + campo('acmF-ano', 'Ano da construção', f.ano, 'n', '2005') +
+      '<label>Terreno de esquina<select id="acmF-esquina"' + (ed ? '' : ' disabled') + '><option value="">Não informado</option><option value="sim"' + (/^(sim|s|true|t|1)$/i.test(String(f.esquina || '')) ? ' selected' : '') + '>Sim</option><option value="nao"' + (/^(nao|não|n|false|f|0)$/i.test(String(f.esquina || '')) ? ' selected' : '') + '>Não</option></select></label></div>' +
       (ed ? '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" id="acmSalva"' + (A.ocupado ? ' disabled' : '') + '>Salvar a ficha</button></div>' : '<p class="s" style="margin:8px 0 0">A ficha só muda enquanto o estudo está criado ou devolvido.</p>') + '</div>';
     var origens = ['portal', 'concorrente', 'manual'];
     var nova = ed ? '<details class="cartao" style="margin-bottom:14px"' + (A.abreNova ? ' open' : '') + '><summary><b>Adicionar amostra de portal, concorrente ou manual</b></summary>' +
@@ -253,7 +290,9 @@
       '<label>Área (m²)<input id="acmN-area" type="text" inputmode="decimal"></label><label>Valor anunciado<input id="acmN-valor" type="text" inputmode="decimal"></label>' +
       '<label>Dormitórios<input id="acmN-dorm" type="text" inputmode="numeric"></label><label>Vagas<input id="acmN-vagas" type="text" inputmode="numeric"></label>' +
       Object.keys(FAT).map(function (k) { return '<label>' + FAT[k][0] + sel('acmN-' + k, k, '') + '</label>'; }).join('') +
-      '<label style="display:flex;gap:6px;align-items:center"><input id="acmN-fechado" type="checkbox"> Valor de venda fechada (sem desconto de oferta)</label></div>' +
+      '<label style="display:flex;gap:6px;align-items:center"><input id="acmN-fechado" type="checkbox"> Valor de venda fechada (sem desconto de oferta)</label>' +
+      '<label style="display:flex;gap:6px;align-items:center"><input id="acmN-lote" type="checkbox"> É lote (terreno) para o cálculo da casa</label>' +
+      '<label style="display:flex;gap:6px;align-items:center"><input id="acmN-esq" type="checkbox"> Lote de esquina</label></div>' +
       '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" id="acmNovaOk"' + (A.ocupado ? ' disabled' : '') + '>Adicionar a amostra</button></div></details>' : '';
     var hist = (e.historico || []).slice().reverse().map(function (h) { return '<li><span class="s" style="display:inline">' + esc(h.em) + ' · ' + esc(h.por) + '</span> — ' + esc(h.o_que) + '</li>'; }).join('');
     main.innerHTML =
@@ -269,6 +308,10 @@
       '<p class="s">O cálculo usa o R$/m² de cada amostra, o desconto de oferta (' + ((A.cfg && A.cfg.desc_oferta) != null ? A.cfg.desc_oferta : -10) + '%) e a diferença de cada fator entre o imóvel avaliado e a amostra. Preencha as características das amostras para ajustar melhor. Mínimo: ' + ((A.cfg && A.cfg.min_amostras) || 5) + ' amostras.</p>' +
       '<div class="lista-acessos"><table class="ac"><thead><tr><th>Amostra</th><th>Área</th><th>Valor</th><th>R$/m²</th><th>Homogeneizado</th><th>Ajustes</th><th></th></tr></thead><tbody>' +
       (am.length ? am.map(function (x) { return linhaAmostra(x, ed); }).join('') : '<tr><td colspan="7">Nenhuma amostra ainda. Toque em "Sugerir do site da Vivere" e acrescente as dos portais e concorrentes.</td></tr>') + '</tbody></table></div></div>' +
+      (lt.length || num(f.terreno) ? '<div class="cartao" style="margin-bottom:14px"><h3 style="margin:0 0 4px">Lotes para o terreno: ' + lt.filter(function (x) { return x.incluida; }).length + ' no cálculo de ' + lt.length + '</h3>' +
+        '<p class="s">Terrenos à venda ou vendidos perto da casa. Entram só no cálculo do terreno, ajustados pela área e pela esquina. Para incluir um lote, use "Adicionar amostra" e marque "É lote".</p>' +
+        '<div class="lista-acessos"><table class="ac"><thead><tr><th>Lote</th><th>Área</th><th>Valor</th><th>R$/m²</th><th>Homogeneizado</th><th>Ajustes</th><th></th></tr></thead><tbody>' +
+        (lt.length ? lt.map(function (x) { return linhaAmostra(x, ed); }).join('') : '<tr><td colspan="7">Nenhum lote ainda.</td></tr>') + '</tbody></table></div></div>' : '') +
       nova + blocoFluxo() + blocoAjuste() +
       '<details class="cartao"><summary><b>Histórico</b></summary><ul style="margin:8px 0 0;padding-left:18px">' + (hist || '<li>—</li>') + '</ul></details>';
     ligarEstudo(main);
@@ -278,6 +321,7 @@
     var v = function (k) { var i = main.querySelector('#acmF-' + k); return i ? i.value.trim() : ''; }, f = {};
     f.tipo = v('tipo'); f.bairro = v('bairro'); f.area = num(v('area')); f.dorm = num(v('dorm')); f.suites = num(v('suites')); f.vagas = num(v('vagas')); f.valor_pedido = num(v('valor'));
     Object.keys(FAT).forEach(function (k) { f[k] = v(k) || null; });
+    f.terreno = num(v('terreno')); f.ano = num(v('ano')); f.esquina = v('esquina') || null;
     return f;
   }
   async function acao(main, fn, okMsg) {
@@ -304,6 +348,7 @@
     if ((b = main.querySelector('#acmNovaOk'))) b.onclick = function () {
       var g = function (k) { var i = main.querySelector('#acmN-' + k); return i ? i.value.trim() : ''; }, car = {};
       Object.keys(FAT).forEach(function (k) { if (g(k)) car[k] = g(k); });
+      if (main.querySelector('#acmN-lote').checked) { car = { componente: 'terreno' }; if (main.querySelector('#acmN-esq').checked) car.esquina = 'sim'; }
       var a = { origem: g('origem'), fonte_nome: g('fonte'), link: g('link'), tipo: g('tipo'), bairro: g('bairro'), area: num(g('area')), valor: num(g('valor')), dorm: num(g('dorm')), vagas: num(g('vagas')), caracteristicas: car, valor_fechado: !!main.querySelector('#acmN-fechado').checked };
       if (a.link && !link(a.link)) { C.toast('O link precisa começar com https://'); return; }
       A.abreNova = false;
