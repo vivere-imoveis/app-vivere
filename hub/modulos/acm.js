@@ -12,6 +12,10 @@
   const esc = H.esc, ID = 'acm', SERV = 'Vivere Conversas', POR = 'Cleiton (HUB)';
   const APP = 'https://vivere-imoveis.github.io/app-vivere/index.html?aba=acm&estudo=';
 
+  // 06/12/2026 (Cleiton): o PDF do estudo visível no HUB — o último gerado (app ou Vivian) fica em acm_estudos.pdf, link de 30 dias
+  const linkPdf = (e) => { const p = e && e.pdf; if (!p || !(p.url_ver || p.url)) return '';
+    if (p.valido_ate && Date.parse(p.valido_ate) < Date.now()) return '<span class="s" title="Gere de novo no app">PDF vencido</span>';
+    return `<a class="lk" href="${esc(p.url_ver || p.url)}" target="_blank" rel="noopener" data-acm-pdf>📄 ver PDF</a>`; };
   const ST = { criado: ['Criado', ''], em_analise: ['Em análise', 'warn'], devolvido: ['Devolvido', 'bad'], aprovado: ['Aprovado', 'ok'],
     apresentado: ['Apresentado', 'info'], assinado: ['Assinado', 'info'], vendido: ['Vendido', 'ok'], suspenso: ['Suspenso', 'int'] };
   const FX = { competitivo: ['Competitivo', 'ok'], mercado: ['Mercado', 'info'], improvavel: ['Improvável', 'bad'] };
@@ -186,9 +190,9 @@
   function detalhe(e) {
     const hist = (e.historico || []).slice().reverse();
     return `<div class="card" id="acm-${esc(e.codigo)}" style="margin:8px 0 14px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><h3 style="margin:0">${esc(e.codigo)}</h3>${pill(ST, e.status)}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><h3 style="margin:0">${esc(e.nome || e.codigo)}</h3>${pill(ST, e.status)}
         <span class="s">${esc(corretor(e.painel))} · ${e.destinatario === 'comprador' ? 'para comprador' : 'para vendedor'} · ${e.finalidade === 'locacao' ? 'locação' : 'venda'}${e.imovel_ref ? ' · ' + esc(e.imovel_ref) : ''}</span>
-        <span style="margin-left:auto;display:flex;gap:8px"><a class="lk" href="${APP + encodeURIComponent(e.codigo)}" target="_blank" rel="noopener">abrir no app</a>
+        <span style="margin-left:auto;display:flex;gap:8px">${linkPdf(e)}<a class="lk" href="${APP + encodeURIComponent(e.codigo)}" target="_blank" rel="noopener">abrir no app</a>
         <button type="button" class="btn" data-acm-fecha>Fechar</button></span></div>
       ${lin('Cliente', e.cliente_nome ? sens(esc(e.cliente_nome)) : '—')}${lin('Criado', dtBR(e.criado_em) + (e.criado_por ? ' · ' + esc(e.criado_por) : ''))}${e.aprovado_por ? lin('Aprovado', esc(e.aprovado_por) + ' · ' + dtBR(e.aprovado_em)) : ''}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px">${ficha(e)}${resultado(e)}${acoes(e)}</div>
@@ -201,7 +205,7 @@
     return L.map((e) => {
       const r = res(e);
       return E.aberto === e.codigo ? detalhe(e) : `<div class="card" style="margin:0 0 10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:8px;align-items:center">
-        <div><b>${esc(e.codigo)}</b> ${pill(ST, e.status)}<div class="s">${esc(corretor(e.painel))} · ${esc(dtBR(e.atualizado_em))}</div></div>
+        <div><b>${esc(e.nome || e.codigo)}</b> ${pill(ST, e.status)} ${linkPdf(e)}<div class="s">${esc(corretor(e.painel))} · ${esc(dtBR(e.atualizado_em))}</div></div>
         <div>${esc((e.ficha || {}).tipo || '')} · ${esc((e.ficha || {}).bairro || '')}<div class="s">${e.imovel_ref ? esc(e.imovel_ref) + ' · ' : ''}${(e.ficha || {}).area ? num(e.ficha.area, 2) + ' m²' : ''}</div></div>
         <div>${sens(brl0(r.valor_final))}<div class="s">pedido ${sens(brl0(r.valor_pedido))} ${r.faixa_do_pedido ? pill(FX, r.faixa_do_pedido) : ''}</div></div>
         <div>${num(r.amostras_validas)} amostras ${r.confianca === 'baixa' ? '<span class="pill bad">baixa confiança</span>' : ''}</div>
@@ -211,7 +215,7 @@
   function todosTela() {
     const q = sem(E.F.q).trim();
     let L = E.estudos.filter((e) => (!E.F.st || e.status === E.F.st) && (!E.F.painel || e.painel === E.F.painel) &&
-      (!q || sem([e.codigo, e.imovel_ref, e.cliente_nome, e.painel, (e.ficha || {}).bairro, (e.ficha || {}).tipo].join(' ')).includes(q)));
+      (!q || sem([e.nome, e.codigo, e.imovel_ref, e.cliente_nome, e.painel, (e.ficha || {}).bairro, (e.ficha || {}).tipo].join(' ')).includes(q)));
     const ch = (e, k) => ({ cod: e.codigo, st: e.status, cor: e.painel, imv: [(e.ficha || {}).tipo, (e.ficha || {}).bairro].join(' '), vm: n(res(e).valor_final),
       ped: n(res(e).valor_pedido), dif: n(res(e).diferenca_pct), am: n(res(e).amostras_validas), at: e.atualizado_em })[k];
     L = ordena(L.sort((a, b) => String(b.atualizado_em).localeCompare(String(a.atualizado_em))), E.ord.todos, ch);
@@ -227,7 +231,7 @@
     return filtros + (ab ? detalhe(ab) : '') + `<div class="tabela"><table><thead><tr>${th('todos', 'cod', 'Código')}${th('todos', 'st', 'Situação')}${th('todos', 'cor', 'Corretor')}${
       th('todos', 'imv', 'Imóvel')}${th('todos', 'vm', 'Mercado')}${th('todos', 'ped', 'Pedido')}${th('todos', 'dif', 'Diferença')}${th('todos', 'am', 'Amostras')}${th('todos', 'at', 'Atualizado')}</tr></thead><tbody>${
       L.map((e) => { const r = res(e); return `<tr id="acm-l-${esc(e.codigo)}" data-acm-abre="${esc(e.codigo)}" style="cursor:pointer${E.aberto === e.codigo ? ';outline:2px solid var(--accent)' : ''}">
-        <td><b>${esc(e.codigo)}</b></td><td>${pill(ST, e.status)}</td><td>${esc(corretor(e.painel))}</td>
+        <td><b>${esc(e.nome || e.codigo)}</b> ${linkPdf(e)}</td><td>${pill(ST, e.status)}</td><td>${esc(corretor(e.painel))}</td>
         <td>${esc([(e.ficha || {}).tipo, (e.ficha || {}).bairro].filter(Boolean).join(' · ') || '—')}${e.imovel_ref ? `<div class="s">${esc(e.imovel_ref)}</div>` : ''}</td>
         <td>${sens(brl0(r.valor_final))}</td><td>${sens(brl0(r.valor_pedido))}</td><td>${r.faixa_do_pedido ? pill(FX, r.faixa_do_pedido) + ' ' + pct(r.diferenca_pct) : '—'}</td>
         <td>${num(r.amostras_validas)}${r.confianca === 'baixa' ? ' <span class="pill bad">baixa</span>' : ''}</td><td>${dtBR(e.atualizado_em)}</td></tr>`; }).join('')}</tbody></table></div>`;
@@ -261,8 +265,8 @@
     foco(alvo) { if (alvo) { E.aberto = alvo; const e = E.estudos.find((x) => x.codigo === alvo); E.aba = e && e.status === 'em_analise' ? 'fila' : 'todos'; } H.pede(); },
     busca(q) {
       const t = sem(q).trim(); if (t.length < 2) return [];
-      return E.estudos.filter((e) => sem([e.codigo, e.imovel_ref, e.cliente_nome, e.painel, (e.ficha || {}).bairro].join(' ')).includes(t)).slice(0, 8)
-        .map((e) => ({ grp: 'Estudo de Mercado', tit: e.codigo + ' · ' + (ST[e.status] || [e.status])[0], sub: [corretor(e.painel), e.imovel_ref, (e.ficha || {}).bairro].filter(Boolean).join(' · '), ir: { aba: ID, alvo: e.codigo } }));
+      return E.estudos.filter((e) => sem([e.nome, e.codigo, e.imovel_ref, e.cliente_nome, e.painel, (e.ficha || {}).bairro].join(' ')).includes(t)).slice(0, 8)
+        .map((e) => ({ grp: 'Estudo de Mercado', tit: (e.nome || e.codigo) + ' · ' + (ST[e.status] || [e.status])[0], sub: [corretor(e.painel), e.imovel_ref, (e.ficha || {}).bairro].filter(Boolean).join(' · '), ir: { aba: ID, alvo: e.codigo } }));
     },
   });
 
@@ -315,6 +319,7 @@
       executa(c + ':' + a, dados, ok).then(() => { E.msg[c] = E.msg[c + ':' + a]; if (E.msg[c] && E.msg[c].ok) { delete E.txt[c + ':obs']; if (a === 'ajuste_manual') { delete E.txt[c + ':valor']; delete E.txt[c + ':motivo']; } } H.pede(); });
       return;
     }
+    if (q('[data-acm-pdf]')) return; // 06/12: o link do PDF abre em outra guia sem abrir/fechar o estudo
     if ((el = q('[data-acm-abre]'))) { const c = el.dataset.acmAbre; E.aberto = E.aberto === c ? '' : c; H.pede(); return; }
     if ((el = q('[data-acm-descartacfg]'))) { E.cfgEd = null; E.msg.config = null; H.pede(); return; }
     if ((el = q('[data-acm-salvacfg]'))) {
