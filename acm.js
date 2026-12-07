@@ -233,6 +233,8 @@
       (ap ? '<p class="s" style="margin:0 0 8px">Quem aprova: ' + esc(quem) + '.</p>' : '') +
       '<label style="display:block;margin-bottom:8px">Observação (obrigatória para devolver)<input id="acmObs" type="text" maxlength="300"></label>' +
       '<div class="linha-acoes">' + bt.map(function (x) { return '<button class="btn ' + x[2] + '" data-acm-st="' + x[0] + '"' + (A.ocupado ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' +
+      // 06/12/2026 (Cleiton): PDF do estudo (modelo aprovado em 19/11) só depois de aprovado; a diretoria que aprova vê antes
+      (['aprovado', 'apresentado', 'assinado', 'vendido'].indexOf(s) >= 0 || (s === 'em_analise' && pa) ? '<div class="linha-acoes" style="margin-top:8px"><button class="btn" id="acmPdf"' + (A.ocupado ? ' disabled' : '') + '>📄 PDF do estudo</button></div>' : '') +
       (s === 'em_analise' || s === 'criado' || s === 'devolvido' ? '' : '<p class="s" style="margin:8px 0 0">' + (e.aprovado_por ? 'Aprovado por ' + esc(e.aprovado_por) + (e.aprovado_em ? ' em ' + dataBR(e.aprovado_em) : '') + '.' : '') + '</p>') + '</div>';
   }
 
@@ -362,6 +364,16 @@
         acao(main, function () { return rpc('acm_amostra_alterar', { p_amostra: id, p: { caracteristicas: car } }); }, 'Características salvas. Calcule de novo.');
       };
     });
+    if ((b = main.querySelector('#acmPdf'))) b.onclick = async function () {
+      var bt = this; bt.disabled = true; bt.textContent = 'Gerando o PDF…';
+      try {
+        var r = await C.sb.functions.invoke('acm-pdf', { body: { estudo_id: e.id } });
+        var j = r.data || {};
+        if (r.error || !j.url) { var m = j.erro; try { m = m || (await r.error.context.json()).erro; } catch (x) { /* sem corpo */ } throw new Error(m || 'não consegui gerar o PDF'); }
+        location.href = j.url; C.toast('PDF pronto: baixando.');
+      } catch (x) { C.toast(String(x.message || x)); }
+      bt.disabled = false; bt.textContent = '📄 PDF do estudo';
+    };
     main.querySelectorAll('[data-acm-st]').forEach(function (x) {
       x.onclick = function () {
         var novo = x.dataset.acmSt, obs = (main.querySelector('#acmObs') || {}).value || '';
