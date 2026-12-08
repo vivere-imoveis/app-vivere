@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-12-02.1'; // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-12-08.1'; // .12-08.1: Portais · Canal Pro (lista com nota, situação, no ar desde, visitas por dia e contatos; tirar, trocar e pôr com motivo; destaque com trava de 15/2; CEP obrigatório e só a rua; candidatos do site; tudo pela diretoria, sem o OK do Cleiton) // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -67,6 +67,14 @@
     st.textContent =
       '.gs-topo{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}.gs-topo h3{margin:0}.gs-topo p{margin:2px 0 0}'
       + '.gs-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}'
+      + '.gs-pt{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}'
+      + '.gs-pt.ok{border-color:var(--ok,#2e7d4f);color:var(--ok,#2e7d4f)}.gs-pt.warn{border-color:var(--warn,#b26a00);color:var(--warn,#b26a00)}'
+      + '.gs-pt.bad{border-color:var(--erro,#b3261e);color:var(--erro,#b3261e)}.gs-pt.dest{border-color:var(--accent,#b08d57);color:var(--accent,#b08d57);font-weight:600}'
+      + '.gs-pt-cota{display:flex;flex-wrap:wrap;gap:8px}.gs-pt-cota span{border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px;white-space:nowrap}'
+      + '.gs-pt-campos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;margin:8px 0}.gs-pt-filtro{grid-template-columns:minmax(0,1fr)}'
+      + '#gsPtForm .gs-lin{display:flex;flex-direction:column;gap:6px;margin:8px 0}#gsPtForm .gs-chips{margin:4px 0 0}'
+      + '.gs-pt-hist{margin-top:4px;font-size:12px}.gs-pt-hist summary{cursor:pointer;color:var(--muted)}.gs-pt-hist .s{display:block;max-width:46ch;white-space:normal}.gs-pt-aviso{color:var(--warn,#b26a00)}'
+      + '@media (max-width:600px){.gs-pt-campos{grid-template-columns:minmax(0,1fr)}}'
       + '.gs-chip{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:5px 12px;font:13px var(--body);cursor:pointer}'
       + '.gs-chip[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}'
       + '.gs-filtros{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:8px;margin-bottom:10px}'
@@ -198,7 +206,7 @@
     }).join('');
     main.innerHTML =
       '<div class="cartao gs-topo"><div><h3>Gestão do site</h3><p class="s">Edite os anúncios do site: dados, valor, situação e agenciador. Tudo fica registrado com o seu nome e muda no site em 5 a 10 minutos.</p></div>' +
-      '<div class="linha-acoes">' + botaoNovo() + (gestor() ? '<button class="btn" data-gs-renomear>Renomear código</button>' : '') + '<button class="btn" data-gs-estudio>Estúdio · pranchas' + (E.pendentes != null ? ' · ' + E.pendentes : '') + '</button>' + '<button class="btn" data-gs-pedidos>Cadastros e pedidos' + (P.contados != null ? ' · ' + P.contados : '') + '</button>' + '<button class="btn" data-gs-guia>Como fazer</button>' + links + '</div></div>' +
+      '<div class="linha-acoes">' + botaoNovo() + (gestor() ? '<button class="btn" data-gs-renomear>Renomear código</button>' : '') + '<button class="btn" data-gs-estudio>Estúdio · pranchas' + (E.pendentes != null ? ' · ' + E.pendentes : '') + '</button>' + '<button class="btn" data-gs-pedidos>Cadastros e pedidos' + (P.contados != null ? ' · ' + P.contados : '') + '</button>' + '<button class="btn" data-gs-portais>Portais · Canal Pro</button>' + '<button class="btn" data-gs-guia>Como fazer</button>' + links + '</div></div>' +
       (G.erro ? '<div class="msg erro" style="margin-bottom:10px">' + esc(G.erro) + '</div>' : '') +
       (RN.aberto ? '<div class="cartao" id="gsRenomear">' + renomearHtml() + '</div>' : '') +
       '<div class="cartao gs-resumo" id="gsResumoCad">' + resumoCadHtml() + '</div>' +
@@ -225,6 +233,7 @@
     ligarResumo(main);
     ligarRenomear(main);
     var bg = main.querySelector('[data-gs-guia]'); if (bg) bg.onclick = function () { abrirGuia(main); };
+    var bpt = main.querySelector('[data-gs-portais]'); if (bpt) bpt.onclick = function () { abrirPortais(main); };
     contarPendentes(main);
   }
   /* ---------- renomear código (02/12/2026, pedido do Cleiton: fim do -NOVO) ----------
@@ -1028,6 +1037,13 @@
       'Toque no cadastro, confira a ficha, as fotos e os documentos e toque em <b>Aprovar</b>, ou peça o complemento dizendo o que falta.',
       'Pelo WhatsApp também vale: mande à Vivian "aprovo NV-009" ou "complemento NV-009: faltam as fotos do lazer".'],
       'Sem as fotos das áreas de lazer o cadastro não sobe. Aprovado, a Vivian leva as fotos ao estúdio, põe o anúncio no ar e pede a sua conferência.'],
+    ['portais', 'Portais (ZAP, Viva Real e OLX)', [
+      'Abra <b>Portais · Canal Pro</b> no topo da Gestão do site. Cada anúncio mostra a nota de 0 a 10, a situação, desde quando está no ar, as visitas por dia e os contatos.',
+      'Situação <b>trocar</b> (nota abaixo de 4) ou anúncio vendido/alugado: clique em <b>Trocar</b>, escolha o candidato, confira o CEP e a rua (sem número) e escreva o motivo.',
+      'O plano tem <b>15 anúncios</b> e <b>2 destaques</b>. Para destacar um terceiro, tire o destaque de outro antes. Destaque rende mais em locação.',
+      'Anúncio com menos de 7 dias no ar está <b>em teste</b>: espere a semana antes de julgar. Nos 2 primeiros dias ele aparece como <b>aguardando o portal</b>.',
+      'O portal lê as mudanças 2 vezes por dia (~3h30 e ~15h30). Visitas e cliques vêm da medição do Claude no Canal Pro (a data aparece no topo).'],
+      'Tudo fica registrado com o seu nome e vai junto para o HUB.'],
     ['vivian', 'Pedidos dos corretores pela Vivian', [
       'O aviso do pedido chega no seu WhatsApp, com o número. Responda à própria Vivian: "aprovo 212" ou "recuso 212, motivo: …".',
       'Alteração aprovada de valor, situação ou agenciador entra na base sozinha. O resto você faz aqui (passos acima) ou pede ao Claude.',
@@ -1049,11 +1065,225 @@
     main.querySelectorAll('.gs-guia-ind a').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var el = main.querySelector(a.getAttribute('href')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
   }
 
+  /* ---------- Portais · Canal Pro (08/12/2026, pedido do Cleiton) ----------
+     "vamos integrar tambem a possibilidade de gerenciar os portais no gestor do site para que seja facilitado pro nicollas e
+     willian gerenciar, tudo vinculado e sincronizado com o hub/site". A diretoria muda direto, sem o OK do Cleiton (08/12).
+     Lê e grava só por site_portais_listar e site_portais_aplicar (banco: só diretoria com 2FA; trava de 15 anúncios e 2
+     destaques; CEP obrigatório; só a rua, sem número). A gravação vai a privado.portais_selecao e o gatilho leva ao HUB; o
+     Canal Pro lê o feed 2 vezes por dia (~3h30 e ~15h30). Visualizações e cliques vêm da medição no painel do Canal Pro. */
+  var PT = { aberto: false, dados: null, erro: '', msg: '', ocupado: false, form: null, q: '', mod: '', ver: 20, ordem: { k: 'nota', d: -1 }, busca: null, buscando: false };
+  var PT_SIT = { 'manter': 'ok', 'observar': 'warn', 'trocar': 'bad', 'em teste': 'info', 'aguardando o portal': 'info', 'fora do ar no portal': 'bad', 'fora do site: tirar da seleção': 'bad', 'sem medida': 'info' };
+  var PT_ERRO = {
+    motivo_obrigatorio: 'Escreva o motivo (pelo menos 5 letras).', limite_destaques: 'Já há 2 destaques. Tire o destaque de outro anúncio antes.',
+    limite_anuncios: 'Os 15 anúncios do plano estão ocupados. Use "Trocar" num anúncio que vai sair.', cep_obrigatorio: 'Informe o CEP com 8 números.',
+    falta_rua: 'Informe a rua (só o nome da rua, sem número).', ja_esta_nos_portais: 'Esse imóvel já está nos portais.',
+    imovel_fora_do_site: 'Esse imóvel não está no ar no site; só entra nos portais o que está no site.', imovel_invalido: 'Escolha um imóvel da lista de candidatos.',
+    anuncio_nao_esta_nos_portais: 'Esse anúncio já não está nos portais. Atualize a tela.', ja_e_destaque: 'Esse anúncio já é destaque.', nao_e_destaque: 'Esse anúncio não é destaque.',
+    falta_imovel_que_entra: 'Escolha o imóvel que entra.', acao_invalida: 'Ação não reconhecida.' };
+  var PT_MOTIVOS = ['Vendido', 'Alugado', 'Saiu do site', 'Desempenho fraco', 'Troca por um imóvel melhor'];
+  var modTxt = function (m) { return m === 'venda' ? 'Venda' : 'Locação'; };
+  var num1 = function (v) { return v == null || v === '' || isNaN(Number(v)) ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); };
+  var dataHoraBR = function (s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+  var siteUrl = function (slug) { return slug ? 'https://www.viverenapraia.com.br/imovel/' + encodeURIComponent(slug) : ''; };
+
+  function abrirPortais(main) { PT.aberto = true; PT.msg = ''; PT.erro = ''; PT.form = null; desenhar(main); window.scrollTo(0, 0); carregarPortais(main); }
+  async function carregarPortais(main) {
+    PT.erro = '';
+    try {
+      var r = await C.sb.rpc('site_portais_listar');
+      if (r.error) throw new Error(r.error.message || 'erro ao ler');
+      PT.dados = r.data || null;
+    } catch (e) { PT.erro = 'Não deu para ler os portais: ' + (e.message || e) + '. Tente de novo.'; }
+    if (PT.aberto && G.main === main) desenhar(main);
+  }
+  function ptCota() {
+    var c = (PT.dados && PT.dados.cota) || {};
+    return { an: c.anuncios || 0, de: c.destaques || 0, maxAn: c.max_anuncios || 15, maxDe: c.max_destaques || 2 };
+  }
+  function ptLinhas() {
+    var L = ((PT.dados && PT.dados.anuncios) || []).slice(), o = PT.ordem;
+    return L.sort(function (a, b) {
+      var va = a[o.k], vb = b[o.k];
+      if (o.k === 'ref' || o.k === 'situacao') return String(va || '').localeCompare(String(vb || '')) * o.d;
+      va = va == null ? -1 : Number(va); vb = vb == null ? -1 : Number(vb);
+      return (va - vb) * o.d;
+    });
+  }
+  function ptCand() {
+    var L = PT.q.trim().length >= 2 && PT.busca ? PT.busca : (PT.dados && PT.dados.candidatos) || [];
+    return L.filter(function (x) { return !PT.mod || x.modalidade === PT.mod; });
+  }
+  function ptSit(s) { return '<span class="gs-pt ' + (PT_SIT[s] || 'info') + '">' + esc(s || '—') + '</span>'; }
+  function ptSeta(k) { return PT.ordem.k === k ? (PT.ordem.d === 1 ? ' ▲' : ' ▼') : ' ↕'; }
+
+  function ptFormHtml() {
+    var f = PT.form; if (!f) return '';
+    var dis = PT.ocupado ? ' disabled' : '';
+    if (f.tipo === 'destaque') {
+      return '<div class="cartao gs-conf" id="gsPtForm"><b>' + (f.ligar ? 'Ligar o destaque em ' : 'Tirar o destaque de ') + esc(f.ref) + '?</b>' +
+        (f.ligar && f.mod === 'venda' ? '<p class="s">Atenção: venda tem pouca procura no portal; o destaque costuma render mais em locação.</p>' : '') +
+        '<p class="s">O portal aplica na próxima leitura (~3h30 ou ~15h30).</p>' +
+        '<div class="linha-acoes"><button class="btn pri" data-pt-ok' + dis + '>' + (PT.ocupado ? 'Gravando…' : 'Confirmar') + '</button><button class="btn" data-pt-cancela' + dis + '>Cancelar</button></div></div>';
+    }
+    var chips = PT_MOTIVOS.map(function (m) { return '<button type="button" class="gs-chip" data-pt-mot="' + esc(m) + '">' + esc(m) + '</button>'; }).join('');
+    var mot = '<label>Motivo (obrigatório)<input id="ptMot" maxlength="300" value="' + esc(f.motivo || '') + '" placeholder="Ex.: alugado pelo Hugo em 08/12"></label><div class="gs-chips">' + chips + '</div>';
+    if (f.tipo === 'tirar') {
+      return '<div class="cartao gs-conf" id="gsPtForm"><b>Tirar ' + esc(f.ref) + ' dos portais</b><p class="s">A vaga fica livre para outro imóvel. O anúncio continua no site.</p>' +
+        '<div class="gs-lin">' + mot + '</div>' +
+        '<div class="linha-acoes"><button class="btn pri" data-pt-ok' + dis + '>' + (PT.ocupado ? 'Gravando…' : 'Tirar dos portais') + '</button><button class="btn" data-pt-cancela' + dis + '>Cancelar</button></div></div>';
+    }
+    // por ou trocar
+    var e = f.entra;
+    var titulo = f.tipo === 'trocar' ? 'Trocar ' + esc(f.ref) + ' por outro imóvel' : 'Pôr um imóvel nos portais';
+    var avisoDest = f.tipo === 'trocar' && f.destaque ? '<p class="s">' + esc(f.ref) + ' é destaque: o destaque não passa para o imóvel que entra. Depois da troca, ligue o destaque onde quiser.</p>' : '';
+    var escolha = e ? '<p><b>Entra: ' + esc(e.ref) + '</b> · ' + esc([e.tipo, modTxt(e.modalidade), e.bairro].filter(Boolean).join(' · ')) + ' · ' + brl(e.valor) +
+        ' <button type="button" class="btn" data-pt-limpa' + dis + '>Escolher outro</button></p>' +
+        '<div class="gs-lin gs-pt-campos"><label>CEP (obrigatório)<input id="ptCep" inputmode="numeric" maxlength="9" value="' + esc(f.cep || '') + '" placeholder="00000-000"></label>' +
+        '<label>Rua (só o nome, sem número)<input id="ptRua" maxlength="120" value="' + esc(f.rua || '') + '"></label></div>' +
+        (/\s\d+\w*$/.test(f.rua || '') ? '<p class="s gs-pt-aviso">A rua termina em número. Se for o número do imóvel, apague; se fizer parte do nome da rua (ex.: Rua 267), pode manter.</p>' : '') +
+        '<p class="s">No portal aparecem só a rua e o bairro, nunca o número. Confira se a rua está certa.</p>'
+      : '<p class="s">Escolha abaixo, na lista de candidatos, o imóvel que entra (botão <b>Escolher</b>).</p>';
+    return '<div class="cartao gs-conf" id="gsPtForm"><b>' + titulo + '</b>' + avisoDest + escolha + '<div class="gs-lin">' + mot + '</div>' +
+      '<div class="linha-acoes"><button class="btn pri" data-pt-ok' + (e ? dis : ' disabled') + '>' + (PT.ocupado ? 'Gravando…' : f.tipo === 'trocar' ? 'Confirmar a troca' : 'Pôr nos portais') + '</button>' +
+      '<button class="btn" data-pt-cancela' + dis + '>Cancelar</button></div></div>';
+  }
+
+  function desenharPortais(main) {
+    var cab = '<div class="linha-acoes" style="margin-bottom:12px"><button class="btn" data-pt-volta>‹ Voltar à lista</button></div>';
+    if (!PT.dados) {
+      main.innerHTML = cab + (PT.erro ? '<div class="msg erro">' + esc(PT.erro) + '</div><button class="btn" data-pt-recarrega>Tentar de novo</button>' : '<div class="vazio">Carregando os portais…</div>');
+      main.querySelector('[data-pt-volta]').onclick = function () { PT.aberto = false; desenhar(main); };
+      var b0 = main.querySelector('[data-pt-recarrega]'); if (b0) b0.onclick = function () { carregarPortais(main); };
+      return;
+    }
+    var c = ptCota(), cheio = c.an >= c.maxAn, dCheio = c.de >= c.maxDe, dis = PT.ocupado ? ' disabled' : '';
+    var COLS = [['ref', 'Anúncio'], ['nota', 'Nota'], ['situacao', 'Situação'], ['dias', 'No ar'], ['vis_dia', 'Visitas/dia'], ['contatos', 'Contatos']];
+    var linhas = ptLinhas().map(function (x) {
+      var u = siteUrl(x.slug), noAr = x.no_ar_desde ? dataBR(x.no_ar_desde) + (x.dias != null ? '<span class="s" style="display:block">' + x.dias + ' dia' + (x.dias === 1 ? '' : 's') + '</span>' : '') : '—';
+      var dest = x.destaque ? '<span class="gs-pt dest">★ Destaque</span>' + (x.destaque_fraco ? ' <span class="gs-pt warn">fraco</span>' : '') : '';
+      var bDest = x.destaque ? '<button class="btn" data-pt-dest="0" data-l="' + esc(x.listing) + '"' + dis + '>Tirar destaque</button>'
+        : '<button class="btn" data-pt-dest="1" data-l="' + esc(x.listing) + '"' + (dCheio ? ' disabled title="Já há 2 destaques"' : dis) + '>Destacar</button>';
+      return '<tr><td class="c-nome"><div><b>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(x.ref) + '</a>' : esc(x.ref)) + '</b> ' + dest +
+          '<span class="s" style="display:block">' + esc([x.tipo, modTxt(x.modalidade), x.bairro].filter(Boolean).join(' · ')) + ' · ' + brl(x.valor) + '</span>' +
+          (x.motivo ? '<details class="gs-pt-hist"><summary>Histórico</summary><span class="s">' + esc(x.motivo) + '</span></details>' : '') + '</div></td>' +
+        '<td data-r="Nota" class="num"><b>' + num1(x.nota) + '</b></td><td data-r="Situação">' + ptSit(x.situacao) + '</td>' +
+        '<td data-r="No ar desde">' + noAr + '</td><td data-r="Visitas/dia" class="num">' + num1(x.vis_dia) + (x.visualizacoes != null ? '<span class="s" style="display:block">' + x.visualizacoes + ' no total</span>' : '') + '</td>' +
+        '<td data-r="Contatos" class="num">' + (x.contatos == null ? '—' : x.contatos) + (x.ultimo_lead ? '<span class="s" style="display:block">último ' + dataBR(x.ultimo_lead) + '</span>' : '') + '</td>' +
+        '<td class="c-acoes"><div class="linha-acoes">' + bDest + '<button class="btn" data-pt-trocar data-l="' + esc(x.listing) + '"' + dis + '>Trocar</button>' +
+        '<button class="btn" data-pt-tirar data-l="' + esc(x.listing) + '"' + dis + '>Tirar</button></div></td></tr>';
+    }).join('');
+    var CL = ptCand(), escolhendo = PT.form && (PT.form.tipo === 'trocar' || PT.form.tipo === 'por');
+    var cands = CL.slice(0, PT.ver).map(function (x) {
+      var u = siteUrl(x.slug);
+      var bot = escolhendo ? '<button class="btn pri" data-pt-escolhe="' + esc(x.codigo + '|' + x.modalidade) + '"' + dis + '>Escolher</button>'
+        : '<button class="btn" data-pt-por="' + esc(x.codigo + '|' + x.modalidade) + '"' + (cheio ? ' disabled title="Os 15 anúncios estão ocupados: use Trocar"' : dis) + '>Pôr</button>';
+      return '<tr><td class="c-nome"><b>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(x.ref) + '</a>' : esc(x.ref)) + '</b><span class="s" style="display:block">' + esc([x.tipo, modTxt(x.modalidade), x.bairro].filter(Boolean).join(' · ')) + '</span></td>' +
+        '<td data-r="Valor" class="num">' + brl(x.valor) + '</td><td data-r="Procura no portal" class="num">' + num1(x.n_perfil) + '</td>' +
+        '<td data-r="Fotos" class="num">' + (x.fotos == null ? '—' : num1(x.fotos)) + '</td>' +
+        '<td data-r="CEP">' + (x.cep ? esc(x.cep) : '<span class="gs-pt warn">falta</span>') + '</td>' +
+        '<td class="c-acoes"><div class="linha-acoes">' + bot + '</div></td></tr>';
+    }).join('');
+    var modChips = [['', 'Todos'], ['anual', 'Locação'], ['venda', 'Venda']].map(function (m) {
+      return '<button type="button" class="gs-chip" data-pt-mod="' + m[0] + '" aria-pressed="' + (PT.mod === m[0]) + '">' + m[1] + '</button>'; }).join('');
+    var med = PT.dados.ultima_medida ? 'Visitas e cliques medidos no Canal Pro em ' + dataHoraBR(PT.dados.ultima_medida) + '.' : 'Ainda sem medição do Canal Pro.';
+    main.innerHTML = cab +
+      '<div class="cartao gs-topo"><div><h3>Portais · Canal Pro</h3><p class="s">ZAP, Viva Real e OLX. Tudo fica registrado com o seu nome e vai junto para o HUB. O portal lê as mudanças 2 vezes por dia (~3h30 e ~15h30).</p></div>' +
+      '<div class="gs-pt-cota"><span><b>' + c.an + '</b> de ' + c.maxAn + ' anúncios</span><span><b>' + c.de + '</b> de ' + c.maxDe + ' destaques</span></div></div>' +
+      '<p class="s">' + med + ' Nota de 0 a 10: alcance 40%, conversão 30%, contato recente 10%, qualidade 10% e procura 10%. Manter a partir de 7, observar de 4 a 7, trocar abaixo de 4.</p>' +
+      (PT.erro ? '<div class="msg erro" style="margin-bottom:10px">' + esc(PT.erro) + '</div>' : '') +
+      (PT.msg ? '<div class="msg ok" style="margin-bottom:10px">' + esc(PT.msg) + '</div>' : '') +
+      ptFormHtml() +
+      '<div class="lista-acessos"><div class="ordenar">Ordenar por: ' + COLS.map(function (k) { return '<button type="button" data-pt-ord="' + k[0] + '">' + k[1] + ptSeta(k[0]) + '</button>'; }).join('') + '</div>' +
+      '<table class="ac"><thead><tr>' + COLS.map(function (k) { return '<th><button type="button" data-pt-ord="' + k[0] + '">' + k[1] + ptSeta(k[0]) + '</button></th>'; }).join('') + '<th></th></tr></thead><tbody>' +
+      (linhas || '<tr><td colspan="7">Nenhum anúncio nos portais.</td></tr>') + '</tbody></table></div>' +
+      '<div class="cartao" id="gsPtCand" style="margin-top:16px"><h3>Candidatos</h3><p class="s">Imóveis no ar no site e fora dos portais (' + (PT.dados.total_candidatos || 0) + '; os ' + ((PT.dados.candidatos || []).length) + ' de maior procura aparecem aqui). "Procura no portal": 10 = locação de apartamento até R$ 10 mil, a que mais recebe contato; venda fica entre 3 e 4.</p>' +
+      '<div class="gs-chips">' + modChips + '</div><div class="gs-filtros gs-pt-filtro"><input id="ptBusca" type="search" placeholder="Buscar em todos: código, tipo ou bairro…" value="' + esc(PT.q) + '" aria-label="Buscar candidato"></div>' +
+      '<div class="lista-acessos"><table class="ac"><thead><tr><th>Imóvel</th><th>Valor</th><th>Procura</th><th>Fotos</th><th>CEP</th><th></th></tr></thead><tbody>' +
+      (cands || '<tr><td colspan="6">' + (PT.buscando ? 'Buscando…' : 'Nenhum candidato neste filtro.') + '</td></tr>') + '</tbody></table></div>' +
+      (CL.length > PT.ver ? '<button class="btn" data-pt-mais style="margin-top:8px">Mostrar mais (' + (CL.length - PT.ver) + ')</button>' : '') + '</div>' +
+      '<p class="s" style="margin-top:16px">' + VERSAO + '</p>';
+    ligarPortais(main);
+  }
+
+  async function ptBuscar(main) {
+    var q = PT.q.trim(), foco = function () { var n = main.querySelector('#ptBusca'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
+    if (q.length < 2) { PT.busca = null; desenhar(main); foco(); return; }
+    PT.buscando = true; desenhar(main); foco();
+    try { var r = await C.sb.rpc('site_portais_candidatos', { p_busca: q }); if (r.error) throw new Error(r.error.message); if (PT.q.trim() === q) PT.busca = r.data || []; }
+    catch (e) { PT.busca = []; PT.erro = 'A busca falhou: ' + (e.message || e) + '.'; }
+    PT.buscando = false; if (PT.aberto && G.main === main && PT.q.trim() === q) { desenhar(main); foco(); }
+  }
+  function ptAchar(l) { return ((PT.dados && PT.dados.anuncios) || []).filter(function (x) { return x.listing === l; })[0]; }
+  function ptLerForm(main) {
+    var f = PT.form; if (!f) return;
+    var m = main.querySelector('#ptMot'); if (m) f.motivo = m.value;
+    var cp = main.querySelector('#ptCep'); if (cp) f.cep = cp.value;
+    var ru = main.querySelector('#ptRua'); if (ru) f.rua = ru.value;
+  }
+  function ptEscolher(main, chave) {
+    ptLerForm(main);
+    var p = chave.split('|'), x = ((PT.dados && PT.dados.candidatos) || []).concat(PT.busca || []).filter(function (c) { return c.codigo === p[0] && c.modalidade === p[1]; })[0];
+    if (!x) return;
+    PT.form.entra = x; PT.form.cep = x.cep ? String(x.cep).replace(/\D/g, '').replace(/^(\d{5})(\d{3})$/, '$1-$2') : ''; PT.form.rua = String(x.rua || '').split(',')[0].trim();
+    desenhar(main);
+    var fm = main.querySelector('#gsPtForm'); if (fm) fm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  async function ptGravar(main) {
+    var f = PT.form; if (!f || PT.ocupado) return;
+    ptLerForm(main);
+    var mot = String(f.motivo || '').trim(), entra = null;
+    if (f.tipo !== 'destaque' && mot.length < 5) { C.toast(PT_ERRO.motivo_obrigatorio); var mi = main.querySelector('#ptMot'); if (mi) mi.focus(); return; }
+    if (f.tipo === 'trocar' || f.tipo === 'por') {
+      if (!f.entra) { C.toast(PT_ERRO.falta_imovel_que_entra); return; }
+      var cep = String(f.cep || '').replace(/\D/g, ''), rua = String(f.rua || '').split(',')[0].trim();
+      if (cep.length !== 8) { C.toast(PT_ERRO.cep_obrigatorio); var ci = main.querySelector('#ptCep'); if (ci) ci.focus(); return; }
+      if (!rua) { C.toast(PT_ERRO.falta_rua); var ri = main.querySelector('#ptRua'); if (ri) ri.focus(); return; }
+      entra = { codigo: f.entra.codigo, modalidade: f.entra.modalidade, cep: cep, rua: rua };
+    }
+    var acao = f.tipo === 'destaque' ? (f.ligar ? 'destaque_ligar' : 'destaque_desligar') : f.tipo;
+    PT.ocupado = true; PT.erro = ''; PT.msg = ''; desenhar(main);
+    try {
+      var r = await C.sb.rpc('site_portais_aplicar', { p_listing: f.listing || null, p_acao: acao, p_motivo: mot || null, p_entra: entra });
+      if (r.error) throw new Error(r.error.message || 'erro ao gravar');
+      var d = r.data || {};
+      if (!d.ok) { PT.erro = PT_ERRO[d.motivo] || ('Não gravou: ' + (d.motivo || 'motivo desconhecido') + '.'); }
+      else {
+        PT.msg = acao === 'tirar' ? d.saiu + ' saiu dos portais.' : acao === 'por' ? d.entrou + ' entrou nos portais.' :
+          acao === 'trocar' ? d.saiu + ' saiu e ' + d.entrou + ' entrou nos portais.' : 'Destaque ' + (f.ligar ? 'ligado em ' : 'tirado de ') + d.ref + '.';
+        PT.msg += ' O portal aplica na próxima leitura (~3h30 ou ~15h30).';
+        PT.form = null; C.toast(PT.msg);
+      }
+    } catch (e) { PT.erro = 'Não gravou: ' + (e.message || e) + '.'; }
+    PT.ocupado = false;
+    await carregarPortais(main);
+    window.scrollTo(0, 0);
+  }
+  function ligarPortais(main) {
+    main.querySelector('[data-pt-volta]').onclick = function () { PT.aberto = false; PT.form = null; desenhar(main); window.scrollTo(0, 0); };
+    main.querySelectorAll('[data-pt-ord]').forEach(function (b) { b.onclick = function () { var k = b.dataset.ptOrd; PT.ordem = PT.ordem.k === k ? { k: k, d: -PT.ordem.d } : { k: k, d: k === 'ref' || k === 'situacao' ? 1 : -1 }; desenhar(main); }; });
+    main.querySelectorAll('[data-pt-dest]').forEach(function (b) { b.onclick = function () { var x = ptAchar(b.dataset.l); if (!x) return; PT.form = { tipo: 'destaque', listing: x.listing, ref: x.ref, mod: x.modalidade, ligar: b.dataset.ptDest === '1' }; PT.msg = ''; PT.erro = ''; desenhar(main); window.scrollTo(0, 0); }; });
+    main.querySelectorAll('[data-pt-tirar]').forEach(function (b) { b.onclick = function () { var x = ptAchar(b.dataset.l); if (!x) return; PT.form = { tipo: 'tirar', listing: x.listing, ref: x.ref }; PT.msg = ''; PT.erro = ''; desenhar(main); window.scrollTo(0, 0); }; });
+    main.querySelectorAll('[data-pt-trocar]').forEach(function (b) { b.onclick = function () { var x = ptAchar(b.dataset.l); if (!x) return; PT.form = { tipo: 'trocar', listing: x.listing, ref: x.ref, destaque: !!x.destaque, motivo: 'Troca por um imóvel melhor' }; PT.msg = ''; PT.erro = ''; desenhar(main); window.scrollTo(0, 0); }; });
+    main.querySelectorAll('[data-pt-por]').forEach(function (b) { b.onclick = function () { PT.form = { tipo: 'por' }; PT.msg = ''; PT.erro = ''; ptEscolher(main, b.dataset.ptPor); }; });
+    main.querySelectorAll('[data-pt-escolhe]').forEach(function (b) { b.onclick = function () { ptEscolher(main, b.dataset.ptEscolhe); }; });
+    main.querySelectorAll('[data-pt-mot]').forEach(function (b) { b.onclick = function () { var i = main.querySelector('#ptMot'); if (i) { i.value = b.dataset.ptMot + (i.value && i.value.indexOf(b.dataset.ptMot) < 0 ? ' — ' + i.value : ''); i.focus(); } }; });
+    main.querySelectorAll('[data-pt-mod]').forEach(function (b) { b.onclick = function () { ptLerForm(main); PT.mod = b.dataset.ptMod; PT.ver = 20; desenhar(main); }; });
+    var lp = main.querySelector('[data-pt-limpa]'); if (lp) lp.onclick = function () { ptLerForm(main); PT.form.entra = null; desenhar(main); var cd = main.querySelector('#gsPtCand'); if (cd) cd.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    var ok = main.querySelector('[data-pt-ok]'); if (ok) ok.onclick = function () { ptGravar(main); };
+    var ca = main.querySelector('[data-pt-cancela]'); if (ca) ca.onclick = function () { PT.form = null; desenhar(main); };
+    var mais = main.querySelector('[data-pt-mais]'); if (mais) mais.onclick = function () { ptLerForm(main); PT.ver += 20; desenhar(main); };
+    var cp = main.querySelector('#ptCep'); if (cp) cp.oninput = function () { var d = cp.value.replace(/\D/g, '').slice(0, 8); cp.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; };
+    var ru = main.querySelector('#ptRua'); if (ru) ru.onchange = function () { ptLerForm(main); desenhar(main); };
+    var bu = main.querySelector('#ptBusca'), t = null;
+    if (bu) bu.oninput = function () { clearTimeout(t); t = setTimeout(function () { ptLerForm(main); PT.q = bu.value; PT.ver = 20; ptBuscar(main); }, 300); };
+  }
+
   function fechar(main) { G.aberto = ''; G.det = null; G.conf = null; G.erro = ''; desenhar(main); }
 
   function desenhar(main) {
     C.titulo('Site'); estilo(); G.main = main;
     if (H.aberto) return desenharGuia(main);
+    if (PT.aberto) return desenharPortais(main);
     if (E.aberto) return desenharEstudio(main);
     if (P.aberto) return desenharPedidos(main);
     if (G.aberto) return desenharImovel(main);
@@ -1075,6 +1305,6 @@
     versao: VERSAO,
     pode: function (eu) { return !!eu && eu.ativo && (eu.papel === 'gestor' || eu.papel === 'diretor'); }, // quem manda é o banco
     tela: function (main, ctx, links) { C = ctx; G.links = links || ''; if (G.aberto && !G.det) G.aberto = ''; miniaturaReserva(main); abrir(main); },
-    sair: function () { RN.aberto = false; RN.conf = null; RN.msg = ''; RN.erro = ''; F = null; H.aberto = false; P.aberto = false; P.dados = null; P.form = null; P.msg = ''; P.erro = ''; P.ocupado = ''; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
+    sair: function () { PT.aberto = false; PT.dados = null; PT.form = null; PT.msg = ''; PT.erro = ''; PT.ocupado = false; PT.q = ''; PT.mod = ''; PT.ver = 20; PT.busca = null; PT.buscando = false; RN.aberto = false; RN.conf = null; RN.msg = ''; RN.erro = ''; F = null; H.aberto = false; P.aberto = false; P.dados = null; P.form = null; P.msg = ''; P.erro = ''; P.ocupado = ''; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
   };
 })();
