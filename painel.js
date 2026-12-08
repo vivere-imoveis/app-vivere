@@ -2856,8 +2856,11 @@ function gavetaLead(id) {
     </form>
     <datalist id="refsVit">${refs.slice(0, 800).map((r) => `<option value="${esc(r)}">`).join('')}</datalist>
     ${novo ? '' : `<div class="painel"><h2>Registrar tratativa</h2>
+      <p class="mut peq" style="margin:4px 0 0">1. Conte o que aconteceu. 2. Diga o próximo passo e a data: a Vivian lembra você no dia e o lead sai de "Sem próxima ação".</p>
       <form id="fHist" class="form" style="margin-top:10px"><label class="c">Tipo<select id="hTipo">${TIPOS_HIST.map((t) => `<option>${t}</option>`).join('')}</select></label>
-      <label class="c inteiro">O que aconteceu<textarea id="hTexto" required placeholder="Digite ou toque no microfone do teclado para ditar. Ex.: liguei, pediu opções no Itacorubi até R$ 1,2 mi"></textarea></label>
+      <label class="c inteiro">O que aconteceu<textarea id="hTexto" required placeholder="Digite ou toque no microfone do teclado para ditar. Ex.: liguei, não atendeu; me lembre dia 15/12"></textarea></label>
+      <label class="c">Próximo passo<input id="hProx" value="${esc(l.prox_acao || '')}" placeholder="Ex.: ligar de novo, enviar opções"></label>
+      <label class="c">Quando<input id="hData" type="date" value="${esc(l.data_prox || '')}"><span id="hDataDica" class="mut peq" style="display:block;margin-top:3px" hidden></span></label>
       <div class="inteiro"><button class="b p" type="submit">Registrar</button></div></form>
       <div class="hist" id="histLista" style="margin-top:14px">${htmlHist(l)}</div></div>
     ${blocoNegocios(id, l)}
@@ -5022,12 +5025,49 @@ async function salvarLead(form) {
     if (ok) fechar();
   }
 }
+// Tratativa intuitiva (08/12/2026, caso Arthur): o corretor escrevia "me lembre dia 15/12" só no texto e o lead seguia em Novo e sem próxima ação.
+// Agora o quadro tem Próximo passo e Quando; a data escrita no texto ("dia 15/12", "amanhã", "daqui a 3 dias", "semana que vem") preenche o Quando sozinha;
+// e o 1º contato (Ligação, WhatsApp, E-mail, Visita) tira o lead de Novo/A captar para Contato feito.
+function dataDoTexto(t) {
+  const x = String(t || '').toLowerCase(), d0 = new Date(); d0.setHours(12, 0, 0, 0);
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const soma = (n) => { const d = new Date(d0); d.setDate(d.getDate() + n); return iso(d); };
+  let m = x.match(/(dia|em|at[ée]|para|pra|no|na)?\s*(?:^|[^\d,.])(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?!\d)(?!\s*(quarto|dorm|su[ií]te|banh|vaga))/);
+  if (m && !m[1] && m[3].length < 2) m = null;   // "3/4 quartos" não é data; "dia 3/4" e "15/12" são
+  if (m) m = [m[0], m[2], m[3], m[4]];
+  if (m) { const dd = +m[1], mm = +m[2]; let aa = m[3] ? +m[3] : d0.getFullYear(); if (aa < 100) aa += 2000;
+    if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) { let d = new Date(aa, mm - 1, dd, 12); if (!m[3] && d < d0) d = new Date(aa + 1, mm - 1, dd, 12); return iso(d); } }
+  if (/depois de amanh[ãa]/.test(x)) return soma(2);
+  if (/amanh[ãa]/.test(x)) return soma(1);
+  m = x.match(/daqui a (\d{1,2}) dias?/); if (m) return soma(+m[1]);
+  if (/semana que vem|pr[óo]xima semana/.test(x)) return soma(7);
+  return '';
+}
+function hDataDoTexto() {
+  const t = document.getElementById('hTexto'), d = document.getElementById('hData'), dica = document.getElementById('hDataDica'); if (!t || !d) return;
+  const v = dataDoTexto(t.value);
+  if (v && (!d.value || d.dataset.auto === '1')) { d.value = v; d.dataset.auto = '1'; if (dica) { dica.hidden = false; dica.textContent = 'Data lida do texto: ' + dt(v) + '. Confira.'; } }
+}
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'hTexto') hDataDoTexto(); if (e.target && e.target.id === 'hData') { e.target.dataset.auto = ''; const dc = document.getElementById('hDataDica'); if (dc) dc.hidden = true; } });
 async function registrarHist(form) {
   const id = document.getElementById('fLead').dataset.id, l = S.leads[id]; if (!l) return;
   const texto = val('hTexto'); if (!texto) return;
-  const h = [...histDe(l), { em: agora().slice(0, 16), tipo: val('hTipo'), texto }];
-  const ok = await gravar(() => db.collection('leads').doc(id).update({ historico: h, atualizado_em: agora(), origem: 'painel' }), 'Tratativa registrada.');
-  if (ok) { document.getElementById('hTexto').value = ''; const hl = document.getElementById('histLista'); if (hl) hl.innerHTML = htmlHist({ historico: h }); }
+  const tipo = val('hTipo'), h = [...histDe(l), { em: agora().slice(0, 16), tipo, texto }];
+  let prox = val('hProx'), data = val('hData') || dataDoTexto(texto);
+  if (data && !prox) prox = 'Retornar contato' + (l.nome ? ' com ' + String(l.nome).split(' ')[0] : '');
+  const patch = { historico: h, atualizado_em: agora(), origem: 'painel' };
+  if (prox !== (l.prox_acao || '') || data !== (l.data_prox || '')) { if (prox || data) { patch.prox_acao = prox; patch.data_prox = data; } }
+  const et = etapaDe(l), contato = /Liga|WhatsApp|E-mail|Visita/.test(tipo);
+  if (contato && (et === 'Novo' || et === 'A captar') && FC.def(funilDe(l)).etapas.includes('Contato feito')) patch.etapa = 'Contato feito';
+  const semProxFinal = !(patch.prox_acao || l.prox_acao) && !(patch.data_prox || l.data_prox);
+  const ok = await gravar(() => db.collection('leads').doc(id).update(patch), semProxFinal ? 'Tratativa registrada. Falta o próximo passo e a data: sem isso o lead fica em "Sem próxima ação".' : 'Tratativa registrada' + (patch.data_prox ? '. Lembrete em ' + dt(patch.data_prox) : '') + (patch.etapa ? '. Lead em Contato feito.' : '.'));
+  if (ok) {
+    S.leads[id] = { ...S.leads[id], ...patch };
+    document.getElementById('hTexto').value = ''; const hd = document.getElementById('hDataDica'); if (hd) hd.hidden = true;
+    const hl = document.getElementById('histLista'); if (hl) hl.innerHTML = htmlHist({ historico: h });
+    const a = document.getElementById('lProx'), d = document.getElementById('lData'), e = document.getElementById('lEtapa');
+    if (a && 'prox_acao' in patch) a.value = patch.prox_acao; if (d && 'data_prox' in patch) d.value = patch.data_prox; if (e && patch.etapa) e.value = patch.etapa;
+  }
 }
 async function enviarAlteracao(form) {
   const id = form.dataset.id, m = S.meus[id], err = document.getElementById('eAlt'); err.textContent = '';
