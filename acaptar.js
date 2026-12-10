@@ -311,9 +311,12 @@
       if (c) {
         var tels = (c.telefones || []).map(function (n) { return '<span class="tel" data-sens>' + esc(fmtTel(n)) + '</span> <button class="copiar" data-copiar="' + esc(n) + '">Copiar</button>'; }).join('<br>');
         var mails = (c.emails || []).map(function (m) { return '<span data-sens>' + esc(m) + '</span> <button class="copiar" data-copiar="' + esc(m) + '">Copiar</button>'; }).join('<br>');
-        dados = '<dl class="campos">' +
-          '<div><dt>Proprietário</dt><dd data-sens>' + esc(c.nome || '—') + '</dd></div>' +
-          '<div><dt>' + (mails ? 'Telefone e e-mail' : 'Telefone') + '</dt><dd>' + (tels || '—') + (mails ? '<br>' + mails : '') + '</dd></div>' +
+        // 10/12/2026: anúncio de portal sem telefone do dono (coletor da nuvem) entra na base com contato pelo link do anúncio
+        var porLink = !tels && /^https?:\/\//i.test(c.link || '');
+        dados = (porLink ? '<div class="msg aviso" style="margin:8px 0"><b>Contato pelo link do anúncio.</b> O portal não mostra o telefone do proprietário: fale com ele pelo chat ou pelo botão de contato do próprio anúncio. <a href="' + esc(c.link) + '" target="_blank" rel="noopener noreferrer">Abrir o anúncio ↗</a></div>' : '') +
+          '<dl class="campos">' +
+          '<div><dt>Proprietário</dt><dd data-sens>' + esc(c.nome || (porLink ? 'pelo anúncio' : '—')) + '</dd></div>' +
+          '<div><dt>' + (mails ? 'Telefone e e-mail' : 'Telefone') + '</dt><dd>' + (tels || (porLink ? '<span class="pill">Contato pelo link do anúncio</span>' : '—')) + (mails ? '<br>' + mails : '') + '</dd></div>' +
           '<div><dt>Achado em</dt><dd>' + (/^https?:\/\//i.test(c.link || '') ? '<a href="' + esc(c.link) + '" target="_blank" rel="noopener noreferrer">' + esc(origemDe(v)) + ' ↗</a>' : esc(origemDe(v))) + '</dd></div>' +
           '<div><dt>Captado em</dt><dd>' + dataBR(t.travado_em) + '<span class="s">' + nContatos(t) + '</span></dd></div>' +
           (c.titulo ? '<div class="largo"><dt>Anúncio</dt><dd>' + esc(c.titulo) + '</dd></div>' : '') +
