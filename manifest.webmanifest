@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Vivere Imóveis Selecionados",
+  "short_name": "Vivere",
+  "description": "App da Vivere: painel, HUB e Vivian.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f5f0",
+  "theme_color": "#1d2840",
+  "icons": [
+    { "src": "icones-app/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones-app/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones-app/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
