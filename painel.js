@@ -3591,6 +3591,24 @@ const arrF = (x) => (Array.isArray(x) ? x : []);
 const nLazer = (n) => arrF(n.fotos_lazer).length + arrF(n.fotos_lazer_vivian).length;
 const nPlaca = (n) => arrF(n.foto_placa).length + arrF(n.foto_placa_vivian).length;
 // trava do Aprovar (o envio passa): lazer sem as fotos, ou condomínio sem dizer se tem lazer
+// 11/12/2026 (Cleiton): aprovação de diretor sobe ao site com a área de lazer pendente, desde que o essencial esteja certo;
+// as pendências vão ao corretor com prazo de 48 h (mesma regra da Vivian e do banco, privado.cad_f3_trava)
+function essenciaisSite(n) {
+  const d = (n && n.dados) || {}, f = [], tipo = String(d.tipo || ''), terreno = /terreno/i.test(tipo), comercial = /sala|loja|galp/i.test(tipo);
+  if (!tipo) f.push('tipo do imóvel'); if (!d.finalidade) f.push('finalidade'); if (!String(d.bairro || '').trim()) f.push('bairro');
+  if (!String(d.logradouro || '').trim()) f.push('endereço'); if (!(Number(d.valor) > 0)) f.push('valor');
+  if (!(Number(d.area_privativa) > 0) && !(terreno && Number(d.area_terreno || d.area_total) > 0)) f.push(terreno ? 'área do terreno' : 'área privativa');
+  if (!terreno && !comercial && (d.dorm === undefined || d.dorm === null || d.dorm === '')) f.push('dormitórios');
+  if (!String(d.p_nome || '').trim()) f.push('nome do proprietário'); if (!String(d.p_celular || '').trim()) f.push('celular do proprietário');
+  if (nFotosAll(n) + ((n && n.fotos_drive) || []).length < 5) f.push('pelo menos 5 fotos');
+  return f;
+}
+const travaAprovar = (n) => (travaLazer(n) && essenciaisSite(n).length ? `${travaLazer(n)}; e falta o essencial do site: ${essenciaisSite(n).join(', ')}` : '');
+function textoPendencias48(n) {
+  const f = faltantes(n).slice(0, 12); if (!f.length) return '';
+  const p = new Date(Date.now() + 48 * 3600e3).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
+  return `Aprovado para o site com pendências. Completem até ${p} (48 h): ${f.join('; ')}.`;
+}
 function travaLazer(n) { const d = (n && n.dados) || {}; if (lazerSim(d) && nLazer(n) < MIN_FOTOS_LAZER) return `faltam as fotos das áreas de lazer (${nLazer(n)} de ${MIN_FOTOS_LAZER})`; if (vazio_(d.lazer) && pareceCond(d)) return 'falta dizer se o condomínio, prédio ou loteamento tem área de lazer (e mandar as fotos)'; return ''; }
 // quem decide cadastro novo (16/11/2026): Cleiton, William e Nicollas; fora do app (artefato do Cleiton) vale
 const APROVADORES_CAD = ['cleiton', 'william', 'nicollas'];
@@ -3894,7 +3912,7 @@ function gavetaSol(id) {
   const aprova = S.gestor && st === 'pendente' && tipo !== 'corretor_anunciante' ? decNoPainel(s) : S.ehDono && st === 'pendente' && tipo === 'corretor_anunciante' ? '<div class="painel peq faixa-dono">Registro automático: a entrega diária marca o telefone no cadastro de corretores anunciantes do HUB (Captação), onde a diretoria pode liberar.</div>' : S.ehDono && st === 'pendente' && tipo === 'captacao' ? decCapt(id, s) : S.ehDono && st === 'pendente' && tipo === 'novo_imovel' && !podeDecidirCad() ? '<div class="painel peq faixa-dono">Cadastro de imóvel novo: quem decide é o Cleiton, o William ou o Nicollas (aqui ou pela Vivian).</div>' : S.ehDono && st === 'pendente' ? `<div class="painel"><h2>Decisão da diretoria</h2>${tipo === 'novo_imovel' && travaLazer(s) ? `<p class="falta" style="margin:8px 0 0">Aprovar travado: ${esc(travaLazer(s))}. Peça o complemento.</p>` : ''}
     <label class="c" style="margin-top:10px">Mensagem ao corretor (obrigatória para pedir complemento ou recusar)<textarea id="respDec" placeholder="Ex.: insira mais 10 fotos, com a fachada e a área de lazer"></textarea></label>
     ${falta.length ? `<button class="copiar" type="button" data-inserirfalta="${esc(id)}" style="justify-self:start">Inserir na mensagem o que falta (${falta.length})</button>` : ''}
-    <div class="linha" style="margin-top:10px"><button class="b p" type="button" data-decidir="${esc(id)}|aprovada"${tipo === 'novo_imovel' && travaLazer(s) ? ' disabled' : ''}>Aprovar</button><button class="b" type="button" data-decidir="${esc(id)}|complemento">Pedir complemento</button><button class="b" type="button" data-decidir="${esc(id)}|recusada">Recusar</button><span class="erro" id="eDec"></span></div></div>` : '';
+    <div class="linha" style="margin-top:10px"><button class="b p" type="button" data-decidir="${esc(id)}|aprovada"${tipo === 'novo_imovel' && travaAprovar(s) ? ' disabled' : ''}>Aprovar</button><button class="b" type="button" data-decidir="${esc(id)}|complemento">Pedir complemento</button><button class="b" type="button" data-decidir="${esc(id)}|recusada">Recusar</button><span class="erro" id="eDec"></span></div></div>` : '';
   const editavel = tipo !== 'alteracao' && (st === 'rascunho' || st === 'complemento');
   const editar = !S.ehDono && editavel ? `<button class="b p" type="button" data-continuar="${esc(id)}">${st === 'complemento' ? 'Complementar o pedido' : 'Continuar o cadastro'}</button>` : !S.ehDono && st === 'complemento' ? '<span class="peq mut">Envie uma nova alteração com o que a diretoria pediu.</span>' : '';
   const cancelar = !S.ehDono && st === 'pendente' ? `<button class="b" type="button" data-cancelar="${esc(id)}">Cancelar pedido</button>` : '';
@@ -3928,10 +3946,11 @@ async function decidir(id, status) {
   const resp = val('respDec'), e = document.getElementById('eDec');
   const sol0 = S.sol[id] || {};
   if (sol0.tipo === 'novo_imovel' && !podeDecidirCad()) { e.textContent = 'Cadastro de imóvel novo: só o Cleiton, o William ou o Nicollas decidem.'; return; }
-  if (status === 'aprovada' && sol0.tipo === 'novo_imovel' && travaLazer(sol0)) { e.textContent = 'Não dá para aprovar: ' + travaLazer(sol0) + '. Peça o complemento.'; return; }
+  if (status === 'aprovada' && sol0.tipo === 'novo_imovel' && travaAprovar(sol0)) { e.textContent = 'Não dá para aprovar: ' + travaAprovar(sol0) + '. Peça o complemento.'; return; }
   if (status !== 'aprovada' && !resp) { e.textContent = status === 'complemento' ? 'Escreva o que o corretor precisa completar.' : 'Escreva o motivo da recusa para o corretor.'; return; }
   const capt = (S.sol[id] || {}).tipo === 'captacao', doc = { status, resposta: resp, em: agora(), por: 'diretoria' };
   { const eu = euPonte(); if (eu && eu.eu_nome) { doc.por_nome = eu.eu_nome; if (eu.eu_corretor) doc.por_id = eu.eu_corretor; } doc.origem = doc.origem || 'painel'; }
+  if (status === 'aprovada' && sol0.tipo === 'novo_imovel' && textoPendencias48(sol0)) { doc.resposta = [resp, textoPendencias48(sol0)].filter(Boolean).join(' '); doc.com_pendencias = true; doc.prazo_pendencias = new Date(Date.now() + 48 * 3600e3).toISOString(); } // 11/12/2026
   if (capt) {
     doc.origem = 'painel';
     if (status === 'aprovada') { doc.entrega = 'pendente'; doc.resposta = (resp ? resp + ' · ' : '') + 'Captação aprovada: o proprietário chega em Meus leads, com telefone e roteiro, na entrega das 7h43.'; }
