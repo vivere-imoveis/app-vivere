@@ -157,7 +157,7 @@
     ig_alc: (M) => { const x = M.instagram_insights; return x && x.linha_base ? [x.linha_base.contas_alcancadas_28d, x.periodo] : null; },
     ig_conv: (M) => { const x = M.instagram_insights; return x && x.linha_base ? [x.linha_base.conversas_iniciadas_28d, x.periodo] : null; },
     ig_idade: (M) => { const i = (M.instagram_insights || {}).publico_idade; if (!i) return null; const v = (+i['35-44'] || 0) + (+i['45-54'] || 0) + (+i['55-64'] || 0); return v ? [Math.round(v * 10) / 10, M.instagram_insights.periodo] : null; },
-    site_dia: (M) => { const v = M.site_visitas || {}, h = String(v.atualizado_em || '').slice(0, 10) || new Date().toISOString().slice(0, 10), ini = new Date(new Date(h + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10); const d = (v.dias || []).filter((x) => x[0] < h && x[0] >= ini); return d.length ? [Math.round(d.reduce((s, x) => s + (+x[2] || 0), 0) / d.length), M.site_visitas.atualizado_em] : null; },
+    site_dia: (M) => { const v = M.site_visitas || {}, h = String(v.atualizado_em || '').slice(0, 10) || new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10) /* 12/12/2026 issue #22 */, ini = new Date(new Date(h + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10); const d = (v.dias || []).filter((x) => x[0] < h && x[0] >= ini); return d.length ? [Math.round(d.reduce((s, x) => s + (+x[2] || 0), 0) / d.length), M.site_visitas.atualizado_em] : null; },
     site_ig: (M) => { const v = M.site_visitas; if (!v || !v.origem_br || !v.total) return null; const o = v.origem_br.find((x) => /instagram/i.test(x[0])); return v.total.visitas_br ? [Math.round(((o ? +o[1] : 0) / v.total.visitas_br) * 1000) / 10, v.atualizado_em] : null; },
     site_google: (M) => { const v = M.site_visitas; if (!v || !v.origem_br || !v.total) return null; const o = v.origem_br.find((x) => /^google$/i.test(x[0])); return v.total.visitas_br ? [Math.round(((o ? +o[1] : 0) / v.total.visitas_br) * 1000) / 10, v.atualizado_em] : null; },
     sc_alvo: (M) => { const k = Object.keys(M).filter((x) => /^search_console_/.test(x)).sort().pop(); const s = k && M[k]; return s && s.buscas_alvo ? [s.buscas_alvo.filter((x) => +x[3] > 0 && +x[3] <= 10).length, s.periodo] : null; },
@@ -408,7 +408,7 @@
   function registros() {
     if (!H.carregado[C.reg]) return H.vazio('Carregando…');
     const todos = H.lista(C.reg).slice().sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')) || String(b.criado_em || '').localeCompare(String(a.criado_em || '')));
-    const sete = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const sete = new Date(Date.now() - 3 * 3600e3 - 7 * 864e5).toISOString().slice(0, 10); // 12/12/2026 issue #22: dia de Brasília
     const cont = {}; todos.filter((r) => String(r.data || '') >= sete).forEach((r) => { cont[r.tipo] = (cont[r.tipo] || 0) + 1; });
     const L = V.regTipo ? todos.filter((r) => r.tipo === V.regTipo) : todos;
     const filtros = `<div class="filtros"><button class="btn" data-mkt-regtipo=""${!V.regTipo ? ' style="border-color:var(--accent);font-weight:600"' : ''}>Todos (${todos.length})</button>${Object.entries(TIPO_REG).map(([k, t]) => `<button class="btn" data-mkt-regtipo="${k}"${V.regTipo === k ? ' style="border-color:var(--accent);font-weight:600"' : ''}>${t[0]}</button>`).join('')}</div>`;
