@@ -37,7 +37,7 @@
     }
     raiz.innerHTML = '<div class="form cartao"><h2>🔐 Confirmação da Vivian</h2>' +
       '<p>A Vivian recebeu, pelo seu WhatsApp, um pedido de ação sensível (mandar mensagem a outras pessoas, decidir pedido, gravar no HUB ou ver listas completas).</p>' +
-      '<p class="s">Foi você? Ao tocar em <strong>Sou eu</strong>, essas ações ficam liberadas pela Vivian por algumas horas.</p>' +
+      '<p class="s">Foi você? Ao tocar em <strong>Sou eu</strong>, essas ações ficam liberadas pela Vivian (a tela mostra até quando).</p>' +
       '<div id="libMsg"></div>' +
       '<button class="btn pri" type="button" id="libSim">Sou eu</button>' +
       '<button class="btn perigo" type="button" id="libNao">Não fui eu</button></div>';

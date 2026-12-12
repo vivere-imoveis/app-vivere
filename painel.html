@@ -10,6 +10,12 @@
 <title>Vivere · Meu painel</title>
 <!-- casca do painel no app · painel.js e painel.css vêm do modelo dos painéis (montar_painel_app.py) · os dados vêm do Supabase pela ponte.js -->
 <link rel="icon" href="selo.png">
+<link rel="manifest" href="manifest.webmanifest?v=b97c9c7a"> <!-- 12/12/2026: app instalável (pwa.js, sw.js) -->
+<link rel="apple-touch-icon" href="icones-app/apple-touch-icon.png?v=78a54365">
+<meta name="theme-color" content="#1d2840">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vivere">
 <link rel="preload" as="font" type="font/woff2" href="fontes/jost-latin-wght.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="fontes/instrument-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="fontes/fontes.css?v=bc6aaa42">
@@ -94,5 +100,6 @@ html[data-privado="1"] .btn-privado .olho-fechado{display:block}
 <script src="nav-celular.js?v=7c8e7c7a"></script>
 <script src="densidade.js?v=174e274d"></script>
 <script src="premium.js?v=20742c16" charset="utf-8"></script>
+<script src="pwa.js?v=04db054b" charset="utf-8"></script>
 </body>
 </html>
