@@ -4,6 +4,8 @@
    Lê do Supabase (tabelas ac_*), com as regras no banco: o corretor vê os imóveis livres e os dele;
    o contato do proprietário só chega a quem travou o imóvel; gestor e diretoria veem tudo.
    Escrita só pelas funções ac_travar, ac_registrar_contato, ac_soltar, ac_pedir_captei, ac_decidir_pedido e ac_liberar.
+   12/12/2026: aba Outras imobiliárias (tabela ac_outras, lida só ao abrir a aba): anúncios das concorrentes monitoradas, a
+   imobiliária que anuncia e o endereço provável, com o aviso do que falta antes de gastar 1 Capcoin.
    Nenhum dado fica neste arquivo. */
 (function () {
   'use strict';
@@ -15,15 +17,16 @@
 
   var A = {
     sub: 'disp', im: [], tr: [], ped: [], ct: {}, carregado: false, carregando: false,
-    f: { q: '', neg: '' }, bs: {}, bAberto: false, bq: '', cod: '', ordem: { disp: { k: 'anuncio', d: -1 }, captei: { k: 'bairro', d: 1 }, dir: { k: 'desde', d: 1 }, fora: { k: 'anuncio', d: -1 } },
+    f: { q: '', neg: '' }, bs: {}, bAberto: false, bq: '', cod: '', ordem: { disp: { k: 'anuncio', d: -1 }, captei: { k: 'bairro', d: 1 }, dir: { k: 'desde', d: 1 }, fora: { k: 'anuncio', d: -1 }, outras: { k: 'prio', d: 1 } },
     confirmar: null, soltar: null, saiu: null, ocupado: false,
-    pg: {}, pgSig: {}, porPag: 50
+    pg: {}, pgSig: {}, porPag: 50,
+    ou: null, ouErro: '', ouCarregando: false, ouGer: 0, fo: { im: '', praca: '', nivel: '' }
   };
   /* paginação 50/100 (padrão de 13/11/2026; densidade, 22/11/2026): listas com mais de 50 imóveis paginam, com a escolha
      "Por página" guardada no aparelho. Mudar filtro, busca, bairro, código ou ordem volta à 1ª página. */
   try { A.porPag = +localStorage.getItem('acaptar.porPag') === 100 ? 100 : 50; } catch (e) { }
   function paginar(qual, arr) {
-    var sig = [A.f.q, A.f.neg, Object.keys(A.bs).sort().join(','), A.cod, JSON.stringify(A.ordem[qual] || '')].join('|');
+    var sig = [A.f.q, A.f.neg, Object.keys(A.bs).sort().join(','), A.cod, JSON.stringify(A.ordem[qual] || ''), qual === 'outras' ? JSON.stringify(A.fo) : ''].join('|');
     if (A.pgSig[qual] !== sig) { A.pgSig[qual] = sig; A.pg[qual] = 0; }
     var n = arr.length, pp = A.porPag, nPag = Math.max(1, Math.ceil(n / pp)), p = Math.min(A.pg[qual] || 0, nPag - 1);
     if (A.confirmar) { for (var i = 0; i < n; i++) if (arr[i].id === A.confirmar) { p = Math.floor(i / pp); break; } }
@@ -179,11 +182,14 @@
     if (e.aMax != null && (v.area == null || v.area > e.aMax)) return false;
     if (Object.keys(e.bairros).length && !e.bairros[norm(v.bairro)]) return false;
     if (e.ilha != null && (pracaDe(v) === 'continente') === e.ilha) return false;
-    if (e.txt.length) { var h = ' ' + norm([v.bairro, TIPO[v.tipo], NEG[v.negocio], v.rua, v.empreendimento, v.cod, v.cep].join(' ')); for (var i = 0; i < e.txt.length; i++) { var x = e.txt[i]; if (/^\d+$/.test(x) ? !new RegExp('(^|\\D)' + x + '(\\D|$)').test(h) : h.indexOf(x) < 0) return false; } }
+    if (e.txt.length) { var h = ' ' + norm([v.bairro, TIPO[v.tipo], NEG[v.negocio], v.rua, v.empreendimento, v.cod, v.cep, v.numero, v.unidade, (v.imobiliarias || []).join(' ')].join(' ')); for (var i = 0; i < e.txt.length; i++) { var x = e.txt[i]; if (/^\d+$/.test(x) ? !new RegExp('(^|\\D)' + x + '(\\D|$)').test(h) : h.indexOf(x) < 0) return false; } }
     return true;
   }
   // ---- Vários bairros (11/11/2026): substitui "Toda a ilha e continente" + "um bairro" ----
-  function pracaDe(v) { return PRACA[v.praca] ? v.praca : (v.fora_da_ilha ? 'continente' : 'subsidiaria'); }
+  var PRACA_OU = { norte: 'Norte da ilha', leste_sul: 'Leste e Sul da ilha' };
+  function pracas() { return A.sub === 'outras' ? PRACA_OU : PRACA; }
+  function fonteBairros() { return A.sub === 'outras' ? (A.ou || []) : A.im; }
+  function pracaDe(v) { return PRACA_OU[v.praca] ? v.praca : PRACA[v.praca] ? v.praca : (v.fora_da_ilha ? 'continente' : 'subsidiaria'); }
   function bairrosDe(base) {
     var m = {}; base.forEach(function (v) { if (!v.bairro) return; var k = norm(v.bairro); if (!m[k]) m[k] = { k: k, nome: v.bairro, praca: pracaDe(v), n: 0 }; m[k].n++; });
     return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
@@ -191,8 +197,8 @@
   function guardarBairros() { try { localStorage.setItem('acaptar-bairros', JSON.stringify(Object.keys(A.bs))); } catch (e) { } }
 
   function filtrar(arr) {
-    if (A.cod) return arr.filter(function (v) { return v.cod === A.cod; });
-    var e = entender(A.f.q, bairrosDe(A.im)), temB = Object.keys(A.bs).length > 0;
+    if (A.cod && A.sub !== 'outras') return arr.filter(function (v) { return v.cod === A.cod; });
+    var e = entender(A.f.q, bairrosDe(fonteBairros())), temB = Object.keys(A.bs).length > 0;
     return arr.filter(function (v) {
       if (A.f.neg && v.negocio !== A.f.neg) return false;
       if (temB && !A.bs[norm(v.bairro)]) return false;
@@ -216,7 +222,7 @@
 
   function filtros(base) {
     var bs = bairrosDe(base), sel = Object.keys(A.bs), nomeK = {}; bs.forEach(function (b) { nomeK[b.k] = b.nome; });
-    var e = entender(A.f.q, bairrosDe(A.im));
+    var e = entender(A.f.q, bairrosDe(fonteBairros())), PR = pracas();
     var rotB = !sel.length ? 'Bairros: todos' : sel.length === 1 ? 'Bairro: ' + (nomeK[sel[0]] || sel[0]) : sel.length + ' bairros';
     var h = '<div class="filtros-ac">' +
       '<input type="search" id="acBusca" placeholder="Ex.: Campeche, aluguel, 3 dorm, até 4 mil" aria-label="Busca inteligente" value="' + esc(A.f.q) + '" autocomplete="off">' +
@@ -226,11 +232,11 @@
     if (sel.length) h += '<div class="chips-ac">' + sel.map(function (k) { return '<button type="button" class="chip-ac" data-acao="bx" data-id="' + esc(k) + '" aria-label="Tirar ' + esc(nomeK[k] || k) + '">' + esc(nomeK[k] || k) + ' ×</button>'; }).join('') + '<button type="button" class="chip-ac limpar" data-acao="blimpar">Limpar bairros</button></div>';
     if (A.bAberto) {
       var bq = norm(A.bq);
-      var grupos = Object.keys(PRACA).map(function (g) {
+      var grupos = Object.keys(PR).map(function (g) {
         var itens = bs.filter(function (b) { return b.praca === g && (!bq || norm(b.nome).indexOf(bq) >= 0); });
         if (!itens.length) return '';
         var todos = itens.every(function (b) { return A.bs[b.k]; });
-        return '<div class="grp-b"><div class="grp-b-t"><b>' + PRACA[g] + '</b><button type="button" class="btn" data-acao="bgrupo" data-id="' + g + '">' + (todos ? 'Desmarcar o grupo' : 'Marcar o grupo') + '</button></div><div class="ops-b">' +
+        return '<div class="grp-b"><div class="grp-b-t"><b>' + PR[g] + '</b><button type="button" class="btn" data-acao="bgrupo" data-id="' + g + '">' + (todos ? 'Desmarcar o grupo' : 'Marcar o grupo') + '</button></div><div class="ops-b">' +
           itens.map(function (b) { return '<label><input type="checkbox" data-bk="' + esc(b.k) + '"' + (A.bs[b.k] ? ' checked' : '') + '> <span>' + esc(b.nome) + '</span> <small>' + b.n + '</small></label>'; }).join('') + '</div></div>';
       }).join('');
       h += '<div class="pn-bairros"><input type="search" id="acBq" placeholder="Filtrar a lista de bairros" aria-label="Filtrar bairros" value="' + esc(A.bq) + '" autocomplete="off">' +
@@ -389,6 +395,67 @@
     return h + barraOrd('captei', cols) + pgn.topo + '<table class="ac"><thead><tr>' + cols.map(function (c) { return thOrd('captei', c[0], c[1]); }).join('') + '<th></th></tr></thead><tbody>' + linhas + '</tbody></table>' + pgn.baixo;
   }
 
+  // ---- Outras imobiliárias (12/12/2026, pedido do Cleiton) ----
+  var NIVEL = { completo: ['ok', 'Endereço completo'], falta_unidade: ['warn', 'Falta a unidade'], falta_numero: ['bad', 'Falta o número'] };
+  async function carregarOutras() {
+    if (A.ouCarregando) return; A.ouCarregando = true; A.ouErro = '';
+    var minha = A.ouGer, todos = [], POR = 1000;
+    try {
+      for (var i = 0; i < 6; i++) {
+        var r = await C.sb.from('ac_outras').select('ref,imobiliarias,anuncios,negocio,tipo,tipo_txt,bairro,praca,rua,numero,unidade,cep,preco,quartos,area,endereco_nivel,base_ref,base_nivel,captei_unidades,anunciado_em,visto_primeiro,visto_ultimo')
+          .eq('ativo', true).order('anunciado_em', { ascending: false, nullsFirst: false }).order('ref').range(i * POR, i * POR + POR - 1);
+        if (r.error) throw r.error;
+        todos = todos.concat(r.data || []); if ((r.data || []).length < POR) break;
+      }
+      if (minha !== A.ouGer) return;
+      A.ou = todos.map(function (v) { v.id = v.ref; return v; });
+    } catch (e) { if (minha !== A.ouGer) return; A.ouErro = 'Não foi possível carregar os anúncios das outras imobiliárias: ' + ((e && e.message) || e); }
+    A.ouCarregando = false; if (A.sub === 'outras') desenhar();
+  }
+  function endOutras(v) { return [v.rua, v.numero].filter(Boolean).join(', ') + (v.unidade ? ' · un. ' + v.unidade : ''); }
+  function valOutras(v, k) {
+    if (k === 'prio') return (v.negocio === 'aluguel' ? 0 : 10) + (v.endereco_nivel === 'completo' ? 0 : v.endereco_nivel === 'falta_unidade' ? 1 : 2);
+    if (k === 'imob') return nulo((v.imobiliarias || [])[0]); if (k === 'nivel') return { completo: 0, falta_unidade: 1, falta_numero: 2 }[v.endereco_nivel];
+    return valImovel(v, k);
+  }
+  function telaOutras() {
+    var intro = '<p class="s" style="margin:0 0 10px">Anúncios das imobiliárias que monitoramos no Norte e no Leste/Sul da ilha, com quem anuncia e o endereço provável. O endereço é o do anúncio: confirme antes de usar. Só vale gastar 1 Capcoin quando o endereço estiver completo; em prédio e condomínio, descubra antes a unidade.</p>';
+    if (A.ou === null) {
+      if (!A.ouCarregando && !A.ouErro) setTimeout(carregarOutras, 0);
+      return intro + (A.ouErro ? '<div class="msg erro">' + esc(A.ouErro) + ' <button class="btn" data-ou="recarregar">Tentar de novo</button></div>' : '<div class="vazio">Carregando os anúncios das outras imobiliárias…</div>');
+    }
+    var base = A.ou, imobs = {}; base.forEach(function (v) { (v.imobiliarias || []).forEach(function (x) { imobs[x] = (imobs[x] || 0) + 1; }); });
+    function sel(k, rot, ops) { return '<select data-ou-f="' + k + '" aria-label="' + rot + '"><option value="">' + rot + '</option>' + ops.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (A.fo[k] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
+    var h = intro + filtros(base) + '<div class="filtros-ac">' +
+      sel('im', 'Todas as imobiliárias', Object.keys(imobs).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }).map(function (x) { return [x, x + ' (' + imobs[x] + ')']; })) +
+      sel('praca', 'Norte, Leste e Sul', Object.keys(PRACA_OU).map(function (k) { return [k, PRACA_OU[k]]; })) +
+      sel('nivel', 'Qualquer endereço', Object.keys(NIVEL).map(function (k) { return [k, NIVEL[k][1]]; })) + '</div>';
+    if (!base.length) return h + '<div class="vazio">Nenhum anúncio de outra imobiliária por enquanto.</div>';
+    var arr = ordenar(filtrar(base).filter(function (v) {
+      return (!A.fo.im || (v.imobiliarias || []).indexOf(A.fo.im) >= 0) && (!A.fo.praca || v.praca === A.fo.praca) && (!A.fo.nivel || v.endereco_nivel === A.fo.nivel);
+    }), A.ordem.outras, valOutras);
+    if (!arr.length) return h + '<div class="vazio">Nenhum anúncio com esses filtros.</div>';
+    var cols = [['bairro', 'Imóvel'], ['negocio', 'Negócio e tipo'], ['preco', 'Valor'], ['area', 'Quartos · área'], ['imob', 'Imobiliária'], ['anuncio', 'Anunciado'], ['nivel', 'Endereço']];
+    var pgn = paginar('outras', arr);
+    var linhas = pgn.fatia.map(function (v) {
+      var en = endOutras(v), nv = NIVEL[v.endereco_nivel] || ['', '—'], b = v.base_ref ? acharIm(v.base_ref) : null, nota = '';
+      if (v.base_ref && !b) nota += '<span class="s">Há imóvel nosso neste endereço, fora da sua lista.</span>';
+      else if (b) nota += '<span class="s">' + (v.base_nivel === 'mesmo' ? 'Parece ser o nosso ' : 'Mesmo endereço do nosso ') + '<button type="button" class="copiar" data-ou="abrir" data-id="' + esc(b.cod || '') + '">' + esc(b.cod || 'imóvel') + '</button></span>';
+      if (v.captei_unidades && v.captei_unidades.length) nota += '<span class="s">Já consultado no Captei: ' + esc(v.captei_unidades.slice(0, 6).join(', ')) + '</span>';
+      var mapa = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([[v.rua, v.numero].filter(Boolean).join(', '), v.bairro, 'Florianópolis - SC'].filter(Boolean).join(' - '));
+      return '<tr><td class="c-nome"><b>' + esc(v.bairro || '—') + '</b><span class="s" data-sens>' + esc(en || 'Endereço não informado') + (v.cep ? ' · CEP ' + esc(fmtCep(v.cep)) : '') + '</span></td>' +
+        '<td data-r="Negócio e tipo">' + esc(NEG[v.negocio] || '—') + '<span class="s">' + esc(v.tipo_txt || 'Tipo não informado') + '</span></td>' +
+        '<td data-r="Valor" class="num" data-sens>' + brl(v.preco) + '</td>' +
+        '<td data-r="Quartos · área" class="num">' + (v.quartos == null ? '—' : v.quartos + (v.quartos === 1 ? ' quarto' : ' quartos')) + '<span class="s">' + (v.area ? Math.round(v.area) + ' m²' : 'área —') + '</span></td>' +
+        '<td data-r="Imobiliária">' + esc((v.imobiliarias || []).join(' · ') || '—') + (v.anuncios > 1 ? '<span class="s">' + v.anuncios + ' anúncios</span>' : '') + '</td>' +
+        '<td data-r="Anunciado">' + dataBR(v.anunciado_em) + '</td>' +
+        '<td class="c-acoes c-sit"><div class="linha-acoes"><span class="pill ' + nv[0] + '">' + nv[1] + '</span>' + (en ? '<span><button type="button" class="copiar" data-copiar="' + esc([en, v.bairro, 'Florianópolis - SC'].filter(Boolean).join(', ')) + '">Copiar</button> <a href="' + esc(mapa) + '" target="_blank" rel="noopener noreferrer">Mapa ↗</a></span>' : '') + '</div>' + nota + '</td></tr>';
+    }).join('');
+    var ult = base.reduce(function (m, v) { return v.visto_ultimo > m ? v.visto_ultimo : m; }, '');
+    return h + '<p class="s" style="margin:0 0 10px">' + arr.length + ' de ' + base.length + ' imóveis · levantamento de ' + dataBR(ult) + '</p>' + barraOrd('outras', [['prio', 'Aluguel e endereço completo primeiro']].concat(cols)) + pgn.topo +
+      '<table class="ac ac-disp ac-outras"><thead><tr>' + cols.map(function (c) { return thOrd('outras', c[0], c[1]); }).join('') + '</tr></thead><tbody>' + linhas + '</tbody></table>' + pgn.baixo;
+  }
+
   function telaDir() {
     var cols = [['imovel', 'Imóvel'], ['corretor', 'Corretor'], ['desde', 'Desde'], ['contatos', 'Contatos'], ['ultimo', 'Último contato']];
     var val = function (t, k) {
@@ -496,14 +563,14 @@
 
   function desenhar() {
     if (!raiz) return;
-    var subs = [['disp', 'Disponíveis'], ['leads', 'Para meus leads' + (A.cl && A.cl.imoveis ? ' (' + aclLista().length + ')' : '')], ['minhas', 'Minhas captações'], ['captei', 'Captei · 1 Capcoin'], ['fora', 'Fora do mercado']];
+    var subs = [['disp', 'Disponíveis'], ['leads', 'Para meus leads' + (A.cl && A.cl.imoveis ? ' (' + aclLista().length + ')' : '')], ['minhas', 'Minhas captações'], ['captei', 'Captei · 1 Capcoin'], ['outras', 'Outras imobiliárias'], ['fora', 'Fora do mercado']];
     if (diretoria()) subs.push(['dir', 'Diretoria']);
     if (!subs.some(function (s) { return s[0] === A.sub; })) A.sub = 'disp';
     var total = A.im.filter(function (v) { return v.lista === 'base'; }).length;
     var livres = A.im.filter(function (v) { return v.lista === 'base' && situacao(v).k === 'livre'; }).length;
     var minhas = A.tr.filter(function (t) { return t.user_id === C.sessaoUid; }).length;
     var vencendo = A.tr.filter(function (t) { return t.user_id === C.sessaoUid && (EXPIRA * DIA - (Date.now() - ultimo(t))) <= 2 * DIA; }).length;
-    var corpo = A.sub === 'leads' ? telaLeads() : A.sub === 'minhas' ? telaMinhas() : A.sub === 'captei' ? telaCaptei() : A.sub === 'dir' ? telaDir() : A.sub === 'fora' ? telaFora() : telaDisp();
+    var corpo = A.sub === 'leads' ? telaLeads() : A.sub === 'minhas' ? telaMinhas() : A.sub === 'captei' ? telaCaptei() : A.sub === 'dir' ? telaDir() : A.sub === 'fora' ? telaFora() : A.sub === 'outras' ? telaOutras() : telaDisp();
     raiz.innerHTML =
       '<div class="resumo-ac"><div class="tot"><b>' + total + '</b><span>Total disponível</span></div><div><b>' + livres + '</b><span>Livres</span></div><div><b>' + minhas + '</b><span>Minhas</span></div>' + (diretoria() ? '<div><b>' + A.tr.length + '</b><span>Em captação (equipe)</span></div>' : '<div><b>' + vencendo + '</b><span>Vencem em até 2 dias</span></div>') + '<div><b>' + A.im.filter(function (v) { return v.lista === 'captei'; }).length + '</b><span>No Captei</span></div></div>' +
       '<div class="cod-ac"><label for="acCod">Código do imóvel</label><input id="acCod" placeholder="AC-XXXXXX" value="' + esc(A.cod) + '" autocomplete="off">' + (A.cod ? '<button class="btn" data-acao="limpar_cod">Limpar</button>' : '') + '</div>' +
@@ -515,6 +582,10 @@
 
   function ligar() {
     raiz.querySelectorAll('[data-acl]').forEach(function (b) { b.onclick = function () { aclClique(b); }; });   // trocas-acaptar-leads
+    raiz.querySelectorAll('[data-ou]').forEach(function (b) { b.onclick = function () {
+      if (b.dataset.ou === 'recarregar') { A.ou = null; A.ouErro = ''; desenhar(); return; }
+      usarCodigo(b.dataset.id); try { sessionStorage.setItem('acaptar-sub', A.sub); } catch (e) { } desenhar(); window.scrollTo(0, 0); }; });
+    raiz.querySelectorAll('[data-ou-f]').forEach(function (c) { c.onchange = function () { A.fo[c.dataset.ouF] = c.value; desenhar(); }; });
     raiz.querySelectorAll('[data-sub]').forEach(function (b) { b.onclick = function () { A.sub = b.dataset.sub; A.confirmar = null; A.soltar = null; A.saiu = null; try { sessionStorage.setItem('acaptar-sub', A.sub); } catch (e) { } desenhar(); }; });
     raiz.querySelectorAll('[data-ord]').forEach(function (b) { b.onclick = function () { var p = b.dataset.ord.split(':'), st = A.ordem[p[0]]; A.ordem[p[0]] = st.k === p[1] ? { k: p[1], d: -st.d } : { k: p[1], d: 1 }; desenhar(); }; });
     raiz.querySelectorAll('[data-pag]').forEach(function (b) { b.onclick = function () { var p = b.dataset.pag.split(':'); A.pg[p[0]] = Math.max(0, (A.pg[p[0]] || 0) + (+p[1])); A.confirmar = null; desenhar(); var t = raiz.querySelector('.ac-pag'); if (t) t.scrollIntoView({ block: 'start' }); }; });
@@ -547,7 +618,7 @@
         else if (a === 'bairros') { A.bAberto = !A.bAberto; if (!A.bAberto) A.bq = ''; desenhar(); }
         else if (a === 'bx') { delete A.bs[id]; guardarBairros(); desenhar(); }
         else if (a === 'blimpar') { A.bs = {}; guardarBairros(); desenhar(); }
-        else if (a === 'bgrupo') { var lista = bairrosDe(A.im.filter(function (v) { return v.lista === (A.sub === 'captei' ? 'captei' : A.sub === 'fora' ? 'fora' : 'base'); })).filter(function (b) { return b.praca === id && (!A.bq || norm(b.nome).indexOf(norm(A.bq)) >= 0); }); var todos = lista.every(function (b) { return A.bs[b.k]; }); lista.forEach(function (b) { if (todos) delete A.bs[b.k]; else A.bs[b.k] = 1; }); guardarBairros(); desenhar(); }
+        else if (a === 'bgrupo') { var lista = bairrosDe(A.sub === 'outras' ? (A.ou || []) : A.im.filter(function (v) { return v.lista === (A.sub === 'captei' ? 'captei' : A.sub === 'fora' ? 'fora' : 'base'); })).filter(function (b) { return b.praca === id && (!A.bq || norm(b.nome).indexOf(norm(A.bq)) >= 0); }); var todos = lista.every(function (b) { return A.bs[b.k]; }); lista.forEach(function (b) { if (todos) delete A.bs[b.k]; else A.bs[b.k] = 1; }); guardarBairros(); desenhar(); }
       };
     });
   }
@@ -581,6 +652,7 @@
     sair: function () {
       geracao++; raiz = null;
       A.carregado = false; A.carregando = false; A.im = []; A.tr = []; A.ped = []; A.ct = {};
+      A.ouGer++; A.ou = null; A.ouErro = ''; A.ouCarregando = false; A.fo = { im: '', praca: '', nivel: '' };
       A.cod = ''; A.sub = 'disp'; A.confirmar = null; A.soltar = null; A.ocupado = false; A.f = { q: '', neg: '' }; A.bAberto = false; A.bq = '';
       try { sessionStorage.removeItem('acaptar-sub'); } catch (e) { }
     }
