@@ -20,7 +20,7 @@
     f: { q: '', neg: '' }, bs: {}, bAberto: false, bq: '', cod: '', ordem: { disp: { k: 'anuncio', d: -1 }, captei: { k: 'bairro', d: 1 }, dir: { k: 'desde', d: 1 }, fora: { k: 'anuncio', d: -1 }, outras: { k: 'prio', d: 1 } },
     confirmar: null, soltar: null, saiu: null, ocupado: false,
     pg: {}, pgSig: {}, porPag: 50,
-    ou: null, ouErro: '', ouCarregando: false, ouGer: 0, fo: { im: '', praca: '', nivel: '' }
+    ou: null, ouErro: '', ouCarregando: false, ouGer: 0, fo: { im: '', praca: '', nivel: '', tipo: '', q: '', vg: '', area: '', amin: '', amax: '', vmin: '', vmax: '', link: '' }, foAb: null
   };
   /* paginação 50/100 (padrão de 13/11/2026; densidade, 22/11/2026): listas com mais de 50 imóveis paginam, com a escolha
      "Por página" guardada no aparelho. Mudar filtro, busca, bairro, código ou ordem volta à 1ª página. */
@@ -402,7 +402,7 @@
     var minha = A.ouGer, todos = [], POR = 1000;
     try {
       for (var i = 0; i < 6; i++) {
-        var r = await C.sb.from('ac_outras').select('ref,imobiliarias,anuncios,negocio,tipo,tipo_txt,bairro,praca,rua,numero,unidade,cep,preco,quartos,area,endereco_nivel,base_ref,base_nivel,captei_unidades,anunciado_em,visto_primeiro,visto_ultimo')
+        var r = await C.sb.from('ac_outras').select('ref,imobiliarias,anuncios,negocio,tipo,tipo_txt,bairro,praca,rua,numero,unidade,cep,preco,quartos,vagas,area,link,endereco_nivel,base_ref,base_nivel,captei_unidades,anunciado_em,visto_primeiro,visto_ultimo')
           .eq('ativo', true).order('anunciado_em', { ascending: false, nullsFirst: false }).order('ref').range(i * POR, i * POR + POR - 1);
         if (r.error) throw r.error;
         todos = todos.concat(r.data || []); if ((r.data || []).length < POR) break;
@@ -418,6 +418,37 @@
     if (k === 'imob') return nulo((v.imobiliarias || [])[0]); if (k === 'nivel') return { completo: 0, falta_unidade: 1, falta_numero: 2 }[v.endereco_nivel];
     return valImovel(v, k);
   }
+  // filtros da aba (12/12/2026, pedido do Cleiton): tipo, região, valor de aluguel e de venda, quartos, vagas e área
+  var GRUPO_T = { 'Apartamento': 'Apartamento', 'Cobertura': 'Cobertura', 'Casa': 'Casa', 'Casa de condomínio': 'Casa de condomínio', 'Terreno': 'Terreno', 'Fazenda': 'Terreno', 'Kitnet': 'Kitnet e loft', 'Loft': 'Kitnet e loft', 'Loja': 'Loja', 'Sala': 'Sala' };
+  function grupoT(v) { return GRUPO_T[v.tipo_txt] || 'Outros'; }
+  var FAIXA_A = [2000, 3000, 4000, 5000, 6000, 8000, 10000, 15000, 20000, 30000], FAIXA_V = [500000, 750000, 1000000, 1500000, 2000000, 3000000, 5000000, 8000000];
+  var FAIXA_M = [['0-50', 'Até 50 m²'], ['50-80', '50 a 80 m²'], ['80-120', '80 a 120 m²'], ['120-200', '120 a 200 m²'], ['200-400', '200 a 400 m²'], ['400-', 'Acima de 400 m²']];
+  function curto(n) { return n >= 1e6 ? 'R$ ' + String(n / 1e6).replace('.', ',') + (n >= 2e6 ? ' milhões' : ' milhão') : 'R$ ' + n / 1000 + ' mil'; }
+  function passaN(n, f) { if (!f) return true; if (n == null) return false; return f.slice(-1) === '+' ? n >= +f.slice(0, -1) : n === +f; }
+  function passaFo(v) {
+    var f = A.fo, al = f.amin || f.amax, ve = f.vmin || f.vmax;
+    if (f.im && (v.imobiliarias || []).indexOf(f.im) < 0) return false;
+    if (f.praca && v.praca !== f.praca) return false;
+    if (f.nivel && v.endereco_nivel !== f.nivel) return false;
+    if (f.tipo && grupoT(v) !== f.tipo) return false;
+    if (!passaN(v.quartos, f.q) || !passaN(v.vagas, f.vg)) return false;
+    if (f.area) { var m = f.area.split('-'); if (!v.area || v.area < +m[0] || (m[1] && v.area > +m[1])) return false; }
+    if (f.link && !linkOk(v)) return false;
+    // só a faixa de aluguel preenchida = só aluguel; só a de venda = só venda; as duas = cada um na sua faixa
+    if (al || ve) {
+      var mi = v.negocio === 'aluguel' ? f.amin : f.vmin, ma = v.negocio === 'aluguel' ? f.amax : f.vmax;
+      if (!(v.negocio === 'aluguel' ? al : ve)) return false;
+      if (v.preco == null || (mi && v.preco < +mi) || (ma && v.preco > +ma)) return false;
+    }
+    return true;
+  }
+  function linkOk(v) { return /^https:\/\/[a-z0-9.-]+\//i.test(v.link || '') ? v.link : ''; }
+  function celLink(v) {
+    var l = linkOk(v), im = (v.imobiliarias || [])[0] || '';
+    if (l) return '<a class="s" href="' + esc(l) + '" target="_blank" rel="noopener noreferrer">' + 'Ver anúncio ↗' + '</a>';
+    var q = [im, v.tipo_txt, NEG[v.negocio], v.rua, v.numero, v.bairro, 'Florianópolis'].filter(Boolean).join(' ');
+    return '<a class="s" href="' + esc('https://www.google.com/search?q=' + encodeURIComponent(q)) + '" target="_blank" rel="noopener noreferrer">Procurar anúncio ↗</a>';
+  }
   function telaOutras() {
     var intro = '<p class="s" style="margin:0 0 10px">Anúncios das imobiliárias que monitoramos no Norte e no Leste/Sul da ilha, com quem anuncia e o endereço provável. O endereço é o do anúncio: confirme antes de usar. Só vale gastar 1 Capcoin quando o endereço estiver completo; em prédio e condomínio, descubra antes a unidade.</p>';
     if (A.ou === null) {
@@ -428,13 +459,31 @@
     function sel(k, rot, ops) { return '<select data-ou-f="' + k + '" aria-label="' + rot + '"><option value="">' + rot + '</option>' + ops.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (A.fo[k] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select>'; }
     var h = intro + filtros(base) + '<div class="filtros-ac">' +
       sel('im', 'Todas as imobiliárias', Object.keys(imobs).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }).map(function (x) { return [x, x + ' (' + imobs[x] + ')']; })) +
-      sel('praca', 'Norte, Leste e Sul', Object.keys(PRACA_OU).map(function (k) { return [k, PRACA_OU[k]]; })) +
+      sel('praca', 'Região: todas', Object.keys(PRACA_OU).map(function (k) { return [k, PRACA_OU[k]]; })) +
       sel('nivel', 'Qualquer endereço', Object.keys(NIVEL).map(function (k) { return [k, NIVEL[k][1]]; })) + '</div>';
+    var tipos = {}; base.forEach(function (v) { var g = grupoT(v); tipos[g] = (tipos[g] || 0) + 1; });
+    function faixas(l) { return l.map(function (n) { return [String(n), curto(n)]; }); }
+    function comRot(r, l) { return l.map(function (o) { return [o[0], r + o[1]]; }); }
+    var MAIS = ['tipo', 'q', 'vg', 'area', 'amin', 'amax', 'vmin', 'vmax', 'link'], nAt = MAIS.filter(function (k) { return A.fo[k]; }).length;
+    var todosAt = nAt + ['im', 'praca', 'nivel'].filter(function (k) { return A.fo[k]; }).length;
+    var aberto = A.foAb === null ? window.innerWidth > 700 || nAt > 0 : A.foAb;
+    h += '<details class="ou-mais" style="margin:0 0 10px"' + (aberto ? ' open' : '') + '><summary class="s" style="cursor:pointer;margin-bottom:8px;display:list-item">Tipo, valor, quartos, vagas e área' + (nAt ? ' · ' + nAt + (nAt === 1 ? ' filtro ligado' : ' filtros ligados') : '') + '</summary>' +
+      '<div class="filtros-ac" style="grid-template-columns:repeat(auto-fit,minmax(max(140px,22%),1fr))">' +
+      sel('tipo', 'Tipo: todos', Object.keys(tipos).sort(function (a, b) { return a === 'Outros' ? 1 : b === 'Outros' ? -1 : tipos[b] - tipos[a]; }).map(function (x) { return [x, x + ' (' + tipos[x] + ')']; })) +
+      sel('q', 'Quartos: todos', [['1', '1 quarto'], ['2', '2 quartos'], ['3', '3 quartos'], ['4', '4 quartos'], ['2+', '2 quartos ou mais'], ['3+', '3 quartos ou mais'], ['4+', '4 quartos ou mais']]) +
+      sel('vg', 'Vagas: todas', [['1+', '1 vaga ou mais'], ['2+', '2 vagas ou mais'], ['3+', '3 vagas ou mais']]) +
+      sel('area', 'Área: todas', FAIXA_M) +
+      sel('amin', 'Aluguel: de', comRot('Aluguel de ', faixas(FAIXA_A))) + sel('amax', 'Aluguel: até', comRot('Aluguel até ', faixas(FAIXA_A))) +
+      sel('vmin', 'Venda: de', comRot('Venda de ', faixas(FAIXA_V))) + sel('vmax', 'Venda: até', comRot('Venda até ', faixas(FAIXA_V))) +
+      sel('link', 'Com e sem link', [['1', 'Só com link do anúncio']]) + '</div></details>' +
+      (todosAt ? '<p style="margin:0 0 10px"><button type="button" class="btn" data-ou="limpar">Limpar filtros (' + todosAt + ')</button></p>' : '');
     if (!base.length) return h + '<div class="vazio">Nenhum anúncio de outra imobiliária por enquanto.</div>';
-    var arr = ordenar(filtrar(base).filter(function (v) {
-      return (!A.fo.im || (v.imobiliarias || []).indexOf(A.fo.im) >= 0) && (!A.fo.praca || v.praca === A.fo.praca) && (!A.fo.nivel || v.endereco_nivel === A.fo.nivel);
-    }), A.ordem.outras, valOutras);
-    if (!arr.length) return h + '<div class="vazio">Nenhum anúncio com esses filtros.</div>';
+    var arr = ordenar(filtrar(base).filter(passaFo), A.ordem.outras, valOutras);
+    if (!arr.length) {
+      var f = A.fo, porque = (f.amin && f.amax && +f.amin > +f.amax) || (f.vmin && f.vmax && +f.vmin > +f.vmax) ? ' O valor mínimo está maior que o máximo.' :
+        A.f.neg === 'venda' && (f.amin || f.amax) && !(f.vmin || f.vmax) ? ' Você escolheu Venda e uma faixa de aluguel.' : A.f.neg === 'aluguel' && (f.vmin || f.vmax) && !(f.amin || f.amax) ? ' Você escolheu Aluguel e uma faixa de venda.' : '';
+      return h + '<div class="vazio">Nenhum anúncio com esses filtros.' + porque + '</div>';
+    }
     var cols = [['bairro', 'Imóvel'], ['negocio', 'Negócio e tipo'], ['preco', 'Valor'], ['area', 'Quartos · área'], ['imob', 'Imobiliária'], ['anuncio', 'Anunciado'], ['nivel', 'Endereço']];
     var pgn = paginar('outras', arr);
     var linhas = pgn.fatia.map(function (v) {
@@ -446,8 +495,8 @@
       return '<tr><td class="c-nome"><b>' + esc(v.bairro || '—') + '</b><span class="s" data-sens>' + esc(en || 'Endereço não informado') + (v.cep ? ' · CEP ' + esc(fmtCep(v.cep)) : '') + '</span></td>' +
         '<td data-r="Negócio e tipo">' + esc(NEG[v.negocio] || '—') + '<span class="s">' + esc(v.tipo_txt || 'Tipo não informado') + '</span></td>' +
         '<td data-r="Valor" class="num" data-sens>' + brl(v.preco) + '</td>' +
-        '<td data-r="Quartos · área" class="num">' + (v.quartos == null ? '—' : v.quartos + (v.quartos === 1 ? ' quarto' : ' quartos')) + '<span class="s">' + (v.area ? Math.round(v.area) + ' m²' : 'área —') + '</span></td>' +
-        '<td data-r="Imobiliária">' + esc((v.imobiliarias || []).join(' · ') || '—') + (v.anuncios > 1 ? '<span class="s">' + v.anuncios + ' anúncios</span>' : '') + '</td>' +
+        '<td data-r="Quartos · área" class="num">' + (v.quartos == null ? '—' : v.quartos + (v.quartos === 1 ? ' quarto' : ' quartos')) + '<span class="s">' + (v.area ? Math.round(v.area) + ' m²' : 'área —') + (v.vagas ? ' · ' + v.vagas + (v.vagas === 1 ? ' vaga' : ' vagas') : '') + '</span></td>' +
+        '<td data-r="Imobiliária">' + esc((v.imobiliarias || []).join(' · ') || '—') + (v.anuncios > 1 ? '<span class="s">' + v.anuncios + ' anúncios</span>' : '') + celLink(v) + '</td>' +
         '<td data-r="Anunciado">' + dataBR(v.anunciado_em) + '</td>' +
         '<td class="c-acoes c-sit"><div class="linha-acoes"><span class="pill ' + nv[0] + '">' + nv[1] + '</span>' + (en ? '<span><button type="button" class="copiar" data-copiar="' + esc([en, v.bairro, 'Florianópolis - SC'].filter(Boolean).join(', ')) + '">Copiar</button> <a href="' + esc(mapa) + '" target="_blank" rel="noopener noreferrer">Mapa ↗</a></span>' : '') + '</div>' + nota + '</td></tr>';
     }).join('');
@@ -583,8 +632,10 @@
   function ligar() {
     raiz.querySelectorAll('[data-acl]').forEach(function (b) { b.onclick = function () { aclClique(b); }; });   // trocas-acaptar-leads
     raiz.querySelectorAll('[data-ou]').forEach(function (b) { b.onclick = function () {
+      if (b.dataset.ou === 'limpar') { A.f.q = ''; A.f.neg = ''; A.fo = { im: '', praca: '', nivel: '', tipo: '', q: '', vg: '', area: '', amin: '', amax: '', vmin: '', vmax: '', link: '' }; desenhar(); return; }
       if (b.dataset.ou === 'recarregar') { A.ou = null; A.ouErro = ''; desenhar(); return; }
       usarCodigo(b.dataset.id); try { sessionStorage.setItem('acaptar-sub', A.sub); } catch (e) { } desenhar(); window.scrollTo(0, 0); }; });
+    raiz.querySelectorAll('.ou-mais').forEach(function (x) { x.ontoggle = function () { A.foAb = x.open; }; });
     raiz.querySelectorAll('[data-ou-f]').forEach(function (c) { c.onchange = function () { A.fo[c.dataset.ouF] = c.value; desenhar(); }; });
     raiz.querySelectorAll('[data-sub]').forEach(function (b) { b.onclick = function () { A.sub = b.dataset.sub; A.confirmar = null; A.soltar = null; A.saiu = null; try { sessionStorage.setItem('acaptar-sub', A.sub); } catch (e) { } desenhar(); }; });
     raiz.querySelectorAll('[data-ord]').forEach(function (b) { b.onclick = function () { var p = b.dataset.ord.split(':'), st = A.ordem[p[0]]; A.ordem[p[0]] = st.k === p[1] ? { k: p[1], d: -st.d } : { k: p[1], d: 1 }; desenhar(); }; });
@@ -652,7 +703,7 @@
     sair: function () {
       geracao++; raiz = null;
       A.carregado = false; A.carregando = false; A.im = []; A.tr = []; A.ped = []; A.ct = {};
-      A.ouGer++; A.ou = null; A.ouErro = ''; A.ouCarregando = false; A.fo = { im: '', praca: '', nivel: '' };
+      A.ouGer++; A.ou = null; A.ouErro = ''; A.ouCarregando = false; A.fo = { im: '', praca: '', nivel: '', tipo: '', q: '', vg: '', area: '', amin: '', amax: '', vmin: '', vmax: '', link: '' }; A.foAb = null;
       A.cod = ''; A.sub = 'disp'; A.confirmar = null; A.soltar = null; A.ocupado = false; A.f = { q: '', neg: '' }; A.bAberto = false; A.bq = '';
       try { sessionStorage.removeItem('acaptar-sub'); } catch (e) { }
     }
