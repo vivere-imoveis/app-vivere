@@ -90,7 +90,7 @@
     const v = Object.fromEntries(new FormData(f).entries());
     const M = {}; for (const [k] of CAMPOS) { const n = n0(v[k]); if (v[k] !== '' && (n == null || n < 0)) { st.falha = { id, msg: 'Valor inválido em ' + k + '.' }; return H.pede(); } if (n != null) M[k] = n; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v.de || '') || !/^\d{4}-\d{2}-\d{2}$/.test(v.ate || '') || v.ate < v.de) { st.falha = { id, msg: 'Confira as datas do período.' }; return H.pede(); }
-    const doc = Object.assign({}, x, { metas: M, equipe: v.equipe, de: v.de, ate: v.ate, status: v.status || 'ativo', atualizado_em: new Date().toISOString().slice(0, 16), atualizado_por: quem() });
+    const doc = Object.assign({}, x, { metas: M, equipe: v.equipe, de: v.de, ate: v.ate, status: v.status || 'ativo', atualizado_em: new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16) /* 12/12/2026 issue #22: hora de Brasília, como o resto do HUB */, atualizado_por: quem() });
     const sn = n0(v.saldo);
     if (v.saldo === '' ) delete doc.videos_saldo;
     else if (sn == null || sn < 0) { st.falha = { id, msg: 'Saldo de vídeos inválido.' }; return H.pede(); }

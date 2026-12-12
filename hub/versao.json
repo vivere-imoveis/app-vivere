@@ -2,18 +2,18 @@
  "hub_versao": "1796045726-6891",
  "index_original_sha16": "cf398e91958b1c42",
  "nucleos": 7,
- "montado_em": "2026-11-30T10:40-03:00",
+ "montado_em": "2026-12-12T22:40-03:00",
  "fora_por_serem_dados": [],
  "arquivos": {
   "hub-web.js": "c2ad70b68663f14b",
-  "index.html": "0976b66f0588e12c",
+  "index.html": "05706f19ad71e6ac",
   "modulos/acessos-seguranca.js": "463dd7444541c54d",
   "modulos/acessos.js": "9f307e145477da16",
   "modulos/acm.js": "fdb90c02766bc348",
   "modulos/app-nativo.css": "3ea4d2ce2658b702",
   "modulos/app-vivere.js": "931a658f03d65dbe",
   "modulos/base-leads.js": "50324a52b7163808",
-  "modulos/base-supabase.js": "703b9ee21ed7fad0",
+  "modulos/base-supabase.js": "fff24d6d73546ec6",
   "modulos/boletos.js": "8dd5645903a24b3f",
   "modulos/brief-semanal.js": "ea4ddf7aa53a8d3e",
   "modulos/cadastro-corretores.js": "2f7c1376d517ef48",
@@ -90,8 +90,8 @@
   "modulos/mapa-ruas-9-6.js": "4f404a3cf65e4a4e",
   "modulos/mapa.js": "4473b05b840a936d",
   "modulos/mapa3d.js": "97ccd7d6d85b291f",
-  "modulos/marketing.js": "62e80cbd388e3842",
-  "modulos/metas-corretores.js": "dc5e842369b64d47",
+  "modulos/marketing.js": "daa4aa8ee252b510",
+  "modulos/metas-corretores.js": "6f370af8fc2a1cd1",
   "modulos/orcamento.js": "603687339daca111",
   "modulos/parceiros.js": "5de6790a9ec265eb",
   "modulos/pendencias-cadastro.js": "8c9d4b6d48fdf305",
@@ -127,5 +127,6 @@
   "nucleo/nucleo-7.js": "b72a22642a72f359"
  },
  "nota_20261203": "modulos/inatividade-agenciamento.js trocado sozinho pela versão do HUB 1796322328-e20c (sem 50/50; níveis 10/15/20 com fotos boas e condomínio)",
- "nota_20261204": "modulos/marketing.js trocado sozinho pela versão do HUB 1796434197-079d (Metas, Medição do site e Registros da diretoria)"
+ "nota_20261204": "modulos/marketing.js trocado sozinho pela versão do HUB 1796434197-079d (Metas, Medição do site e Registros da diretoria)",
+ "parcial": "12/12/2026: modulos/base-supabase.js, marketing.js e metas-corretores.js copiados da 1797039404-65d6 (issues #13 e #22 do hub-vivere); cadastro-imoveis.js igualado à versão do claude.ai (estava diferente)"
 }

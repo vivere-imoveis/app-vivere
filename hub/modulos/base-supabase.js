@@ -140,6 +140,25 @@
   /* ---------- leitura pelo Supabase (padrão desde a virada) ---------- */
   var OUVINTES={}, filaLeitura=[], ativos=0, PARALELO=12; // 17/11/2026 (vis-hub-app-carregamento-rapido, escolha do Cleiton): 6 → 12 leituras ao mesmo tempo
   function prio(c){ var i=PRIORIDADE.indexOf(c); return i<0?PRIORIDADE.length:i; }
+  // 12/12/2026 (issue #13 do hub-vivere, aprovada pelo Cleiton): edição simultânea. O set() de documento inteiro feito a partir da
+  // cópia local apagava o que outra pessoa tinha mudado nos outros campos. Agora o HUB guarda, por documento, cada campo como
+  // estava na última leitura do Supabase (texto, para não mudar junto com a tela) e grava só os campos que esta tela mudou
+  // (update). Campo apagado ou documento sem base = set inteiro, como antes. Coleções grandes (> BASE_MAX docs) ficam de fora.
+  var BASE={}, BASE_MAX=1500;
+  function guardaBase(c, itens){
+    if(!c||!Array.isArray(itens)) return;
+    if(itens.length>BASE_MAX){ Object.keys(BASE).forEach(function(k){ if(k.indexOf(c+'/')===0) delete BASE[k]; }); return; }
+    itens.forEach(function(x){ var d=x&&x.dados; if(!d||typeof d!=='object') return; var b={};
+      try{ Object.keys(d).forEach(function(k){ b[k]=JSON.stringify(d[k]); }); }catch(e){ return; } BASE[c+'/'+x.doc_id]=b; });
+  }
+  // só os campos mudados em relação à base; null = sem base ou campo apagado (vale o set inteiro)
+  function soMudancas(path, d){
+    var b=BASE[path]; if(!b||!d||typeof d!=='object'||Array.isArray(d)) return null;
+    var dif={}, n=0, k;
+    try{ for(k in b){ if(!(k in d)) return null; } for(k in d){ var j=JSON.stringify(d[k]); if(j===undefined) return null; if(j!==b[k]){ dif[k]=d[k]; n++; } } }catch(e){ return null; }
+    return {dif:dif, n:n};
+  }
+  function baseGravou(path, dif){ var b=BASE[path]; if(!b) return; try{ Object.keys(dif).forEach(function(k){ b[k]=JSON.stringify(dif[k]); }); }catch(e){ delete BASE[path]; } }
   function snapFalso(itens){
     var docs=itens.map(function(x){ var d=x.dados; return {id:x.doc_id, exists:true, data:function(){ return d; }, metadata:{fromCache:false,hasPendingWrites:false}}; });
     return {docs:docs, size:docs.length, empty:!docs.length, metadata:{fromCache:false,hasPendingWrites:false},
@@ -161,7 +180,7 @@
       var c=filaLeitura.shift(); ativos++;
       (function(c){
         lerTudo(c).then(function(itens){
-          E.lidas[c]=itens.length; delete E.doCache[c]; delete E.semMudanca[c]; cacheGravar(c,itens,E.sig[c]); var s=snapFalso(itens);
+          E.lidas[c]=itens.length; delete E.doCache[c]; delete E.semMudanca[c]; cacheGravar(c,itens,E.sig[c]); guardaBase(c,itens); var s=snapFalso(itens);
           (OUVINTES[c]||[]).forEach(function(o){ if(!o.parado){ try{ o.ok(s); }catch(e){} } });
         }).catch(function(e){
           E.leituraErros[c]=(e&&e.code)||'erro'; caiParaArtefato(c);
@@ -199,7 +218,7 @@
     if(!(c in E.lidas)) cacheLer(c).then(function(x){
       if(!x||!Array.isArray(x.itens)||Date.now()-(x.em||0)>CACHE_MAX) return;
       if(o.parado||o.real||(c in E.lidas)) return; // a leitura nova (ou o artefato) já chegou: a cópia não volta por cima
-      E.doCache[c]=1; o.viuCache=1; try{ ok(snapFalso(x.itens)); }catch(e){} desenhaSelo();
+      E.doCache[c]=1; o.viuCache=1; guardaBase(c,x.itens); try{ ok(snapFalso(x.itens)); }catch(e){} desenhaSelo();
     });
     pMcp.then(function(m){
       if(o.parado) return;
@@ -213,7 +232,7 @@
         if(o.parado||o.real) return;
         if(!x||x.sig!==sg||!Array.isArray(x.itens)){ enfileira(); return; }
         if(!(c in E.lidas)){ E.lidas[c]=x.itens.length; E.semMudanca[c]=1; }
-        delete E.doCache[c]; if(!o.viuCache){ try{ ok(snapFalso(x.itens)); }catch(e){} } desenhaSelo();
+        delete E.doCache[c]; guardaBase(c,x.itens); if(!o.viuCache){ try{ ok(snapFalso(x.itens)); }catch(e){} } desenhaSelo();
       });
     });
     function enfileira(){ if(filaLeitura.indexOf(c)<0) filaLeitura.push(c); chuta(); }
@@ -243,7 +262,7 @@
     return M;
   }
   function resumoDe(L, base, antigo){
-    var hoje=new Date().toISOString().slice(0,10), agora=Date.now(), H1=((base&&base.primeiro_contato_h)||24)*3600e3, PD=(antigo&&antigo.parado_dias)||15;
+    var hoje=new Date(Date.now()-3*3600e3).toISOString().slice(0,10) /* 12/12/2026 issue #22: dia de Brasília */, agora=Date.now(), H1=((base&&base.primeiro_contato_h)||24)*3600e3, PD=(antigo&&antigo.parado_dias)||15;
     var por={}, camp={}, cobrar={}, al={primeiro:0,vencida:0,parado:0,sem_prox:0};
     function soma(T,k,x){ var m=T[k]=T[k]||{total:0,etapas:{},fechados:0,perdidos:0,conversao:0,valor_fechado:0}; var e=x.etapa||'Novo';
       m.total++; m.etapas[e]=(m.etapas[e]||0)+1; if(GANHO[e]){ m.fechados++; m.valor_fechado+=Number(x.valor)||0; } if(e==='Perdido') m.perdidos++; m.conversao=m.total?m.fechados/m.total:0; }
@@ -316,7 +335,12 @@
   function envolveDoc(real){
     var w={};
     return new Proxy(w,{ get:function(_,k){
-      if(k==='set') return function(d,opt){ var mg=!!(opt&&(opt.merge||opt.mergeFields)); return grava(real,mg?'update':'set',d,function(){ return real.set(d,opt); },mg&&temObjeto(d)); };
+      if(k==='set') return function(d,opt){ var mg=!!(opt&&(opt.merge||opt.mergeFields));
+        if(!mg){ var pt0=String(real&&real.path), sm=soMudancas(pt0,d);
+          if(sm&&!sm.n) return emOrdem(pt0,function(){ return real.set(d,opt); }); // nada mudou em relação ao Supabase: só o artefato
+          if(sm){ var dif=sm.dif; // 12/12/2026 (issue #13): só os campos que esta tela mudou vão ao Supabase
+            return grava(real,'update',dif,function(){ return real.set(d,opt); },false).then(function(v){ baseGravou(pt0,dif); return v; }); } }
+        return grava(real,mg?'update':'set',d,function(){ return real.set(d,opt); },mg&&temObjeto(d)); };
       if(k==='update') return function(d){ return grava(real,'update',d,function(){ return real.update(d); },temObjeto(d)); };
       if(k==='delete') return function(){ return grava(real,'remover',null,function(){ return real.delete(); },false); };
       if(k==='collection') return function(p){ return envolveCol(real.collection(p), null); };
