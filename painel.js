@@ -3503,7 +3503,7 @@ const SECOES = [
     { k: 'p_estado_civil', l: 'Estado civil', t: 'sel', op: ['Solteiro(a)', 'Casado(a)', 'União estável', 'Divorciado(a)', 'Separado(a)', 'Viúvo(a)', 'Pessoa jurídica'] },
     { k: 'p_conjuge_nome', l: 'Nome do cônjuge ou companheiro(a)', obr: temConjuge, se: temConjuge },
     { k: 'p_conjuge_cpf', l: 'CPF do cônjuge ou companheiro(a)', obr: temConjuge, se: temConjuge, inp: 'numeric', doc: 'cpf' },
-    { k: 'p_endereco', l: 'Endereço residencial com CEP', obr: 1, w: 1 },
+    { k: 'p_endereco', l: 'Endereço residencial com CEP', rec: 1, w: 1 }, // 17/11/2026: recomendado, não obrigatório (decisão do Cleiton; PR #7)
     { k: 'p_rg', l: 'RG ou outro documento', rec: 1 },
     { k: 'p_profissao', l: 'Profissão' },
     { k: 'p_nascimento', l: 'Data de nascimento', t: 'date' },
