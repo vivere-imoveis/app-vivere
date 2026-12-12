@@ -17,7 +17,7 @@
       if (/^painel\.html/.test(h) && !a.target) { ev.preventDefault(); try { window.parent.postMessage({ vivere: 'fechar-janela' }, location.origin); } catch (e) { } }
     }, true);
   }
-  var VERSAO = 'app-vivere 2026-12-06.1'; // ACM: terreno + construção, lotes à parte e aprovação pelo diretor da região · antes: 'app-vivere 2026-12-02.1'; // Esqueci minha senha mostra o motivo real da recusa (caso Magda) · antes: 'app-vivere 2026-11-30.1'; // 2FA obrigatório (conta sem autenticador vai ao cadastro) e Minha foto (minhafoto.js) · antes: 'app-vivere 2026-11-28.1'; // gestão do site (gestao-site.js) na tela Site · antes: 'app-vivere 2026-11-23.2'; // .2: Lembrar este aparelho por 15 dias e e-mail lembrado · antes: 'app-vivere 2026-11-23.1'; // 2FA: código do autenticador no login e Segurança da conta (seguranca.js) · antes: 'app-vivere 2026-11-22.2'; // Site sem os Destaques (ficam só no HUB) · 2026-11-22.1: central de login: só a escolha de painel, HUB e site (tarefa vis-app-inicio-central-login) · antes: 'app-vivere 2026-11-19.1'; // melhorias 122 (só o V no cabeçalho) e 123 (menu lateral com animação leve) · antes: // aba Estudo de Mercado (ACM, tarefa vivere-parecer-preco-comparaveis)
+  var VERSAO = 'app-vivere 2026-12-12.1'; // Confirmação da Vivian ("Sou eu" das ações sensíveis, liberar.js) · antes: 'app-vivere 2026-12-06.1'; // ACM: terreno + construção, lotes à parte e aprovação pelo diretor da região · antes: 'app-vivere 2026-12-02.1'; // Esqueci minha senha mostra o motivo real da recusa (caso Magda) · antes: 'app-vivere 2026-11-30.1'; // 2FA obrigatório (conta sem autenticador vai ao cadastro) e Minha foto (minhafoto.js) · antes: 'app-vivere 2026-11-28.1'; // gestão do site (gestao-site.js) na tela Site · antes: 'app-vivere 2026-11-23.2'; // .2: Lembrar este aparelho por 15 dias e e-mail lembrado · antes: 'app-vivere 2026-11-23.1'; // 2FA: código do autenticador no login e Segurança da conta (seguranca.js) · antes: 'app-vivere 2026-11-22.2'; // Site sem os Destaques (ficam só no HUB) · 2026-11-22.1: central de login: só a escolha de painel, HUB e site (tarefa vis-app-inicio-central-login) · antes: 'app-vivere 2026-11-19.1'; // melhorias 122 (só o V no cabeçalho) e 123 (menu lateral com animação leve) · antes: // aba Estudo de Mercado (ACM, tarefa vivere-parecer-preco-comparaveis)
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -47,6 +47,12 @@
   var codParam = (new URLSearchParams(location.search).get('cod') || '').trim();
   if (codParam) { try { sessionStorage.setItem('acaptar-cod', codParam); } catch (e) { } history.replaceState(null, '', APP_URL + location.hash); }
   try { codParam = codParam || sessionStorage.getItem('acaptar-cod') || ''; } catch (e) { }
+
+  /* 12/12/2026 (issue #1 da Vivian): ?liberar=<código> = confirmação "Sou eu" das ações sensíveis (liberar.js);
+     guardado até depois do login (e do código do autenticador) e tirado do endereço na hora */
+  var liberarParam = (new URLSearchParams(location.search).get('liberar') || '').trim();
+  if (liberarParam) { try { sessionStorage.setItem('vivian-liberar', liberarParam); } catch (e) { } history.replaceState(null, '', APP_URL + location.hash); }
+  try { liberarParam = liberarParam || sessionStorage.getItem('vivian-liberar') || ''; } catch (e) { }
 
   var abaParam = (new URLSearchParams(location.search).get('aba') || '').trim();
   /* 18/11/2026 (ACM): ?aba=acm&ref=AP146 abre um estudo novo para o anúncio; ?aba=acm&estudo=ACM-2026-0001 abre o estudo */
@@ -127,10 +133,11 @@
     /* 22/11/2026 (pedido do Cleiton): esta página é a central de login. No Início não há menu: só os cartões de escolha
        (painel, HUB, site e minha conta). As telas A CAPTAR, Estudo de Mercado, Sem responsável, Minha senha, Acessos e Destaques
        continuam abrindo pelo endereço (?aba=…), que é como o painel as chama; nelas o menu mostra só a volta à central. */
+    if (liberarParam) estado.aba = 'liberar';   /* 12/12/2026: link da Vivian vence a aba (mesmo depois de entrar de novo) */
     var volta = ''; try { volta = sessionStorage.getItem('painel.volta') || ''; } catch (e) { }
     if (!/^painel\.html(\?ver=[a-z0-9_-]{1,40})?$/.test(volta)) volta = '';
     var dst = window.DESTAQUES && window.DESTAQUES.pode(estado.eu);
-    var NOMES = { acaptar: 'A CAPTAR', semresp: 'Imóveis sem responsável', acm: 'Estudo de Mercado', senha: 'Minha senha', foto: 'Minha foto', seguranca: 'Segurança da conta', acessos: 'Acessos', destaques: 'Destaques do site', site: 'Site' };
+    var NOMES = { acaptar: 'A CAPTAR', semresp: 'Imóveis sem responsável', acm: 'Estudo de Mercado', senha: 'Minha senha', foto: 'Minha foto', seguranca: 'Segurança da conta', acessos: 'Acessos', destaques: 'Destaques do site', site: 'Site', liberar: 'Confirmação da Vivian' };
     if (estado.aba === 'site' && !souDiretoria()) estado.aba = 'inicio';
     if ((estado.aba === 'destaques' && !dst) || (estado.aba === 'acessos' && estado.eu.papel !== 'gestor')) estado.aba = 'inicio';
     if (estado.aba === 'inicio' || !NOMES[estado.aba]) { estado.aba = 'inicio'; abas.hidden = true; abas.innerHTML = ''; }
@@ -144,6 +151,7 @@
       abas.querySelectorAll('button').forEach(function (b) { b.onclick = function () { if (b.dataset.aba === 'painel') { location.href = volta; return; } estado.aba = b.dataset.aba; estado.link = null; estado.confirmar = null; desenhar(); }; });
     }
     if (estado.aba === 'site') return telaSite(main);
+    if (estado.aba === 'liberar' && window.LIBERAR) { var lc = liberarParam; liberarParam = ''; try { sessionStorage.removeItem('vivian-liberar'); } catch (e) { } return window.LIBERAR.tela(main, contexto(), lc); }   /* 12/12/2026 */
     if (estado.aba === 'senha') return telaSenha(main, false);
     if (estado.aba === 'foto' && window.MINHAFOTO) return window.MINHAFOTO.tela(main, contexto()); /* 30/11/2026: foto do corretor no site */
     if (estado.aba === 'seguranca' && window.SEGURANCA) return window.SEGURANCA.tela(main, contexto());
