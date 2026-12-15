@@ -825,6 +825,26 @@ function gestorFormHTML(n) {
   return `<div class="faixa-dono"><label class="c" style="margin:0"><span><b>Agenciador *</b> · o cadastro vai para o painel dele, como se ele tivesse enviado</span>${sel}</label><p class="peq" style="margin:6px 0 0">Feito pela diretoria: fica registrado quem fez e quando.${fixo ? ' O agenciador não muda depois do 1º salvamento ou da 1ª foto.' : ''}</p></div>`;
 }
 document.addEventListener('change', (ev) => { if (ev.target && ev.target.id === 'nvAgenciador' && S.novo) { S.novo.agenciador = ev.target.value; S.novo.sujo = true; pintaRasc(S.novo); } });
+// 15/12/2026 (pedido do Nícollas): imóvel com dois agenciadores. O agenciador de sempre (quem cadastra) continua em `corretor`
+// e recebe o lead do site; o 2º vai em `coagenciador` {id, nome, fonte}, opcional. Comissão de agenciamento meio a meio e o
+// imóvel conta na meta dos dois. fonte 'paineis' = id do painel (o mesmo do `corretor`); 'equipe_cartoes' = id do cartão da equipe.
+function coagOpcoes(n) {
+  if (S.gestor) return Object.keys(S.G.paineis || {}).filter((p) => p !== n.agenciador).map((p) => ({ id: p, nome: gExib(p), fonte: 'paineis' }));
+  const eu = demTx(S.info.corretor || ''), meu = S.info.slug || '';
+  return Object.entries(S.eqc || {}).filter(([id, r]) => r && r.nome && id !== meu && demTx(r.nome) !== eu).map(([id, r]) => ({ id, nome: String(r.nome), fonte: 'equipe_cartoes' }));
+}
+function coagFormHTML(n) {
+  const ops = coagOpcoes(n).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), c = n.coagenciador || null;
+  if (c && c.id && !ops.some((o) => o.id === c.id)) ops.unshift({ id: c.id, nome: c.nome || c.id, fonte: c.fonte || '' });
+  const sel = `<select id="nvCoagenciador" aria-label="2º agenciador"><option value="">Nenhum</option>${ops.map((o) => `<option value="${esc(o.id)}" data-nome="${esc(o.nome)}" data-fonte="${esc(o.fonte)}" ${c && c.id === o.id ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>`;
+  return `<div class="faixa-dono"><label class="c" style="margin:0"><span><b>2º agenciador</b> (opcional) · quando o imóvel foi agenciado em dupla</span>${sel}</label><p class="peq" style="margin:6px 0 0">O lead do site vai para quem cadastrou o imóvel. A comissão de agenciamento é dividida meio a meio e o imóvel conta na meta dos dois.</p></div>`;
+}
+document.addEventListener('change', (ev) => {
+  if (!ev.target || ev.target.id !== 'nvCoagenciador' || !S.novo) return;
+  const o = ev.target.selectedOptions && ev.target.selectedOptions[0];
+  S.novo.coagenciador = ev.target.value ? { id: ev.target.value, nome: (o && o.dataset.nome) || ev.target.value, fonte: (o && o.dataset.fonte) || '' } : null;
+  S.novo.sujo = true; pintaRasc(S.novo);
+});
 // ---------- Ordem das abas de cada pessoa (26/10/2026) ----------
 // Guardada no banco em data/users/<id>/preferencias (vale no celular e no computador da mesma pessoa);
 // a cópia no aparelho só serve para o painel já abrir na ordem dela. Nunca mexer no objeto lido do banco (vem congelado).
@@ -3687,6 +3707,7 @@ function gavetaNovoImovel() {
     <div class="cab"><div><p class="mut peq" style="margin:0">Cadastro de imóvel · vai para aprovação antes de ir ao site</p><h3>${esc(d.tipo || 'Imóvel novo')}${d.bairro ? ' · ' + esc(d.bairro) : ''}</h3></div><button class="b" type="button" data-fechar>Fechar</button></div>
     ${n.status_atual === 'complemento' && (S.decisoes[n.id] || {}).resposta ? `<div class="faixa-dono"><b>A diretoria pediu:</b> ${esc(S.decisoes[n.id].resposta)}</div>` : ''}
     ${soVerOutro() ? AVISO_VER_FORM : S.gestor ? gestorFormHTML(n) : ''}
+    ${soVerOutro() || (S.gestor && n.criado_em && !gestorPodeEditar(n)) ? '' : coagFormHTML(n)}
     <div class="painel" id="progNovo">${progressoHTML(n)}</div>
     <p class="peq mut" style="margin:0">🎤 Dica: toque no microfone do teclado para ditar os campos. <button class="copiar" type="button" data-voz="">Como funciona e o que vem por aí</button></p>
     <form id="fNovo" class="sec" novalidate>
@@ -3738,7 +3759,7 @@ async function gravarNovo(status, silencioso) {
   const d = n.dados || {};
   const doc = {
     tipo: n.tipo, status: status === 'pendente_rasc' ? (n.status_orig || 'pendente') : status === 'complemento_rascunho' ? 'rascunho' : status, dados: d, fotos: n.fotos || [], docs: n.docs || [], fotos_lazer: n.fotos_lazer || [], foto_placa: n.foto_placa || [], descricao: n.descricao || '', pede_descricao: !!n.pede_descricao,
-    descricao_origem: n.descricao_origem || '', obs: n.obs || '', corretor: S.gestor ? n.agenciador : S.info.slug || '', atualizado_em: agora(),
+    descricao_origem: n.descricao_origem || '', obs: n.obs || '', corretor: S.gestor ? n.agenciador : S.info.slug || '', coagenciador: (n.coagenciador && n.coagenciador.id && n.coagenciador.id !== (S.gestor ? n.agenciador : S.info.slug)) ? n.coagenciador : null, atualizado_em: agora(),
     ref: n.tipo === 'fotos' ? (S.meus[n.imovel_id] || {}).ref || '' : [d.tipo, d.bairro].filter(Boolean).join(' · ') || 'Imóvel novo',
     imovel_id: n.imovel_id || '', criado_em: n.criado_em || agora(), faltantes: n.tipo === 'novo_imovel' ? faltantes(n) : [],
   };
@@ -3982,6 +4003,7 @@ function regrasAgencHTML(aberto) {
       <tr><td><b>Bem feito com exclusividade</b></td><td>Tudo do “bem feito” + autorização com exclusividade assinada pelo proprietário</td><td class="n"><b>20%</b></td></tr></table>
     <ul class="peq" style="margin:8px 0 0;padding-left:18px;display:grid;gap:3px">
       <li>O ganho é a parte do agenciador na comissão e vale a situação do imóvel no dia do fechamento do negócio.</li>
+      <li>Imóvel com dois agenciadores: o ganho é dividido meio a meio e o imóvel conta na meta dos dois. O lead do site vai para quem cadastrou.</li>
       <li>Fotos boas: a Vivian e a diretoria avaliam pelo padrão de qualidade das fotos do site; na dúvida, a diretoria decide.</li>
       <li>Atualize cada agenciamento (conversa com o proprietário, visita, fotos, valor) pelo app, pelo CRM ou pela Vivian: cada registro zera a contagem.</li>
       <li>Gráfico da atualização: <b>até 30 dias</b> atualizado · <b>31 a ${p.agenc_limite_dias} dias</b> falta atualizar · <b>mais de ${p.agenc_limite_dias} dias</b> o anúncio é considerado <b>desatualizado</b>.</li>
