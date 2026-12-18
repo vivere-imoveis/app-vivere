@@ -30,3 +30,8 @@ Subir um imóvel novo direto pelo Claude dele (conector "Vivere Diretoria"), com
 
 ## Enquanto isso
 O Nícollas cadastra pela Vivian. O Claude dele confere o NV e o aprova pelo `cadastro_aprovar`.
+
+## Resposta do Cleiton (18/12/2026)
+Feito e no ar: conector **2026-12-18.2** com `imovel_criar` (fotos por link, opcionais) e o conserto de
+`cadastros_pendentes` e `alteracoes_listar`. Troca de tipo continua só com o gestor. Estado, uso e próximos
+passos: [diretoria/LEIA-ME.md](../diretoria/LEIA-ME.md).
