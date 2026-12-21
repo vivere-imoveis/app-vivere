@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-12-08.1'; // .12-08.1: Portais · Canal Pro (lista com nota, situação, no ar desde, visitas por dia e contatos; tirar, trocar e pôr com motivo; destaque com trava de 15/2; CEP obrigatório e só a rua; candidatos do site; tudo pela diretoria, sem o OK do Cleiton) // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-12-21.1'; // .12-21.1: Aprovar e publicar cadastro de imóvel novo sem a Vivian (completar bairro/condomínio/unidade, aprovar, fotos com capa e marca, publicar; função site_gestao_publicar) // .12-08.1: Portais · Canal Pro (lista com nota, situação, no ar desde, visitas por dia e contatos; tirar, trocar e pôr com motivo; destaque com trava de 15/2; CEP obrigatório e só a rua; candidatos do site; tudo pela diretoria, sem o OK do Cleiton) // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -116,6 +116,10 @@
       + '.gs-prancha{display:block;width:100%;max-width:1100px;border-radius:10px;border:1px solid var(--line);margin:6px 0}'
       + '.gs-leg{white-space:pre-wrap;font:13px/1.5 var(--body);background:var(--bg,var(--panel));border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0 0;max-height:260px;overflow:auto}'
       + '.gs-envio .gs-chk b{font-weight:700}'
+      + '.gs-pb-passo h3{display:flex;gap:10px;align-items:center;margin:0 0 6px}.gs-pb-n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);font-size:13px;font-weight:700;flex:none}'
+      + '.gs-pb-passo.ok .gs-pb-n{background:var(--ok,#2e7d4f);border-color:var(--ok,#2e7d4f);color:#fff}.gs-pb-passo{margin-bottom:12px}.gs-falta{color:var(--warn,#8a6100);font-weight:500}'
+      + '.gs-pb-sem{display:grid;place-items:center;aspect-ratio:4/3;font-size:13px;color:var(--muted);text-align:center}'
+      + '.gs-pb-esc{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;background:var(--panel)}.gs-pb-esc .gs-chk{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin:0}.gs-pb-esc input{width:auto;height:auto;margin:0}'
       + '.gs-hist{font-size:13px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}'
       + '.gs-pc{margin-bottom:12px}.gs-pc h3{margin:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
       + '.gs-pc-cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px}.gs-pc-cab p{margin:2px 0 0}.gs-pc-quem{text-align:right}.gs-pc-quem .s{display:block}'
@@ -877,6 +881,7 @@
     var acoes = '<div class="linha-acoes" style="margin-top:12px">' +
       (x.drive_url ? '<a class="btn" href="' + esc(x.drive_url) + '" target="_blank" rel="noopener noreferrer">Pasta no Drive</a>' : '') +
       (x.anuncio && x.anuncio.status === 'publicado' ? '<a class="btn" href="https://www.viverenapraia.com.br/imovel/' + encodeURIComponent(String(x.anuncio.ref || '').toLowerCase()) + '" target="_blank" rel="noopener noreferrer">Ver no site</a>' : '') +
+      (sc[1] !== 'Recusado' && sc[1] !== 'No ar' && (x.status === 'pendente' || x.decisao === 'aprovada' || x.anuncio) ? '<button class="btn pri" data-gs-ppub="' + esc(chave) + '">' + (x.decisao === 'aprovada' || x.anuncio ? 'Publicar no site' : 'Aprovar e publicar') + '</button>' : '') +
       (sc[1] !== 'Recusado' ? '<button class="btn" data-gs-pcobrar="' + esc(chave) + '">Cobrar o corretor</button>' : '') +
       '<button class="btn" data-gs-pclaude="' + esc(x.ref || '') + '" data-gs-pchave="' + esc(chave) + '">Pedir ao Claude</button></div>';
     var form = '';
@@ -961,6 +966,7 @@
       P.form = { chave: b.dataset.gsPcobrar, tipo: 'cobrar', texto: 'Oi, ' + String(x.corretor || '').split(' ')[0] + '! Para o anúncio do ' + (x.ref || 'imóvel') + ' ir ao ar, ainda faltam itens do cadastro. Pode completar pela Vivian ou pela pasta do Drive?' };
       P.msg = ''; desenhar(main);
     }; });
+    main.querySelectorAll('[data-gs-ppub]').forEach(function (b) { b.onclick = function () { var k = b.dataset.gsPpub.split('|'); abrirPublicar(main, k[0], k[1]); }; });
     main.querySelectorAll('[data-gs-pclaude]').forEach(function (b) { b.onclick = function () { P.form = { chave: b.dataset.gsPchave, tipo: 'claude', ref: b.dataset.gsPclaude, texto: '' }; P.msg = ''; desenhar(main); }; });
     var tx = main.querySelector('[data-gs-ptxt]'); if (tx) { tx.oninput = function () { if (P.form) P.form.texto = tx.value; }; if (!P.ocupado) tx.focus(); }
     var ca = main.querySelector('[data-gs-pcancelar]'); if (ca) ca.onclick = function () { P.form = null; desenhar(main); };
@@ -984,11 +990,209 @@
     };
   }
 
+  /* ---------- aprovar e publicar um cadastro (21/12/2026, sessão "VIS · Construção - Gestor do site sem Vivian") ----------
+     Pedido do Cleiton (21/12): com a Vivian fora do ar, o William (e o Nícollas) levam o cadastro de imóvel novo ao site do começo
+     ao fim aqui, sem Claude e sem Vivian: completar o essencial (bairro, condomínio, unidade), aprovar, subir as fotos com a marca
+     VIVERE (capa escolhida) e pôr no ar. Documentos não seguram o anúncio (16/12); o OK do corretor é marcado aqui quando o
+     corretor não é quem publica (17/12). Só pela função site_gestao_publicar (ver, completar, aprovar, foto, publicar), que
+     confere no banco se quem pede é Cleiton, William ou Nícollas. Fotos: uma chamada por foto, 3 de cada vez (limite da função
+     site-fotos-publicar); o andamento vem por site_gestao_fotos('resultado'). */
+  var PB = null; // { painel, sol, d, erro, msg, ocupado, prog, form, sel, capa, ajuste, okCor, mini }
+  var MSGPB = { so_aprovadores: 'Só o Cleiton, o William ou o Nícollas aprovam e publicam cadastro.', cadastro_nao_encontrado: 'Cadastro não encontrado.',
+    faltam_essenciais: 'Falta o essencial do site', nao_enviado: 'O corretor ainda não enviou este cadastro (está em rascunho).',
+    anuncio_nao_criado: 'O anúncio não foi criado; tente de novo em 1 minuto.', aprove_primeiro: 'Aprove o cadastro primeiro.',
+    foto_nao_encontrada: 'Foto não encontrada no cadastro.', limite_de_fotos: 'O anúncio já tem 25 fotos.', posicao_invalida: 'Posição de foto inválida.',
+    sem_fotos: 'Suba as fotos antes de publicar.', precisa_ok_corretor: 'Marque que o corretor conferiu e deu o OK.', ja_publicado: 'O anúncio já está no ar.',
+    nada_a_completar: 'Preencha ao menos um campo.', ja_no_imobibrasil: 'Este imóvel parece já estar no site com outro código. Peça ao Claude para conferir.' };
+  async function rpcPB(acao, dados) {
+    var r = await C.sb.rpc('site_gestao_publicar', { p_painel: PB.painel, p_sol: PB.sol, p_acao: acao, p_dados: dados || {} });
+    if (r.error) throw new Error(r.error.message || 'o banco recusou');
+    if (!r.data || !r.data.ok) {
+      var m = r.data && r.data.motivo;
+      throw new Error((MSGPB[m] || m || 'recusado') + (m === 'faltam_essenciais' && r.data.essenciais ? ': ' + r.data.essenciais.join(', ') : ''));
+    }
+    return r.data;
+  }
+  async function abrirPublicar(main, painel, sol) {
+    PB = { painel: painel, sol: sol, d: null, erro: '', msg: '', ocupado: '', prog: '', form: {}, sel: null, capa: '', ajuste: false, okCor: false, mini: {} };
+    desenhar(main); window.scrollTo(0, 0); await lerPB(main);
+  }
+  async function lerPB(main) {
+    var eu = PB;
+    try {
+      var d = await rpcPB('ver'); if (PB !== eu) return;
+      PB.d = d;
+      var fs = d.fotos || [];
+      if (!PB.sel) { PB.sel = {}; fs.slice(0, 25).forEach(function (f) { PB.sel[f.k] = true; }); PB.capa = fs.length ? fs[0].k : ''; }
+    } catch (e) { if (PB === eu) PB.erro = 'Não foi possível abrir o cadastro: ' + (e && e.message || e); }
+    if (PB === eu) { desenhar(main); miniaturasPB(main); }
+  }
+  async function miniaturasPB(main) {
+    var eu = PB; if (!PB || !PB.d) return;
+    var cams = (PB.d.fotos || []).map(function (f) { return f.caminho; }).filter(function (c) { return /^painel\//.test(c) && !PB.mini[c]; });
+    if (!cams.length) return;
+    try {
+      var r = await C.sb.storage.from('pedidos-anexos').createSignedUrls(cams, 3600);
+      if (PB !== eu) return;
+      (r.data || []).forEach(function (x) { if (x && x.signedUrl && x.path) PB.mini[x.path] = x.signedUrl; });
+      desenhar(main);
+    } catch (e) { /* sem miniatura: fica o número */ }
+  }
+  function ordemPB() { // capa em 1º, depois as marcadas na ordem do cadastro (unidade, depois lazer)
+    var fs = (PB.d.fotos || []).filter(function (f) { return PB.sel[f.k]; });
+    var capa = fs.filter(function (f) { return f.k === PB.capa; });
+    return capa.concat(fs.filter(function (f) { return f.k !== PB.capa; })).slice(0, 25);
+  }
+  function passoPB(n, titulo, feito, corpo) {
+    return '<div class="cartao gs-pb-passo' + (feito ? ' ok' : '') + '"><h3><span class="gs-pb-n">' + (feito ? '✓' : n) + '</span>' + esc(titulo) + '</h3>' + corpo + '</div>';
+  }
+  function desenharPublicar(main) {
+    var d = PB.d, dis = PB.ocupado ? ' disabled' : '';
+    var topo = '<div class="linha-acoes" style="margin-bottom:12px"><button class="btn" data-pb-volta' + dis + '>‹ Voltar aos cadastros</button></div>' +
+      (PB.erro ? '<div class="msg erro" style="margin-bottom:10px">' + esc(PB.erro) + '</div>' : '') +
+      (PB.msg ? '<div class="msg ok" style="margin-bottom:10px">' + PB.msg + '</div>' : '') +
+      (PB.prog ? '<div class="msg" style="margin-bottom:10px">' + esc(PB.prog) + '</div>' : '');
+    if (!d) { main.innerHTML = topo + (PB.erro ? '' : '<div class="vazio">Abrindo o cadastro…</div>'); ligarPB(main); return; }
+    var a = d.anuncio || null, aprovado = d.decisao === 'aprovada' || !!a, publicado = !!a && a.status === 'publicado';
+    var r = d.resumo || {}, cp = d.campos || {}, ess = d.essenciais || [];
+    var linha = [r.tipo, r.finalidade, r.valor ? brl(r.valor) : '', r.dorm ? r.dorm + ' dorm.' : '', r.area ? r.area + ' m²' : ''].filter(Boolean).join(' · ');
+    var ender = [r.logradouro, r.numero].filter(Boolean).join(', ') + (r.cep ? ' · CEP ' + r.cep : '');
+    var cab = '<div class="cartao gs-topo"><div><h3>' + esc(d.nv || 'Cadastro') + (a ? ' → ' + esc(a.ref) : '') + '</h3>' +
+      '<p class="s">' + esc(linha) + '</p><p class="s">' + esc(ender) + ' · corretor ' + esc(d.corretor || d.corretor_id || '—') + '</p>' +
+      '<p class="s">Quatro passos, nesta ordem. Tudo fica registrado com o seu nome. Documentos que faltam não seguram o anúncio: vão ao corretor com prazo de 48 h.</p></div></div>';
+
+    // 1. essencial
+    var vazios = [['bairro', 'Bairro', 'Ex.: Ingleses'], ['condominio_nome', 'Condomínio ou edifício (se houver)', 'Ex.: Residencial Atlântico'], ['complemento', 'Unidade, bloco ou casa (fica interno, não vai ao site)', 'Ex.: Apto 203, bloco B']]
+      .filter(function (c) { return !String(cp[c[0]] || '').trim(); });
+    var outrosEss = ess.filter(function (x) { return x !== 'bairro'; });
+    var c1 = publicado ? '<p class="s">Anúncio no ar.</p>' :
+      (ess.indexOf('bairro') < 0 && !outrosEss.length ? '<p class="s">O essencial do site está completo' + (vazios.length ? '. Se quiser, complete também:' : '.') + '</p>'
+        : '<p class="gs-falta" style="margin:6px 0">Falta o essencial do site: <b>' + esc(ess.join(', ')) + '</b>.</p>') +
+      (outrosEss.length ? '<p class="s">' + esc(outrosEss.join(', ')) + ': só o corretor completa, no app (use <b>Cobrar o corretor</b> na lista).</p>' : '') +
+      (vazios.length ? '<div class="gs-campos" style="margin-top:8px">' + vazios.map(function (c) {
+        return '<label>' + esc(c[1]) + '<input data-pb-campo="' + c[0] + '" maxlength="' + (c[0] === 'condominio_nome' ? 120 : 80) + '" placeholder="' + esc(c[2]) + '" value="' + esc(PB.form[c[0]] || '') + '"' + dis + '></label>'; }).join('') + '</div>' +
+        '<div class="linha-acoes" style="margin-top:10px"><button class="btn' + (ess.indexOf('bairro') >= 0 ? ' pri' : '') + '" data-pb-salvar' + dis + '>Salvar no cadastro</button></div>' : '');
+    var h = passoPB(1, 'Completar o essencial', !ess.length || publicado, c1);
+
+    // 2. aprovar
+    var c2 = aprovado ? '<p class="s">Cadastro aprovado' + (a ? '. Código do anúncio: <b>' + esc(a.ref) + '</b>' : '') + '.</p>'
+      : d.status !== 'pendente' ? '<p class="gs-falta">O corretor ainda não enviou este cadastro (está em ' + esc(d.status || 'rascunho') + '). Use <b>Cobrar o corretor</b> na lista.</p>'
+      : '<p class="s">Aprovar cria o anúncio em construção (fora do site) com o próximo código. O que ainda falta (' + (d.faltantes || []).length + ' itens) vai ao corretor com prazo de 48 h.</p>' +
+        '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" data-pb-aprovar' + (ess.length || PB.ocupado ? ' disabled' : '') + '>Aprovar o cadastro</button></div>' +
+        (ess.length ? '<p class="s" style="margin-top:6px">Complete o essencial (passo 1) para liberar.</p>' : '');
+    h += passoPB(2, 'Aprovar o cadastro', aprovado, c2);
+
+    // 3. fotos
+    var fs = d.fotos || [], nSel = fs.filter(function (f) { return PB.sel && PB.sel[f.k]; }).length;
+    var c3;
+    if (!a) c3 = '<p class="s">Libera depois de aprovar. O cadastro tem ' + fs.length + ' foto' + (fs.length === 1 ? '' : 's') + (d.fotos_drive ? ' (+' + d.fotos_drive + ' na pasta do Drive, que não entram aqui)' : '') + '.</p>';
+    else if (a.fotos_site > 0) c3 = '<p class="s">' + a.fotos_site + ' foto' + (a.fotos_site === 1 ? '' : 's') + ' no anúncio ' + esc(a.ref) + '.' + (publicado ? ' Para trocar a capa, tirar ou pôr fotos, use <b>Ajustar fotos e capa</b> no passo 4.' : ' Depois de publicar, dá para trocar a capa e a ordem em <b>Ajustar fotos e capa</b>.') + '</p>';
+    else if (!fs.length) c3 = '<p class="gs-falta">O cadastro não tem fotos JPG ou PNG. Peça ao corretor para mandar as fotos pelo app.</p>';
+    else c3 = '<p class="s">Marque as fotos que vão ao site (até 25) e escolha a <b>capa</b> (a foto mais impactante; evite corredor). A marca VIVERE é aplicada sozinha.</p>' +
+      '<div class="gs-fotos" style="margin-top:8px">' + fs.map(function (f, i) {
+        var u = PB.mini[f.caminho], on = !!PB.sel[f.k], capa = PB.capa === f.k;
+        return '<figure class="gs-ft' + (on ? '' : ' sai') + '">' + (u ? '<img src="' + esc(u) + '" alt="Foto ' + (i + 1) + '" loading="lazy">' : '<div class="gs-pb-sem">Foto ' + (i + 1) + (f.origem === 'vivian' ? '<br>(pela Vivian)' : '') + '</div>') +
+          '<span class="gs-n">' + (i + 1) + (f.grupo === 'lazer' ? ' · lazer' : '') + (capa ? ' · capa' : '') + '</span>' +
+          '<div class="gs-pb-esc"><label class="gs-chk"><input type="checkbox" data-pb-sel="' + esc(f.k) + '"' + (on ? ' checked' : '') + dis + '> No site</label>' +
+          '<label class="gs-chk"><input type="radio" name="pbcapa" data-pb-capa="' + esc(f.k) + '"' + (capa ? ' checked' : '') + (on ? '' : ' disabled') + dis + '> Capa</label></div></figure>'; }).join('') + '</div>' +
+      '<div class="gs-envio"><label class="gs-chk"><input type="checkbox" data-pb-ajuste' + (PB.ajuste ? ' checked' : '') + dis + '> Ajuste automático de luz e cor (para fotos de celular sem edição)</label>' +
+      '<button class="btn pri" data-pb-fotos' + (nSel && nSel <= 25 && !PB.ocupado ? '' : ' disabled') + '>Subir ' + nSel + ' foto' + (nSel === 1 ? '' : 's') + ' ao site</button></div>' +
+      (nSel > 25 ? '<p class="gs-falta">Marque no máximo 25.</p>' : '');
+    h += passoPB(3, 'Fotos do anúncio', !!a && a.fotos_site > 0, c3);
+
+    // 4. publicar
+    var outroCor = a && d.corretor_id && d.corretor_id !== d.eu;
+    var c4 = publicado ? '<p class="s">No ar. O site se atualiza em 5 a 10 minutos.</p><div class="linha-acoes" style="margin-top:10px">' +
+        '<a class="btn" href="https://www.viverenapraia.com.br/imovel/' + encodeURIComponent(String(a.ref).toLowerCase()) + '" target="_blank" rel="noopener noreferrer">Ver no site</a>' +
+        '<button class="btn" data-pb-ajustar="' + esc(a.id) + '"' + dis + '>Ajustar fotos e capa</button></div>'
+      : !a || !(a.fotos_site > 0) ? '<p class="s">Libera depois das fotos.</p>'
+      : (outroCor ? '<label class="gs-chk" style="margin:4px 0 10px"><input type="checkbox" data-pb-okcor' + (PB.okCor ? ' checked' : '') + dis + '> ' + esc(String(d.corretor || 'O corretor').split(' ')[0]) + ' (corretor) conferiu o anúncio e deu o OK</label>' : '') +
+        '<div class="linha-acoes"><button class="btn pri" data-pb-publicar' + (PB.ocupado || (outroCor && !PB.okCor) ? ' disabled' : '') + '>Publicar no site</button></div>';
+    h += passoPB(4, 'Publicar no site', publicado, c4);
+
+    main.innerHTML = topo + cab + h + '<p class="s" style="margin-top:16px">' + VERSAO + '</p>';
+    ligarPB(main);
+  }
+  function ligarPB(main) {
+    var q = function (s) { return main.querySelector(s); };
+    var v = q('[data-pb-volta]'); if (v) v.onclick = function () { PB = null; P.msg = ''; desenhar(main); carregarPedidos(main); };
+    main.querySelectorAll('[data-pb-campo]').forEach(function (i) { i.oninput = function () { PB.form[i.dataset.pbCampo] = i.value; }; });
+    main.querySelectorAll('[data-pb-sel]').forEach(function (i) { i.onchange = function () {
+      PB.sel[i.dataset.pbSel] = i.checked;
+      if (!i.checked && PB.capa === i.dataset.pbSel) { var f = (PB.d.fotos || []).filter(function (x) { return PB.sel[x.k]; })[0]; PB.capa = f ? f.k : ''; }
+      desenhar(main); }; });
+    main.querySelectorAll('[data-pb-capa]').forEach(function (i) { i.onchange = function () { PB.capa = i.dataset.pbCapa; desenhar(main); }; });
+    var aj = q('[data-pb-ajuste]'); if (aj) aj.onchange = function () { PB.ajuste = aj.checked; };
+    var ok = q('[data-pb-okcor]'); if (ok) ok.onchange = function () { PB.okCor = ok.checked; desenhar(main); };
+    var ajs = q('[data-pb-ajustar]'); if (ajs) ajs.onclick = function () { var id = ajs.dataset.pbAjustar; PB = null; P.aberto = false; abrirImovel(main, id); };
+    var sv = q('[data-pb-salvar]'); if (sv) sv.onclick = function () {
+      var dados = {}; Object.keys(PB.form).forEach(function (k) { if (String(PB.form[k] || '').trim()) dados[k] = String(PB.form[k]).trim(); });
+      if (!Object.keys(dados).length) { C.toast('Preencha ao menos um campo.'); return; }
+      acaoPB(main, 'Salvando…', async function () { await rpcPB('completar', dados); PB.form = {}; return 'Cadastro completado.'; });
+    };
+    var ap = q('[data-pb-aprovar]'); if (ap) ap.onclick = function () {
+      acaoPB(main, 'Aprovando…', async function () { var r = await rpcPB('aprovar'); return 'Cadastro aprovado. Código do anúncio: <b>' + esc(r.anuncio && r.anuncio.ref || '') + '</b>. Agora suba as fotos.'; });
+    };
+    var ft = q('[data-pb-fotos]'); if (ft) ft.onclick = function () { subirFotosPB(main); };
+    var pu = q('[data-pb-publicar]'); if (pu) pu.onclick = function () {
+      acaoPB(main, 'Publicando…', async function () {
+        var r = await rpcPB('publicar', { ok_corretor: !!PB.okCor });
+        var u = 'https://www.viverenapraia.com.br/imovel/' + encodeURIComponent(String(r.ref || '').toLowerCase());
+        return 'Anúncio <b>' + esc(r.ref || '') + '</b> publicado. O site mostra em 5 a 10 minutos: <a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">ver no site</a>.';
+      });
+    };
+  }
+  async function acaoPB(main, rotulo, f) {
+    if (PB.ocupado) return;
+    var eu = PB; PB.ocupado = rotulo; PB.erro = ''; PB.msg = ''; PB.prog = rotulo; desenhar(main);
+    try { var m = await f(); if (PB !== eu) return; PB.msg = m || ''; C.toast(String(m || 'Feito.').replace(/<[^>]+>/g, '')); }
+    catch (e) { if (PB === eu) PB.erro = e && e.message || String(e); }
+    if (PB !== eu) return;
+    PB.ocupado = ''; PB.prog = ''; await lerPB(main);
+  }
+  async function subirFotosPB(main) {
+    var a = PB.d && PB.d.anuncio; if (!a || PB.ocupado) return;
+    var lista = ordemPB(); if (!lista.length) return;
+    var carimbo = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+    acaoPB(main, 'Subindo as fotos…', async function () {
+      var eu = PB, ok = 0, erros = [];
+      for (var i = 0; i < lista.length; i += 3) {
+        var lote = lista.slice(i, i + 3), ids = [];
+        PB.prog = 'Subindo as fotos ao ' + a.ref + ': ' + i + ' de ' + lista.length + ' prontas…'; desenhar(main);
+        for (var j = 0; j < lote.length; j++) {
+          try { var r = await rpcPB('foto', { k: lote[j].k, n: i + j + 1, carimbo: carimbo, ajuste: !!PB.ajuste }); ids.push(r.id); }
+          catch (e) { erros.push('foto ' + (i + j + 1) + ': ' + (e && e.message || e)); }
+        }
+        if (!ids.length) continue;
+        var fim = Date.now() + 120000, itens = [];
+        while (Date.now() < fim) {
+          await new Promise(function (res) { setTimeout(res, 1500); });
+          if (PB !== eu) return '';
+          var rr = await C.sb.rpc('site_gestao_fotos', { p_ref: a.ref, p_acao: 'resultado', p_dados: { ids: ids } });
+          itens = rr.data && rr.data.itens || [];
+          if (itens.length >= ids.length && itens.every(function (x) { return x.pronto; })) break;
+        }
+        itens.forEach(function (x) { if (x.ok) ok++; else erros.push((x.nome || 'foto') + ': ' + (x.erro || (x.pronto ? 'recusada' : 'sem resposta'))); });
+        if (itens.length < ids.length) erros.push((ids.length - itens.length) + ' foto(s) sem resposta do servidor');
+      }
+      if (!ok) throw new Error('Nenhuma foto subiu. ' + erros.slice(0, 3).join(' · '));
+      return ok + ' foto' + (ok === 1 ? '' : 's') + ' no anúncio ' + esc(a.ref) + ', capa em 1º.' + (erros.length ? ' Falharam ' + erros.length + ': ' + esc(erros.slice(0, 3).join(' · ')) + '.' : '') + ' Agora publique (passo 4).';
+    });
+  }
+
   /* ---------- Como fazer (30/11/2026, .30.2) ----------
      Pedido do Cleiton: o William não tem Claude; o painel precisa trazer o passo a passo manual de tudo o que o Claude e a Vivian
      fazem no site. Só texto, sem consulta ao banco. Manter igual às telas: se um botão mudar de nome, mudar aqui também. */
   var H = { aberto: false, volta: '' };
   var GUIA = [
+    ['publicar', 'Aprovar e publicar um cadastro de imóvel novo', [
+      'Na Gestão do site, toque em <b>Abrir cadastros e pedidos</b> e fique na aba <b>Cadastros de imóvel novo</b>.',
+      'No cartão do cadastro enviado (ex.: NV-066), toque em <b>Aprovar e publicar</b> (ou <b>Publicar no site</b>, se já foi aprovado).',
+      '<b>1. Completar o essencial:</b> se faltar o bairro, escreva e toque em <b>Salvar no cadastro</b>. Dá para pôr também o condomínio e a unidade (a unidade fica interna).',
+      '<b>2. Aprovar o cadastro:</b> toque em <b>Aprovar o cadastro</b>. Nasce o anúncio com o próximo código (ex.: AP442), ainda fora do site. O que falta vai ao corretor com prazo de 48 h.',
+      '<b>3. Fotos do anúncio:</b> desmarque as fotos que não devem ir, marque a <b>Capa</b> (a mais impactante) e toque em <b>Subir as fotos ao site</b>. Espere a mensagem de pronto (cerca de 10 segundos por foto).',
+      '<b>4. Publicar no site:</b> se o imóvel é de outro corretor, marque que ele conferiu e deu o OK; toque em <b>Publicar no site</b>. O site mostra em 5 a 10 minutos.'],
+      'Não precisa da Vivian nem do Claude. Documentos não seguram o anúncio. Depois de publicado, troque capa e ordem em <b>Ajustar fotos e capa</b>.'],
     ['cobrar', 'Cobrar o corretor de um cadastro', [
       'Na Gestão do site, toque em <b>Abrir cadastros e pedidos</b> (ou no botão <b>Cadastros e pedidos</b>, no alto).',
       'Fique na aba <b>Cadastros de imóvel novo</b>, filtro <b>Em andamento</b>.',
@@ -1285,6 +1489,7 @@
     if (H.aberto) return desenharGuia(main);
     if (PT.aberto) return desenharPortais(main);
     if (E.aberto) return desenharEstudio(main);
+    if (PB) return desenharPublicar(main);
     if (P.aberto) return desenharPedidos(main);
     if (G.aberto) return desenharImovel(main);
     if (!G.carregado) {
@@ -1305,6 +1510,6 @@
     versao: VERSAO,
     pode: function (eu) { return !!eu && eu.ativo && (eu.papel === 'gestor' || eu.papel === 'diretor'); }, // quem manda é o banco
     tela: function (main, ctx, links) { C = ctx; G.links = links || ''; if (G.aberto && !G.det) G.aberto = ''; miniaturaReserva(main); abrir(main); },
-    sair: function () { PT.aberto = false; PT.dados = null; PT.form = null; PT.msg = ''; PT.erro = ''; PT.ocupado = false; PT.q = ''; PT.mod = ''; PT.ver = 20; PT.busca = null; PT.buscando = false; RN.aberto = false; RN.conf = null; RN.msg = ''; RN.erro = ''; F = null; H.aberto = false; P.aberto = false; P.dados = null; P.form = null; P.msg = ''; P.erro = ''; P.ocupado = ''; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
+    sair: function () { PB = null; PT.aberto = false; PT.dados = null; PT.form = null; PT.msg = ''; PT.erro = ''; PT.ocupado = false; PT.q = ''; PT.mod = ''; PT.ver = 20; PT.busca = null; PT.buscando = false; RN.aberto = false; RN.conf = null; RN.msg = ''; RN.erro = ''; F = null; H.aberto = false; P.aberto = false; P.dados = null; P.form = null; P.msg = ''; P.erro = ''; P.ocupado = ''; E.aberto = false; E.lote = ''; E.sit = null; E.lista = null; E.pendentes = null; clearTimeout(E.tPoll); G.ocupado = ''; G.itens = []; G.corretores = []; G.carregado = false; G.aberto = ''; G.det = null; G.conf = null; G.q = ''; G.sit = ''; G.fin = ''; G.pg = 0; G.erro = ''; }
   };
 })();
