@@ -8,13 +8,14 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-12-21.1'; // .12-21.1: Aprovar e publicar cadastro de imóvel novo sem a Vivian (completar bairro/condomínio/unidade, aprovar, fotos com capa e marca, publicar; função site_gestao_publicar) // .12-08.1: Portais · Canal Pro (lista com nota, situação, no ar desde, visitas por dia e contatos; tirar, trocar e pôr com motivo; destaque com trava de 15/2; CEP obrigatório e só a rua; candidatos do site; tudo pela diretoria, sem o OK do Cleiton) // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-12-21.2'; // .12-21.2: Bairro no site (ocultar o bairro a pedido do agenciador; o site mostra só a região) // .12-21.1: Aprovar e publicar cadastro de imóvel novo sem a Vivian (completar bairro/condomínio/unidade, aprovar, fotos com capa e marca, publicar; função site_gestao_publicar) // .12-08.1: Portais · Canal Pro (lista com nota, situação, no ar desde, visitas por dia e contatos; tirar, trocar e pôr com motivo; destaque com trava de 15/2; CEP obrigatório e só a rua; candidatos do site; tudo pela diretoria, sem o OK do Cleiton) // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
   try { var p0 = Number(localStorage.getItem('gestaoSite.por')); if (p0 === 50 || p0 === 100) G.por = p0; } catch (e) { }
 
   var CAMPOS = [ // [chave da ficha, rótulo, tipo]
+    ['bairro_oculto', 'Bairro no site', 'oculto'], // 2026-12-21: ocultar o bairro a pedido do agenciador (no site vai só a região)
     ['dormitorios', 'Dormitórios', 'int'], ['suites', 'Suítes', 'int'], ['banheiros', 'Banheiros', 'int'], ['garagem', 'Vagas', 'int'],
     ['privativa', 'Área privativa (m²)', 'area'], ['total', 'Área total (m²)', 'area'], ['terreno', 'Terreno (m²)', 'area'],
     ['condominio', 'Condomínio (R$/mês)', 'money'], ['iptu', 'IPTU (R$/ano)', 'money'],
@@ -475,6 +476,12 @@
     var capaH = site.capa && String(site.capa).indexOf(ORIGEM_FOTO) === 0 ? '<img src="' + esc(site.capa) + '" alt="Capa do anúncio">' : '<span class="gs-sem" aria-hidden="true">⌂</span>';
     var campos = CAMPOS.map(function (f) {
       var v = c[f[0]] == null ? '' : String(c[f[0]]);
+      if (f[2] === 'oculto') { // o bairro continua no HUB, nos painéis e aqui; o site mostra só a região
+        var oc = /^(sim|true|s|1)$/i.test(v.trim());
+        return '<label class="inteira">' + f[1] + (im.bairro ? ' (bairro: ' + esc(im.bairro) + ')' : '') +
+          '<select data-gs-campo="' + f[0] + '"' + dis + '><option value=""' + (oc ? '' : ' selected') + '>Mostrar o bairro</option>' +
+          '<option value="Sim"' + (oc ? ' selected' : '') + '>Ocultar o bairro: o site mostra só a região</option></select></label>';
+      }
       var modo = f[2] === 'int' ? ' inputmode="numeric"' : f[2] === 'area' || f[2] === 'money' ? ' inputmode="decimal"' : '';
       var lista = f[2] === 'simnao' ? ' list="gsSimNao"' : f[2] === 'mobilia' ? ' list="gsMobilia"' : '';
       return '<label>' + f[1] + '<input data-gs-campo="' + f[0] + '" value="' + esc(v) + '"' + modo + lista + dis + '></label>';
@@ -600,6 +607,11 @@
         if (v && (tipo === 'int')) { var n = numBR(v); if (!(n >= 0) || Math.round(n) !== n) { erro = rot + ': use um número inteiro.'; return; } v = String(n); }
         if (v && (tipo === 'area' || tipo === 'money')) { var nm = numBR(v); if (!(nm >= 0)) { erro = rot + ': número inválido.'; return; } v = fmt2(nm); }
         if (v === antes.trim()) return;
+        if (tipo === 'oculto') {
+          if (/^(sim|true|s|1)$/i.test(antes.trim()) === Boolean(v)) return;
+          mud[k] = v; linhas.push('Bairro no site: <b>' + (v ? 'oculto (aparece só a região; endereço da página, título e mapa sem o bairro)' : 'visível de novo') + '</b>');
+          return;
+        }
         mud[k] = v; linhas.push(esc(rot) + ': ' + (antes ? esc(antes) : '—') + ' → <b>' + (v ? esc(v) : '(vazio)') + '</b>');
       });
       if (erro) { C.toast(erro); return; }
