@@ -10,7 +10,7 @@
   const esc = H.esc, ID = 'regioes', SERV = 'Vivere Conversas', VERSAO = '2026-11-26.1', MAPA_V = '2026-11-26.2';
   const NIVEIS = [['regiao', 'Região'], ['bairro', 'Bairro'], ['sub', 'Sub-região']];
   const NIVEL_ROT = { regiao: 'Região', bairro: 'Bairro', sub: 'Sub-região' };
-  const WEB = /github\.io$/.test(location.hostname);
+  const WEB = !!window.HUB_WEB;
   const st = { itens: null, erro: '', carregando: false, q: '', inativas: false, form: null, msg: '', gravando: false };
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const slug = (s) => norm(s).replace(/ /g, '-').slice(0, 60);
