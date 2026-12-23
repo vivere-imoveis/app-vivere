@@ -44,14 +44,24 @@
   function dataBR(s) { var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(s || ''); return m ? m[3] + '/' + m[2] + (m[4] ? ' ' + m[4] + 'h' + m[5] : '') : ''; }
   function total() { return dados ? (dados.imoveis || []).length + (dados.leads || []).length : null; }
 
+  // 23/12/2026 (varredura-r4, P06): na diretoria, vale o corretor escolhido em "Ver como"; em Todos, a tela pede para escolher
+  function verComo() { try { return window.PAINEL_VER ? window.PAINEL_VER() : null; } catch (e) { return null; } }
+  var pedido = 0;
   function carrega() {
-    var P = ponte(); if (!P || !P.pendencias || carregando) return Promise.resolve();
+    var P = ponte(); if (!P || !P.pendencias) return Promise.resolve();
+    var v = verComo(), n = ++pedido;
+    if (v && v.ver === 'todos') { carregando = false; erroCarga = ''; var tinha = !!dados; dados = null; assinatura = ''; if (tinha) setTimeout(function () { document.dispatchEvent(new CustomEvent('pendencias:carregadas')); }, 0); pintaBotao(); if (tela() && !tela().hidden && !aberto) desenha(); return Promise.resolve(); }
     carregando = true;
-    return P.pendencias().then(function (d) { dados = d || { imoveis: [], leads: [] }; erroCarga = '';
+    return P.pendencias(v ? v.ver : '').then(function (d) { if (n !== pedido) return; dados = d || { imoveis: [], leads: [] }; erroCarga = '';
       var sig = ''; try { sig = JSON.stringify(dados); } catch (e) { sig = String(Date.now()); }
       if (sig !== assinatura) { assinatura = sig; setTimeout(function () { try { document.dispatchEvent(new CustomEvent('pendencias:carregadas')); } catch (e) {} }, 0); } },
-      function (e) { erroCarga = (e && e.message) || 'erro'; })
-      .then(function () { carregando = false; pintaBotao(); if (tela() && !tela().hidden && !aberto) desenha(); });
+      function (e) { if (n === pedido) erroCarga = (e && e.message) || 'erro'; })
+      .then(function () { if (n !== pedido) return; carregando = false; pintaBotao(); if (tela() && !tela().hidden && !aberto) desenha(); });
+  }
+
+  document.addEventListener('painel:ver', function () { aberto = null; dados = null; filtro = ''; pag = 0; if (tela() && !tela().hidden) desenha(); carrega(); });
+  function escolha(v) {
+    return '<div class="chips pend-ver" role="group" aria-label="Ver como">' + (v.lista || []).map(function (x) { return '<button type="button" data-ver="' + esc(x[0]) + '" aria-pressed="' + (x[0] === v.ver) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
   }
 
   /* ---------- botão do cabeçalho ---------- */
@@ -107,10 +117,12 @@
 
   function desenha() {
     var c = document.getElementById('pendCorpo'); if (!c) return;
+    var v = verComo();
+    if (v && v.ver === 'todos') { c.innerHTML = '<p class="pend-sub">As pendências são de cada corretor. Escolha de quem você quer ver:</p>' + escolha(v); return; }
     if (!dados) { c.innerHTML = '<div class="vazio">' + (erroCarga ? 'Não deu para ler as pendências agora (' + esc(erroCarga) + '). <button type="button" class="b" data-pend="reler">Tentar de novo</button>' : 'Carregando as pendências…') + '</div>'; return; }
     var im = dados.imoveis || [], ld = dados.leads || [];
     var h = '<p class="pend-sub">Complete o que falta e a Vivere passa a ter o cadastro completo: o que você informar aqui já vale no CRM, no HUB, no site e na ficha do Drive. ' +
-      (dados.painel ? '<span class="mut">Painel: ' + esc(dados.painel) + (dados.gerado_em ? ' · ' + esc(dataBR(dados.gerado_em)) : '') + '</span>' : '') + '</p>';
+      (dados.painel ? '<span class="mut">Painel: ' + esc((v && v.nome) || nomePainel(dados.painel)) + (dados.gerado_em ? ' · ' + esc(dataBR(dados.gerado_em)) : '') + '</span>' : '') + '</p>';
     h += '<div class="chips pend-abas" role="tablist">' +
       '<button type="button" role="tab" data-pend-aba="imoveis" aria-pressed="' + (aba === 'imoveis') + '">Imóveis (' + im.length + ')</button>' +
       '<button type="button" role="tab" data-pend-aba="leads" aria-pressed="' + (aba === 'leads') + '">Leads (' + ld.length + ')</button></div>';
@@ -118,6 +130,7 @@
     c.innerHTML = h;
     enche();
   }
+  function nomePainel(p) { var b = document.querySelector('#faixaVer b'), n = b ? b.textContent : (document.getElementById('nomeCorretor') || {}).textContent; return String(n || p).split(' · ')[0]; }   // varredura-r4 (P15): nome, não o código
   // grade sem linha incompleta: o último cartão estica até a borda (padrão dos apps, 08/11/2026)
   function enche() {
     [].forEach.call(document.querySelectorAll('.pend-lista'), function (g) {

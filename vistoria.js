@@ -45,8 +45,9 @@
   var ligando = null;
   function ligarDb() { if (!ligando) ligando = ligarDb1().then(function () { if (!V.db) ligando = null; }); return ligando; }
   async function ligarDb1() {
-    if (V.db || !window.claude) return;
-    try { V.db = await window.claude.use('db'); } catch (e) { V.db = null; }
+    var cl = window.__vivereClaude || window.claude;   // varredura-r4: no claude.ai a ponte tem nome próprio
+    if (V.db || !cl) return;
+    try { V.db = await cl.use('db'); } catch (e) { V.db = null; }
     if (!V.db) return;
     V.db.collection('vistorias').onSnapshot(function (snap) {
       var n = {};
