@@ -324,7 +324,6 @@
        diretoria; os três atalhos de antes viram botões no topo dele. Sem o módulo carregado, a tela antiga continua. */
     if (window.GESTAOSITE && window.GESTAOSITE.pode(estado.eu)) return window.GESTAOSITE.tela(main, contexto(),
       '<a class="btn" href="' + SITE_ATUAL + '" target="_blank" rel="noopener">Abrir o site</a>' +
-      '<a class="btn" href="' + SITE_NOVO + '" target="_blank" rel="noopener">Prévia do site novo</a>' +
       '<a class="btn" href="' + SITE_GITHUB + '" target="_blank" rel="noopener">Construções (GitHub)</a>');
     main.innerHTML = grade([
       '<div class="cartao"><h3>Site próprio (novo)</h3><p>A versão nova, em construção, com o que já foi publicado.</p><div class="linha-acoes"><a class="btn pri" href="' + SITE_NOVO + '" target="_blank" rel="noopener">Abrir o site novo</a></div></div>',

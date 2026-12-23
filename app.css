@@ -88,7 +88,7 @@ table.ac tr.desligado td{opacity:.6}
 .registro li{margin:3px 0}
 .confirmar{margin-top:8px;padding:10px;border:1px solid var(--bad);border-radius:8px;background:var(--bad-bg);color:var(--bad);display:grid;gap:8px;font-size:13px}
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;z-index:20;max-width:calc(100% - 32px)}
-@media (max-width:560px){.marca .nome{font-size:19px}.selo{width:44px;height:44px}.btn-tema{padding:6px 10px;font-size:12px}}
+@media (max-width:560px){.marca .so-largo{display:none}.marca .nome{font-size:19px}.selo{width:44px;height:44px}.btn-tema{padding:6px 10px;font-size:12px}}
 #novo button{grid-column:1/-1}
 /* A CAPTAR (fatia 3, 09/11/2026) */
 .resumo-ac{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}

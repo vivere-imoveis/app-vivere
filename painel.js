@@ -3761,6 +3761,8 @@ const rotulo = (c, d) => typeof c.l === 'function' ? c.l(d) : c.l;
 const vazio_ = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
 const SITUACOES = { rascunho: 'Rascunho', complemento: 'Complementar', pendente: 'Aguardando aprovação', aprovada: 'Aprovada', aplicada: 'Aplicada no site', recusada: 'Recusada', cancelada: 'Cancelada' };
 // Status vem da decisão da diretoria (coleção que só a diretoria grava); o corretor só põe rascunho, pendente ou cancelada.
+// retirada do site (23/12/2026, rodada 3): só Cleiton, William ou Nícollas aprovam, e o anúncio sai na hora (o banco aplica)
+const ehRetirada = (s) => !!s && !s.tipo && ((s.alteracoes || {}).situacao || {}).para === 'Inativo';
 function statusDe(id, s) {
   const dc = S.decisoes[id];
   if (s.status === 'cancelada') return 'cancelada';
@@ -4053,7 +4055,7 @@ function gavetaSol(id) {
   }
   if ((s.fotos || []).length) corpo += `<div class="painel"><h2>Fotos (${s.fotos.length})</h2><div style="margin-top:10px">${htmlFotos(s.fotos, false)}</div></div>`;
   const falta = tipo === 'novo_imovel' ? faltantes(s) : [];
-  const aprova = S.gestor && st === 'pendente' && tipo !== 'corretor_anunciante' ? decNoPainel(s) : S.ehDono && st === 'pendente' && tipo === 'corretor_anunciante' ? '<div class="painel peq faixa-dono">Registro automático: a entrega diária marca o telefone no cadastro de corretores anunciantes do HUB (Captação), onde a diretoria pode liberar.</div>' : S.ehDono && st === 'pendente' && tipo === 'captacao' ? decCapt(id, s) : S.ehDono && st === 'pendente' && tipo === 'novo_imovel' && !podeDecidirCad() ? '<div class="painel peq faixa-dono">Cadastro de imóvel novo: quem decide é o Cleiton, o William ou o Nicollas (aqui ou pela Vivian).</div>' : S.ehDono && st === 'pendente' ? `<div class="painel"><h2>Decisão da diretoria</h2>${tipo === 'novo_imovel' && travaLazer(s) ? `<p class="falta" style="margin:8px 0 0">Aprovar travado: ${esc(travaLazer(s))}. Peça o complemento.</p>` : ''}
+  const aprova = S.gestor && st === 'pendente' && tipo !== 'corretor_anunciante' ? decNoPainel(s) : S.ehDono && st === 'pendente' && tipo === 'corretor_anunciante' ? '<div class="painel peq faixa-dono">Registro automático: a entrega diária marca o telefone no cadastro de corretores anunciantes do HUB (Captação), onde a diretoria pode liberar.</div>' : S.ehDono && st === 'pendente' && tipo === 'captacao' ? decCapt(id, s) : S.ehDono && st === 'pendente' && ehRetirada(s) && !podeDecidirCad() ? '<div class="painel peq faixa-dono">Retirada do site: quem decide é o Cleiton, o William ou o Nícollas.</div>' : S.ehDono && st === 'pendente' && tipo === 'novo_imovel' && !podeDecidirCad() ? '<div class="painel peq faixa-dono">Cadastro de imóvel novo: quem decide é o Cleiton, o William ou o Nicollas (aqui ou pela Vivian).</div>' : S.ehDono && st === 'pendente' ? `<div class="painel"><h2>Decisão da diretoria</h2>${tipo === 'novo_imovel' && travaLazer(s) ? `<p class="falta" style="margin:8px 0 0">Aprovar travado: ${esc(travaLazer(s))}. Peça o complemento.</p>` : ''}
     <label class="c" style="margin-top:10px">Mensagem ao corretor (obrigatória para pedir complemento ou recusar)<textarea id="respDec" placeholder="Ex.: insira mais 10 fotos, com a fachada e a área de lazer"></textarea></label>
     ${falta.length ? `<button class="copiar" type="button" data-inserirfalta="${esc(id)}" style="justify-self:start">Inserir na mensagem o que falta (${falta.length})</button>` : ''}
     <div class="linha" style="margin-top:10px"><button class="b p" type="button" data-decidir="${esc(id)}|aprovada"${tipo === 'novo_imovel' && travaAprovar(s) ? ' disabled' : ''}>Aprovar</button><button class="b" type="button" data-decidir="${esc(id)}|complemento">Pedir complemento</button><button class="b" type="button" data-decidir="${esc(id)}|recusada">Recusar</button><span class="erro" id="eDec"></span></div></div>` : '';
@@ -4063,7 +4065,7 @@ function gavetaSol(id) {
   return `<div class="gaveta larga" role="dialog" aria-modal="true" aria-label="Solicitação">
     <div class="cab"><div><p class="mut peq" style="margin:0">${esc({ novo_imovel: 'Cadastro de imóvel', fotos: 'Fotos novas', alteracao: 'Alteração de imóvel', captacao: 'Pedido de captação', corretor_anunciante: 'Aviso de corretor anunciante' }[tipo] || tipo)} · enviada em ${dt(s.enviado_em || s.criado_em)}</p><h3>${esc(s.ref || 'Imóvel')}</h3><p style="margin:6px 0 0">${pillSit(st)}${S.gestor && s._dono ? ` <span class="peq" style="margin-left:6px">Pedido por <b>${esc(gNome(s._dono))}</b></span>` : ''}</p>${autorLin(s, 'mut peq', 1)}</div><button class="b" type="button" data-fechar>Fechar</button></div>
     ${dc.resposta ? `<div class="painel peq ${st === 'complemento' ? 'faixa-dono' : ''}"><b>${st === 'complemento' ? 'A diretoria pediu complemento:' : 'Resposta da diretoria:'}</b> ${esc(dc.resposta)}</div>` : ''}
-    ${dc.por_nome && dc.status ? `<p class="peq mut" style="margin:0">Decidido por ${esc(dc.por_nome)}${dc.origem === 'vivian' ? ' pela Vivian' : ''}${dc.em ? ' em ' + esc(dt(dc.em)) : ''}${dc.auto ? ' (pedido da diretoria)' : ''}</p>` : ''}
+    ${dc.por_nome && dc.status ? `<p class="peq mut" style="margin:0">Decidido por ${esc(dc.por_nome)}${dc.origem === 'vivian' ? ' pela Vivian' : ''}${dc.em ? ' em ' + esc(dt(dc.em)) : ''}${dc.auto ? ' (pedido da diretoria)' : ''}${dc.saiu_do_site_em ? ' · <b>saiu do site em ' + esc(dt(dc.saiu_do_site_em)) + '</b>' : ''}</p>` : ''}
     ${corpo}${aprova}<div class="linha">${editar}${cancelar}</div></div>`;
 }
 // decisão do pedido de captação pelo dono (05/11/2026): recusar vale na hora; aprovar fica marcado e a entrega das 7h43
@@ -4099,7 +4101,7 @@ async function decidir(id, status) {
     doc.origem = 'painel';
     if (status === 'aprovada') { doc.entrega = 'pendente'; doc.resposta = (resp ? resp + ' · ' : '') + 'Captação aprovada: o proprietário chega em Meus leads, com telefone e roteiro, na entrega das 7h43.'; }
   }
-  const ok = await gravar(() => db.collection('decisoes').doc(id).set(doc), capt && status === 'aprovada' ? 'Aprovado. O lead chega ao corretor na entrega das 7h43.' : status === 'aprovada' ? 'Aprovado. A aplicação no site entra na próxima rotina.' : status === 'complemento' ? 'Pedido de complemento enviado ao corretor.' : 'Recusa registrada.');
+  const ok = await gravar(() => db.collection('decisoes').doc(id).set(doc), capt && status === 'aprovada' ? 'Aprovado. O lead chega ao corretor na entrega das 7h43.' : status === 'aprovada' ? (ehRetirada(sol0) ? `Aprovado. ${sol0.ref || 'O imóvel'} saiu do site; a página some em 5 a 10 minutos.` : sol0.tipo ? 'Aprovado.' : 'Aprovado. Falta mudar o dado no site: Gestão do site, botão Editar.') : status === 'complemento' ? 'Pedido de complemento enviado ao corretor.' : 'Recusa registrada.');
   if (ok) fechar();
 }
 
