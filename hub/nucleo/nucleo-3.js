@@ -1872,7 +1872,7 @@ function pintaPaineis(){ const el=document.getElementById('paineis-menu'); if(!e
   // 22/11/2026 (pedido do Cleiton): o menu lista todos os painéis do app (controle/paineis_app), sem os rótulos antigos "teste"/"piloto";
   // sem essa lista, volta à lista antiga das rotinas (controle/paineis_corretor), também sem rótulo.
   // 23/12/2026 (rodada 5): na web, os endereços seguem o lugar onde o app está hospedado (antigo ou novo).
-  const APPW=(window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://vivere-imoveis.github.io/app-vivere/');
+  const APPW=(window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://app.viverenapraia.com.br/');
   const A=(S.controle||{}).paineis_app||{}, base=(window.HUB_WEB?'':A.base)||APPW+'painel.html?ver=';
   const d=(S.controle||{}).paineis_corretor||{};
   let it=Object.entries(A.itens||{}).map(([k,x])=>({nome:(x&&x.nome)||k,url:(!window.HUB_WEB&&x&&x.url)||base+encodeURIComponent(k)}));

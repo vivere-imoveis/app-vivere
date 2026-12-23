@@ -15,7 +15,7 @@
 (function () {
   if (window.VivereMapa3D) return;
   const VERSAO = '2026-11-23.7'; // .7: pontos no mesmo lugar abrem em espiral · .6: por perto com 13 tipos em 4 grupos de um toque (vis-mapa-proximidades-imovel, fatia C)
-  const VENDOR = window.HUB_WEB ? '../vendor/' : window.HUB || window.__artefatoLoja ? 'https://vivere-imoveis.github.io/app-vivere/vendor/' : 'vendor/'; // 23/12/2026: na web, da própria hospedagem
+  const VENDOR = window.HUB_WEB ? '../vendor/' : window.HUB || window.__artefatoLoja ? 'https://app.viverenapraia.com.br/vendor/' : 'vendor/'; // 23/12/2026: na web, da própria hospedagem
   const ESTILO = { claro: 'https://tiles.openfreemap.org/styles/positron', escuro: 'https://tiles.openfreemap.org/styles/dark' };
   const RELEVO = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
   const ILHA = [[-48.62, -27.85], [-48.33, -27.37]];

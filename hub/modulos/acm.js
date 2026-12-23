@@ -10,7 +10,7 @@
 (function () {
   const H = window.HUB; if (!H) return;
   const esc = H.esc, ID = 'acm', SERV = 'Vivere Conversas', POR = 'Cleiton (HUB)';
-  const APP = (window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://vivere-imoveis.github.io/app-vivere/') + 'index.html?aba=acm&estudo=';
+  const APP = (window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://app.viverenapraia.com.br/') + 'index.html?aba=acm&estudo=';
 
   // 06/12/2026 (Cleiton): o PDF do estudo visível no HUB — o último gerado (app ou Vivian) fica em acm_estudos.pdf, link de 30 dias
   const linkPdf = (e) => { const p = e && e.pdf; if (!p || !(p.url_ver || p.url)) return '';

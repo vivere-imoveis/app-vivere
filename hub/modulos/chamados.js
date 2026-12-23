@@ -181,7 +181,7 @@
 
   // ------------------------------------------------------------ F2: link do inquilino e Recebidos (21/11/2026)
   const CL = 'chamados_links', CE = 'chamados_entrada', CFOTO = 'chamados_fotos';
-  const URL_FORM = (window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://vivere-imoveis.github.io/app-vivere/') + 'chamado.html?t=';
+  const URL_FORM = (window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://app.viverenapraia.com.br/') + 'chamado.html?t=';
   const TIPO_CAT = { equipamento: 'equipamento', estrutura: 'estrutura', porta: 'conservacao', administrativo: 'administrativo' };
   const URG_INQ = { alta: 'Urgente', media: 'Pode esperar alguns dias', baixa: 'Sem pressa' };
   const semId = (o) => { const c = Object.assign({}, o || {}); delete c._id; return c; };

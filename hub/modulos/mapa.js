@@ -724,7 +724,7 @@ window.MultiSel = window.MultiSel || (function () {
 
   // ------------------------------------------------------------ vista 3D (23/11/2026, tarefa vis-mapa-3d-hub-painel)
   // Maquete grátis (MapLibre + relevo da AWS + prédios do OpenFreeMap), escolhida pelo Cleiton em 22/11/2026, ao lado do 2D.
-  const MP3D_V = 'e2d6effb';
+  const MP3D_V = '8c01d240';
   let MP3D = null, MP3D_EST = 'fechado', MP3D_FOCO = null, MP3D_L = [];
   const mp3dLigado = () => { try { return localStorage.getItem('hubv.mapa.vista') === '3d'; } catch (_) { return false; } };
   function mp3dGuarda(V, v) {
@@ -733,7 +733,7 @@ window.MultiSel = window.MultiSel || (function () {
     if (MP3D) MP3D.pontos(MP3D_L);
   }
   function mp3dAviso(t, web) { const a = $('mp3dAviso'); if (!a) return; a.textContent = t || ''; a.hidden = !t;
-    if (t && web) { const l = document.createElement('a'); l.href = 'https://vivere-imoveis.github.io/app-vivere/hub/'; l.target = '_blank'; l.rel = 'noopener'; l.textContent = ' Abrir o HUB na web, onde o 3D funciona.'; a.appendChild(l); } }
+    if (t && web) { const l = document.createElement('a'); l.href = 'https://app.viverenapraia.com.br/hub/'; l.target = '_blank'; l.rel = 'noopener'; l.textContent = ' Abrir o HUB na web, onde o 3D funciona.'; a.appendChild(l); } }
   function mp3dMostra(tres) { const c2 = $('mp-mapa'), c3 = $('mp-mapa3d'); if (!c2 || !c3) return null; const mudou = c2.hidden !== tres;
     c2.hidden = tres; c2.style.display = tres ? 'none' : ''; c3.hidden = !tres; c3.style.display = tres ? '' : 'none';
     ROOT.querySelectorAll('[data-mp="v2d"],[data-mp="v3d"]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mp === 'v3d') === tres))); return mudou; }

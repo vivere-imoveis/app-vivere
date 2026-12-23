@@ -7,7 +7,7 @@
   const H = window.HUB; if (!H) return;
   const esc = H.esc, dt = H.dt;
   const ID = 'app-vivere', CL = 'app-vivere_paineis';
-  const BASE = (window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://vivere-imoveis.github.io/app-vivere/');
+  const BASE = (window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://app.viverenapraia.com.br/');
   const PAPEL = { gestor: ['Gestor', 0], diretor: ['Diretor', 1], corretor: ['Corretor', 2] };
   const linkVer = (ch) => BASE + 'painel.html?ver=' + encodeURIComponent(ch);
   const n = (v) => (v == null ? '—' : Number(v).toLocaleString('pt-BR'));

@@ -4809,7 +4809,7 @@ function pmRotClique(t, d) {
 // ---------- Vista 3D ao lado do mapa 2D (23/11/2026, tarefa vis-mapa-3d-hub-painel) ----------
 // Maquete grátis (MapLibre + relevo da AWS + prédios do OpenFreeMap), escolhida pelo Cleiton em 22/11/2026. Recebe os mesmos
 // pontos já filtrados do 2D; a escolha 2D/3D fica guardada no aparelho.
-const PM3D_V = 'e2d6effb';
+const PM3D_V = '8c01d240';
 let PM3D = null, PM3D_EST = 'fechado', PM3D_FOCO = null, PM3D_L = [], PM3D_IX = new Map();
 const pm3dLigado = () => { if (NO_ARTEFATO) return false; try { return localStorage.getItem('painel.mapa.vista') === '3d'; } catch (e) { return false; } };
 function pm3dGuarda(its, ems) {
@@ -4837,7 +4837,7 @@ function pm3dAcao(t, id) { PM3D_ACAO = [t, id]; try { if (MP) MP.closePopup(); }
 function pm3dVista(v) {
   if (NO_ARTEFATO) {   // varredura-r4 (P07): o claude.ai não deixa a página buscar o relevo; o 3D abre no app
     pm3dMostra(false); setTimeout(() => MP && MP.invalidateSize(), 30);
-    const a = MP_ROOT.querySelector('#pm3dAviso'); if (a) { a.hidden = v !== '3d'; a.innerHTML = 'O mapa 3D não abre dentro do claude.ai. <a class="b" href="https://vivere-imoveis.github.io/app-vivere/painel.html" target="_blank" rel="noopener">Abrir no app da Vivere</a> e tocar em Imóveis, Mapa, 3D.'; }
+    const a = MP_ROOT.querySelector('#pm3dAviso'); if (a) { a.hidden = v !== '3d'; a.innerHTML = 'O mapa 3D não abre dentro do claude.ai. <a class="b" href="https://app.viverenapraia.com.br/painel.html" target="_blank" rel="noopener">Abrir no app da Vivere</a> e tocar em Imóveis, Mapa, 3D.'; }
     return;
   }
   if (v) { try { localStorage.setItem('painel.mapa.vista', v); } catch (e) {} if (v === '3d' && PM3D_EST === 'falhou') PM3D_EST = 'fechado'; }

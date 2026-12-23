@@ -81,7 +81,7 @@
   document.addEventListener('click', function (ev) { var b = ev.target.closest && ev.target.closest('[data-aba]:not(#aba-app)'); if (b && !b.closest('#app-dentro')) fechaDentro(); }, true);
   /* ir(href): no app abre na janela; no PAINEL DO GESTOR (claude.ai), onde script não troca de página, mostra um aviso com
      o link de verdade, que o toque do usuário abre fora */
-  function urlFora(href) { return /^hub\//.test(href) ? 'https://claude.ai/artifact/LR3j38He26qquNQHKunkMx' : 'https://vivere-imoveis.github.io/app-vivere/' + href; }
+  function urlFora(href) { return /^hub\//.test(href) ? 'https://claude.ai/artifact/LR3j38He26qquNQHKunkMx' : 'https://app.viverenapraia.com.br/' + href; }
   function avisoFora(href) {
     var aba = (/aba=([a-z]+)/.exec(href) || [])[1], t = /^hub\//.test(href) ? 'HUB VIVERE' : (NOMES[aba] || 'esta tela');
     var v = document.getElementById('aviso-fora'); if (v) v.remove();
@@ -221,7 +221,7 @@
         est.papel === 'gestor' || est.papel === 'diretor' ? { id: 'site', t: 'Gestão do site', ic: 'predio', href: 'index.html?aba=site', dentro: true, grupo: 'gestao' } : null,
         est.papel === 'gestor' ? { id: 'acessos', t: 'Acessos', ic: 'escudo', href: 'index.html?aba=acessos', dentro: true, grupo: 'gestao' } : null];
       /* 22/11/2026: no PAINEL DO GESTOR (claude.ai) cada atalho do app vira link de verdade (url), que abre fora */
-      if (!DENTRO) L.forEach(function (x) { if (x && nativo(x.href)) { x.href = '#' + abaDe(x.href); return; } if (x) x.url = /^hub\//.test(x.href) ? 'https://claude.ai/artifact/LR3j38He26qquNQHKunkMx' : 'https://vivere-imoveis.github.io/app-vivere/' + x.href; });
+      if (!DENTRO) L.forEach(function (x) { if (x && nativo(x.href)) { x.href = '#' + abaDe(x.href); return; } if (x) x.url = /^hub\//.test(x.href) ? 'https://claude.ai/artifact/LR3j38He26qquNQHKunkMx' : 'https://app.viverenapraia.com.br/' + x.href; });
       return L;
     },
     abre: function (href) { var m = /^#([a-z]+)$/.exec(href || ''); if (m && NATIVO[m[1]]) return ir('index.html?aba=' + m[1]); ir(href); }
