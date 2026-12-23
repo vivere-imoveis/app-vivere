@@ -378,3 +378,31 @@ section.sec>div:first-child>h2:has(>.pm-rec){padding-right:30px}
 /* Estudo de Mercado e A CAPTAR: cartão de abertura e listas com sombra fina, como o resto do painel */
 #app-nativo .lista-acessos table{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){#app-nativo .subabas button:active{transform:none}}
+
+/* varredura-r2 (23/12/2026): Início, Leads, ficha do lead e pendências no celular */
+.pend-lista{grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
+.pend-lista>*,.pend-g>*{min-width:0}
+.pend-g{grid-template-columns:132px minmax(0,1fr)}
+.pend-g .chips2 span{overflow-wrap:anywhere}
+.gaveta .cab>div{min-width:0}
+.gaveta .pill{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.fl-dados>summary,.rd-prazos-det>summary,.ld-filtros>summary,.hist-mais>summary{cursor:pointer;min-height:44px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;list-style:none}
+.fl-dados>summary::-webkit-details-marker,.rd-prazos-det>summary::-webkit-details-marker,.ld-filtros>summary::-webkit-details-marker,.hist-mais>summary::-webkit-details-marker{display:none}
+.fl-dados>summary::after,.rd-prazos-det>summary::after,.ld-filtros>summary::after,.hist-mais>summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 4px 4px auto;opacity:.6;flex:none}
+.fl-dados[open]>summary::after,.rd-prazos-det[open]>summary::after,.ld-filtros[open]>summary::after,.hist-mais[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
+.fl-dados>summary>span{flex:1 1 auto;min-width:0}
+.fl-dados[open]>form{margin-top:10px}
+.h-perfil{border:1px dashed var(--line);border-radius:10px;padding:10px 12px}
+.ld-filtros{margin:0 0 10px}.ld-filtros>summary{font-size:14px;color:var(--muted);justify-content:flex-start}.ld-filtros>summary::after{margin-left:4px}
+.hist-mais>summary{font-size:14px;color:var(--muted)}
+.rd-prazos-det .painel,.gaveta .painel{min-width:0}
+.rd-prazos-det table{width:100%;table-layout:fixed}.rd-prazos-det th,.rd-prazos-det td{white-space:normal!important;overflow-wrap:anywhere}
+@media (max-width:700px){
+  .pend-g{grid-template-columns:minmax(0,1fr)}
+  .gaveta input:not([type=checkbox]):not([type=radio]),.gaveta select,.gaveta textarea,.pend-form input:not([type=checkbox]):not([type=radio]),.pend-form select,.pend-form textarea,#conteudo input:not([type=checkbox]):not([type=radio]),#conteudo select,#conteudo textarea{font-size:16px!important}
+  #conteudo .copiar,.gaveta .copiar{min-height:36px;padding:6px 8px;display:inline-flex;align-items:center}
+  #conteudo .chips button,.gaveta .chips button{min-height:38px}
+  #conteudo button.b,#conteudo a.b,.gaveta button.b,.gaveta a.b,.rd-pend-it .b,.rd-agenda .rd-ag-it .b{min-height:40px}
+  .rd-it .tf-ok,.gaveta .tf-ok,#conteudo .tf-ok{width:36px;height:36px}
+}
+.capa .sem{color:var(--muted)}

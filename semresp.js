@@ -17,7 +17,7 @@
   var brl = function (v) { var n = num(v); return n ? 'R$ ' + n.toLocaleString('pt-BR', { maximumFractionDigits: 0 }) : '—'; };
   var dataBR = function (s) { if (!s) return ''; var t = String(s); if (/^\d{4}-\d{2}-\d{2}$/.test(t)) t += 'T12:00:00'; var d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }); };
   var norm = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
-  var capaOk = function (u) { return /^https:\/\/www\.viverenapraia\.com\.br\/imagens\//.test(String(u || '')); };
+  var capaOk = function (u) { return /^https:\/\/(www\.viverenapraia\.com\.br\/imagens|jucnlzznbwjthlqqgdlz\.supabase\.co\/storage\/v1\/object\/public\/imoveis)\//.test(String(u || '')); };
 
   async function carregar() {
     var r = await C.sb.rpc('app_sa_listar');

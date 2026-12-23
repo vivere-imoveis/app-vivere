@@ -86,7 +86,12 @@
       if (F.etapaNoFunil(e, x.f) === 'Perdido') g.perdidos++;
       if (F.ganho(e, x.f)) { g.ganhos++; g.valorGanho += F.valorDe(x.lead, x.f) || 0; g.receitaGanha += F.receitaDe(x.lead, x.f) || 0; } });
       return Object.values(G).map((g) => Object.assign(g, { taxa: g.n ? g.ganhos / g.n : 0, taxaDecididos: g.ganhos + g.perdidos ? g.ganhos / (g.ganhos + g.perdidos) : null })); };
-    R.origem = grupo((x) => String(x.lead.campanha || '').trim() || 'Sem origem').sort((a, b) => b.n - a.n || a.k.localeCompare(b.k, 'pt'));
+    // 23/12/2026 (varredura, C09): os 71 jeitos de escrever a origem viram a lista fechada do cadastro; o texto original segue no lead
+    const origemDe = (l) => { const o = String(l.origem_lead || '').trim(), c = String(l.campanha || '').trim(); if (o) return o; if (!c) return 'Sem origem';
+      const R0 = [[/grupo whatsapp/i, 'Grupo WhatsApp (histórico)'], [/placa/i, 'Placa'], [/indica/i, 'Indicação'], [/google/i, 'Google'], [/canal ?pro|portal|zap|viva ?real|olx/i, 'Portal'], [/meta|instagram|facebook|jurer. \(meta/i, 'Instagram / Facebook'],
+        [/a captar|capta/i, 'Captação ativa'], [/plant|repass|passado pel/i, 'Plantão'], [/site/i, 'Site da Vivere'], [/contato direto|whats/i, 'WhatsApp']];
+      const a = R0.find((r) => r[0].test(c)); return a ? a[1] : 'Outro'; };
+    R.origem = grupo((x) => origemDe(x.lead)).sort((a, b) => b.n - a.n || a.k.localeCompare(b.k, 'pt'));
     if (o.ranking) R.ranking = grupo((x) => x.cor || '?').sort((a, b) => b.receitaGanha - a.receitaGanha || b.ganhos - a.ganhos || b.n - a.n);
     return R;
   }

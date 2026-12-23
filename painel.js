@@ -920,11 +920,17 @@ const ultimoReg = (l) => { const h = histDe(l).map((x) => x.em).filter(Boolean).
 const chegadaReal = (l) => { const c = l && l._chegada_em ? new Date(l._chegada_em) : null; return c && !isNaN(c) && c.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }) === l.entrada ? c : null; };
 const chegadaLead = (l) => chegadaReal(l) || new Date(l.entrada + 'T12:00');
 const horaChegada = (l) => { const c = chegadaReal(l); return c ? ' · chegou às ' + c.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }) : ''; };
+// varredura-r2 (C08): contatos antigos importados do grupo de WhatsApp ficam em "Reativação", fora dos alertas do dia, até o corretor marcar a próxima ação
+const leadReativacao = (l) => !!l && ((l.origem === 'grupo_whatsapp') || /^Grupo WhatsApp \(hist/i.test(String(l.campanha || ''))) && !l.prox_acao && !l.data_prox && (l.etapa || 'Novo') === 'Novo';
 function avisosDe(id, l) {
+  if (leadReativacao(l)) return [{ p: 'baixa', t: 'Reativação', o: 'Contato antigo do grupo de WhatsApp, sem pressa', id, nome: l.nome }];
   const out = [], hoje = hojeISO(), f = funilDe(l), et = etapaDe(l), ab = abertaL(l), ult = ultimoReg(l);
   const pz = PZ();
   if (et === FC.def(f).etapas[0] && !ult && l.entrada && l.entrada >= INICIO_CRM && (Date.now() - chegadaLead(l)) > pz.primeiro_contato_h * 36e5) out.push({ p: 'alta', t: 'Primeiro contato atrasado', o: 'Fazer o primeiro contato e registrar' + horaChegada(l) });
-  if (ab && l.data_prox && l.data_prox < hoje) out.push({ p: 'alta', t: 'Próxima ação vencida', o: `${l.prox_acao || 'Ação'} era para ${dt(l.data_prox)}` });
+  // varredura-r2 (C10): passo vencido com tratativa mais nova já foi cumprido; o que falta é marcar o próximo
+  const cumprida = ab && l.data_prox && l.data_prox < hoje && histDe(l).some((h) => String(h.em || '').slice(0, 10) > l.data_prox && !/^(automacao|site)$/.test(h.origem || '') && !/^(automação|etapa:)/i.test(h.texto || ''));
+  if (cumprida) out.push({ p: 'media', t: 'Sem próxima ação', o: 'Já houve tratativa depois do passo marcado. Defina o próximo' });
+  else if (ab && l.data_prox && l.data_prox < hoje) out.push({ p: 'alta', t: 'Próxima ação vencida', o: `${l.prox_acao || 'Ação'} era para ${dt(l.data_prox)}` });
   if (ab && l.data_prox === hoje) out.push({ p: 'media', t: 'Ação para hoje', o: l.prox_acao || 'Ação marcada para hoje' });
   if (ab && !l.prox_acao && !l.data_prox) out.push({ p: 'media', t: 'Sem próxima ação', o: 'Definir a próxima ação e a data' });
   if (et === 'Perdido' && !l.motivo) out.push({ p: 'media', t: 'Perdido sem motivo', o: 'Informar o motivo da perda' });
@@ -953,7 +959,7 @@ function ctxOp() {
   if (S.meus && typeof S.meus === 'object') OPC_W.set(S.meus, OPC);
   return OPC.ctx;
 }
-const leadN = (id, l) => ({ id, nome: l.nome, telefone: l.telefone, campanha: l.campanha, imovel_interesse: l.imovel_interesse, perfil: l.perfil, perfil_sugerido: l.perfil_sugerido, historico: histDe(l), etapa: l.etapa || 'Novo', oport: l.oport || {}, captacao: l.captacao || null });
+const leadN = (id, l) => ({ id, nome: l.nome, telefone: l.telefone, campanha: l.campanha, imovel_interesse: l.imovel_interesse, perfil: l.perfil, perfil_sugerido: l.perfil_sugerido, historico: histDe(l), etapa: l.etapa || 'Novo', oport: l.oport || {}, captacao: l.captacao || null, interesse: l.interesse || '' });
 function opsDoLead(lead) {
   // proprietário (🏠 TEM) não é cliente de oferta: sem perfil de busca e sem cruzamento (o histórico cita o bairro do imóvel DELE)
   if (ladoDe(lead) === 'tem') return { p: null, ia: null, novas: [], ofertados: [], descartados: [], capt: [] };
@@ -1016,14 +1022,18 @@ const PROPRIET = new Set(['locador', 'vendedor', 'operador_renda']);
 const PAPEL_CAPT = { locador: 'Locador', vendedor: 'Vendedor', operador_renda: 'Operador de renda', locatario: 'Locatário', comprador: 'Comprador' };
 const SELO_NA = '🟠 A CAPTAR · captar antes de ofertar';
 const capDe = (l) => (l && l.captacao) || null;
-function ladoDe(l) { const c = capDe(l); return c && (c.lado === 'tem' || (!c.lado && PROPRIET.has(c.perfil))) ? 'tem' : 'procura'; }
-// 02/11/2026 (decisão do Cleiton): lead com o mesmo nome de outro lead em campanha diferente ganha o selo "possível duplicata" — nada é apagado
+function ladoDe(l) { const c = capDe(l); return (c && (c.lado === 'tem' || (!c.lado && PROPRIET.has(c.perfil)))) || (l && (INT_POR[l.interesse] || {}).lado === 'tem') ? 'tem' : 'procura'; }   // varredura-r2 (T14): vale também o interesse escolhido (Vendedor, Locador)
+// varredura-r2 (C07, 23/12/2026): "possível duplicata" é o mesmo TELEFONE em outro lead do mesmo funil. Nome igual em campanha
+// diferente (regra de 02/11) vira só um aviso leve, porque nome comum não é duplicata. Nada é apagado.
 let DUP = null, DUP_SIG = '';
-function dupDe(id) { const E = Object.entries(S.leads || {}); const sig = E.length + '|' + E.map(([k, l]) => k + ':' + (l.nome || '') + ':' + (l.campanha || '')).join('|');
-  if (!DUP || sig !== DUP_SIG) { DUP_SIG = sig; DUP = {}; const nm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); const G = {};
-    E.forEach(([k, l]) => { const n = nm(l.nome); if (n) (G[n] = G[n] || []).push([k, String(l.campanha || '').trim()]); });
-    Object.values(G).forEach((g) => { if (g.length > 1 && new Set(g.map((x) => x[1])).size > 1) g.forEach(([k]) => { DUP[k] = g.length; }); }); }
-  return DUP[id] ? `<span class="pill media" title="Há ${DUP[id] - 1} outro${DUP[id] > 2 ? 's' : ''} lead${DUP[id] > 2 ? 's' : ''} com o mesmo nome em outra campanha. Confira antes de contatar; nada foi apagado.">possível duplicata</span>` : ''; }
+function dupDe(id) { const E = Object.entries(S.leads || {}); const sig = E.map(([k, l]) => k + ':' + (l.nome || '') + ':' + (l.campanha || '') + ':' + (l.telefone || '') + ':' + (l.interesse || '')).join('|');
+  if (!DUP || sig !== DUP_SIG) { DUP_SIG = sig; DUP = {}; const nm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); const T = {}, G = {};
+    E.forEach(([k, l]) => { const t = telChave(l.telefone); if (t.length === 8) { const c = t + '|' + funilDe(l); (T[c] = T[c] || []).push(k); } const n = nm(l.nome); if (n.includes(' ')) (G[n] = G[n] || []).push([k, String(l.campanha || '').trim()]); });
+    Object.values(G).forEach((g) => { if (g.length > 1 && new Set(g.map((x) => x[1])).size > 1) g.forEach(([k]) => { DUP[k] = { n: g.length }; }); });
+    Object.values(T).forEach((g) => { if (g.length > 1) g.forEach((k) => { DUP[k] = { n: g.length, tel: 1 }; }); }); }
+  const d = DUP[id]; if (!d) return '';
+  const q = `Há ${d.n - 1} outro${d.n > 2 ? 's' : ''} lead${d.n > 2 ? 's' : ''}`;
+  return d.tel ? `<span class="pill media" title="${q} com o mesmo telefone neste funil. Confira antes de contatar; nada foi apagado.">possível duplicata</span>` : `<span class="mut peq" title="${q} com o mesmo nome, em outra campanha. Pode ser outra pessoa: confira o telefone.">mesmo nome de outro lead</span>`; }
 function pillLado(l) { const c = capDe(l); if (!c) return ''; const t = ladoDe(l) === 'tem'; return `<span class="pill lado-${t ? 'tem' : 'procura'}">${t ? '🏠 TEM' : '🔎 PROCURA'} · ${esc(PAPEL_CAPT[c.papel || c.perfil] || 'Captação')}</span>`; }
 
 /* Interesse do lead (07/11/2026, pedido do Cleiton; nomes curtos escolhidos por ele no mesmo dia): o que o lead está fazendo com o corretor, em todas as visões de Meus leads.
@@ -1114,17 +1124,23 @@ async function abrirNegocioLigado(id) {
 (function () { const st = document.createElement('style'); st.textContent = '.pill.int-tem{background:var(--ok-bg);color:var(--ok-selo);white-space:nowrap}.pill.int-procura{background:var(--soft);color:var(--ink);white-space:nowrap}.pill.int-def{background:transparent;border:1px dashed var(--line);color:var(--muted);white-space:nowrap}.int-chips{margin:0 0 10px}'; document.head.appendChild(st); })();
 let CAPTC = { d: null, ctx: null };
 const CAPTC_W = new WeakMap();   // trocas-carregamento-f1c
+// varredura-r2 (23/12/2026): foto do A CAPTAR vem do depósito público acaptar-fotos (id de 16 letras e números + extensão), o mesmo do acaptar.js
+const FOTO_CAPT = /^[0-9a-f]{16}\.(jpg|png|webp)$/;
+const fotoCaptUrl = (id) => FOTO_CAPT.test(String(id || '')) ? 'https://jucnlzznbwjthlqqgdlz.supabase.co/storage/v1/object/public/acaptar-fotos/' + id : '';
 function ctxCapt() {
-  if (CAPTC.ctx && CAPTC.d === S.capt) return CAPTC.ctx;
+  if (CAPTC.ctx && CAPTC.d === S.capt && CAPTC.a === S.acap) return CAPTC.ctx;
   const cw = S.capt && typeof S.capt === 'object' ? CAPTC_W.get(S.capt) : null;
-  if (cw) { CAPTC = cw; return CAPTC.ctx; }
+  if (cw && cw.a === S.acap) { CAPTC = cw; return CAPTC.ctx; }
   const L0 = Object.entries(S.capt || {}).filter(([, c]) => c && c.ativo !== false && c.bairro).map(([id, c]) => ({ id: 'C:' + (c.lead || c._id || id), lead: c.lead || c._id || id, k: c._id || id, ref: 'A captar', origem: 'captado',
     fin: c.fin || '', tipo: c.tipo || '', bairro: c.bairro, valor: +c.valor || null, dorm: c.dorm != null && c.dorm !== '' ? +c.dorm : null, area: +c.area || null, papel: c.papel || '',
-    lead_painel: c.lead_painel || '', estrelas: Math.max(0, Math.min(5, +c.estrelas || 0)), int_n: +c.interessados_n || 0, situacao: c.situacao || 'livre', coletado_em: c.coletado_em || '', end: endCapt(c), foto_id: /^[0-9a-f]{32}$/.test(String(c.foto_id || '')) ? String(c.foto_id) : '' }));
+    lead_painel: c.lead_painel || '', estrelas: Math.max(0, Math.min(5, +c.estrelas || 0)), int_n: +c.interessados_n || 0, situacao: c.situacao || 'livre', coletado_em: c.coletado_em || '', end: endCapt(c), foto_id: FOTO_CAPT.test(String(c.foto_id || '')) ? String(c.foto_id) : '' }));
   const PRS = { meu: 0, outro: 1, livre: 2 }, UM = new Map();   // imoveis-ofertas: um por imóvel; vale a cópia de quem o tem (distribuído)
   L0.forEach((x) => { const a = UM.get(x.id); if (!a) { UM.set(x.id, x); return; } const n = Math.max(a.int_n, x.int_n); if ((PRS[x.situacao] ?? 3) < (PRS[a.situacao] ?? 3)) { x.int_n = n; UM.set(x.id, x); } else a.int_n = n; });
   const L = [...UM.values()];
-  CAPTC = { d: S.capt, ctx: { itens: L, porId: new Map(L.map((x) => [x.id, x])), empPorId: new Map(), empDaCampanha: () => null } };
+  // varredura-r2 (C04): "vivos" = o que ainda está no A CAPTAR ou já é do corretor. O cruzamento com os clientes usa só eles;
+  // itens e porId seguem completos para a ficha do proprietário e o histórico.
+  const vivos = captVivos(L);
+  CAPTC = { d: S.capt, a: S.acap, ctx: { itens: L, vivos, porId: new Map(L.map((x) => [x.id, x])), empPorId: new Map(), empDaCampanha: () => null } };
   if (S.capt && typeof S.capt === 'object') CAPTC_W.set(S.capt, CAPTC);
   return CAPTC.ctx;
 }
@@ -1132,7 +1148,7 @@ function ctxCapt() {
 // só entra para perfil que pede esse tipo (o motor deixa passar item sem família, e cliente sem tipo é residencial)
 const TIPO_RES = new Set(['Apartamento', 'Casa', 'Cobertura', 'Terreno']);
 const tipoServe = (p, it) => { if (!it.tipo) return false; if (TIPO_RES.has(it.tipo)) return true; const pt = String(p.tipo || '').toLowerCase(); return !!pt && pt.includes(it.tipo.toLowerCase().slice(0, 5)); };
-function captDoPerfil(p, max) { if (!p || !(p.bairros || []).length || !S.prontos.has('capt')) return []; try { return OP.casar(p, ctxCapt(), { max: (max || 20) * 3, relaxa: false, folga: 0.2 }).filter((x) => tipoServe(p, x.it)).slice(0, max || 20).map((x) => Object.assign({}, x, { alerta: '' })); } catch (e) { return []; } }
+function captDoPerfil(p, max) { if (!p || !(p.bairros || []).length || !S.prontos.has('capt')) return []; try { const cx = ctxCapt(); return OP.casar(p, { ...cx, itens: cx.vivos }, { max: (max || 20) * 3, relaxa: false, folga: 0.2 }).filter((x) => tipoServe(p, x.it)).slice(0, max || 20).map((x) => Object.assign({}, x, { alerta: '' })); } catch (e) { return []; } }
 const nCaptAcao = (o) => (o.capt || []).filter((x) => x.it.situacao !== 'outro').length;
 function pedidoCapt(lead) { return Object.entries(S.sol || {}).find(([sid, s]) => s.tipo === 'captacao' && s.capt_id === lead && statusDe(sid, s) === 'pendente') || null; }
 // aprovado no painel pela diretoria e ainda não entregue pela rodada das 7h43 (05/11/2026)
@@ -1140,7 +1156,7 @@ function captAprovada(lead) { return Object.entries(S.sol || {}).find(([sid, s])
 let INTC = { k: null, m: null };
 // clientes deste corretor (em aberto, lado procura) que procuram um imóvel como cada captado
 function interessadosCapt() {
-  const k = [S.leads, S.capt, S.vitrine, S.catalogo, S.meus];
+  const k = [S.leads, S.capt, S.vitrine, S.catalogo, S.meus, S.acap];
   if (INTC.m && INTC.k.every((v, i) => v === k[i])) return INTC.m;
   const m = new Map();
   Object.entries(S.leads).forEach(([id, l]) => { if (!abertaL(l) || ladoDe(l) === 'tem') return; const o = opsCache(id, l); (o.capt || []).forEach((x) => { const a = m.get(x.it.id) || []; a.push({ id, nome: l.nome || 'Sem nome' }); m.set(x.it.id, a); }); });
@@ -1179,7 +1195,7 @@ const acapVolta = () => { try { sessionStorage.setItem('painel.volta', location.
 const linkAcap = (rot, cls) => `<a class="${cls || 'b'}" href="${escUrl(acapUrl())}" data-acapvai>${rot}</a>`;
 const linkAcapCod = (lead, rot, cls) => { const c = acapCod(lead); return `<a class="${cls || 'b'}" href="${escUrl(c ? 'index.html?cod=' + c : acapUrl())}" data-acapvai>${rot}</a>`; };
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-acapvai]')) acapVolta(); }, true);
-const fotoCapt = (it) => it.foto_id ? `<img class="acap-foto" src="${esc('/_blob/' + it.foto_id)}" alt="Foto do imóvel" loading="lazy">` : '';
+const fotoCapt = (it) => it.foto_id ? `<img class="acap-foto" src="${esc(fotoCaptUrl(it.foto_id))}" alt="Foto do imóvel" loading="lazy">` : '';
 function blocoAcapMinhas() {
   const M = acapMinhas(); if (!M.length) return '';
   const C = ctxCapt().porId;
@@ -1213,14 +1229,15 @@ function htmlCapt(leadId, x) {
 // ficha do proprietário (lead 🏠 TEM distribuído a este corretor): imóvel que tem e quem procura um imóvel assim
 function fichaTem(id, l) {
   const c = capDe(l) || {}, it = ctxCapt().itens.find((x) => x.lead_painel === id) || null, ints = it ? (interessadosCapt().get(it.id) || []) : [], n = Math.max(ints.length, +c.interessados_n || 0);
-  return `<div class="op-perfil" style="margin-top:8px"><div><b>Imóvel que tem:</b> ${esc((it ? descCapt(it) : '') || c.imovel_tem || c.imovel || '—')}</div>${it ? endHtml(it.end) : ''}<div class="selo-na">${SELO_NA}</div>
+  return `<div class="op-perfil" style="margin-top:8px"><div><b>Imóvel que tem:</b> ${esc((it ? descCapt(it) : '') || c.imovel_tem || c.imovel || (pfCheio(l.perfil) ? pfDesc(l.perfil) : '') || 'ainda sem dados: preencha tipo, bairro e valor nos dados do lead')}</div>${it ? endHtml(it.end) : ''}<div class="selo-na">${SELO_NA}</div>
     <div class="peq">Capte antes de ofertar: agenciado, o imóvel entra no site e nas Ofertas dos clientes.</div></div>
     ${n ? `<div class="op-int" style="margin-top:8px"><b>👥 ${n} cliente${n === 1 ? ' procura' : 's procuram'} um imóvel assim</b>${ints.map((y) => `<button class="copiar" type="button" data-lead="${esc(y.id)}">${esc(y.nome)}</button>`).join('')}${n > ints.length ? `<span class="mut peq">${ints.length ? 'e ' + (n - ints.length) + ' de outros corretores' : 'clientes de toda a Vivere'}: o roteiro da 1ª mensagem já cita.</span>` : ''}</div>` : '<p class="mut peq" style="margin:8px 0 0">Nenhum cliente com perfil parecido agora.</p>'}`;
 }
 // imoveis-ofertas (22/11/2026, Cleiton): Vendedores e locadores contam um por imóvel e só os que estão no A CAPTAR
 // (disponíveis, Captei ou em captação) ou distribuídos ao corretor. Sem a lista do A CAPTAR no painel, valem todos.
-function capTem() {
-  const L = ctxCapt().itens, A = S.acap;
+function capTem() { return ctxCapt().vivos; }
+function captVivos(L) {
+  const A = S.acap;
   if (!A || !A.base || !Object.keys(A.base).length) return L;
   const no = (k) => acapNaBase(k) || acapNoCaptei(k) || !!acapTrava(k);
   const F = L.filter((it) => it.situacao === 'meu' || no(it.k) || no(it.lead));
@@ -1245,7 +1262,7 @@ function vOportTem() {
   const card = ({ it, ints, n, ef, _ba }) => { const sobe = ef - it.estrelas, tv = acapTrava(it.lead);
     const sit = tv ? (acapEhMinha(tv) ? 'em captação por você' : 'em captação por ' + (tv.nome || 'outro corretor')) : it.situacao === 'meu' ? 'distribuído a você' : it.situacao === 'outro' ? 'com outro corretor' : 'sem corretor';
     const campo = (r, v, sens) => `<div><span class="r">${r}</span>${sens ? `<span data-sens>${v}</span>` : v}</div>`;
-    return `<article class="painel op-tem acf"><div class="acf-foto${it.foto_id ? '' : ' sem'}">${it.foto_id ? `<img src="${esc('/_blob/' + it.foto_id)}" alt="Foto do imóvel" loading="lazy">` : '<span aria-hidden="true">🏠</span><span class="peq mut">foto na próxima coleta</span>'}</div>
+    return `<article class="painel op-tem acf"><div class="acf-foto${it.foto_id ? '' : ' sem'}">${it.foto_id ? `<img src="${esc(fotoCaptUrl(it.foto_id))}" alt="Foto do imóvel" loading="lazy">` : '<span aria-hidden="true">🏠</span><span class="peq mut">sem foto</span>'}</div>
       <div class="acf-tit"><span class="pill lado-tem">🏠 ${esc(PAPEL_CAPT[it.papel] || 'Proprietário')}</span><b>${esc(it.tipo || 'Imóvel')} · ${esc(it.bairro || '')}</b><span class="estr" title="${esc(it.estrelas + ' de 5' + (sobe > 0 ? ' · +' + sobe + ' por clientes interessados' : ''))}">${est(ef)}${sobe > 0 ? ' ↑' : ''}</span>${_ba ? `<span class="ba-hit">${esc(_ba)}</span>` : ''}<span class="selo-na">${SELO_NA}</span></div>${endHtml(it.end)}
       <div class="acf-campos">${campo('Negócio', esc(it.fin || '—'))}${campo('Valor', esc(it.valor ? valCapt(it.fin, it.valor) : '—'), true)}${campo('Dorm.', esc(it.dorm != null ? String(it.dorm) : '—'))}${campo('Área', esc(it.area ? Math.round(it.area) + ' m²' : '—'))}${campo('Coletado', esc(it.coletado_em ? dt(it.coletado_em) : '—'))}${campo('Situação', esc(sit))}</div>
       <div class="acf-int">${n ? `<div class="op-int"><b>👥 ${n} cliente${n === 1 ? ' procura' : 's procuram'} um imóvel assim</b>${ints.slice(0, 8).map((y) => `<button class="copiar" type="button" data-lead="${esc(y.id)}">${esc(y.nome)}</button>`).join('')}${ints.length > 8 ? `<span class="mut peq">e mais ${ints.length - 8}</span>` : ''}${n > ints.length ? `<span class="mut peq">${ints.length ? 'e ' + (n - ints.length) + ' de outros corretores' : 'clientes de toda a Vivere'}</span>` : ''}</div>` : '<p class="mut peq" style="margin:0">Nenhum cliente seu com perfil parecido agora.</p>'}</div>
@@ -1817,9 +1834,9 @@ const TF = (() => {
       <div class="cm-lin"><b>${esc(rotQuando(t))}</b> ${pillSit(t)} · ${rotOrig(t)}${S.gestor && S.verComo === 'todos' && t._dono && (t.origem || 'corretor') !== 'corretor' ? ' · para ' + esc(gExib(t._dono)) : ''}</div>${t.obs ? `<div class="cm-lin mut">${esc(t.obs)}</div>` : ''}${autorLin(t, 'cm-lin mut peq')}`;
     const quem = S.gestor ? (S.verComo === 'todos' ? 'de todos os painéis' : 'de ' + esc(gCurto(S.verComo))) : '';
     const nota = S.gestor
-      ? gestorTf() ? `Tarefas ${quem}, ao vivo. Como diretoria, você conclui, edita e exclui as tarefas de qualquer painel: fica registrado quem fez, quando e o quê, e a excluída vai para o Arquivo. Para passar uma tarefa nova a um corretor, use “+ Atribuir tarefa”: ela chega ao painel dele na próxima rodada diária.`
-      : `Tarefas ${quem}, ${(/\/painel(\.html)?$/.test(location.pathname)) ? 'ao vivo' : 'na foto do dia'} (só leitura). Para passar uma tarefa a um corretor, use “+ Atribuir tarefa”: ela chega ao painel dele na próxima rodada diária.`
-      : 'Suas tarefas e lembretes do dia a dia, fora dos leads. A Vivian também anota aqui o que você pedir pelo WhatsApp, e a diretoria pode passar tarefas para você; as delas chegam na rodada diária da Vivere.';
+      ? gestorTf() ? `Tarefas ${quem}, ao vivo. Como diretoria, você conclui, edita e exclui as tarefas de qualquer painel: fica registrado quem fez, quando e o quê, e a excluída vai para o Arquivo. Para passar uma tarefa nova a um corretor, use “+ Atribuir tarefa”: ela entra na hora no painel de quem você escolher.`
+      : `Tarefas ${quem}, ${(/\/painel(\.html)?$/.test(location.pathname)) ? 'ao vivo' : 'na foto do dia'} (só leitura). Para passar uma tarefa a um corretor, use “+ Atribuir tarefa”: ela entra na hora no painel de quem você escolher.`
+      : 'Suas tarefas e lembretes do dia a dia, fora dos leads. A Vivian também anota aqui o que você pedir pelo WhatsApp, e a diretoria pode passar tarefas para você.';
     return `<section class="sec">
     <div class="linha" style="justify-content:space-between"><div><h2 style="margin:0">Tarefas e lembretes</h2><p class="mut peq" style="margin:2px 0 0">${nota}</p></div>
       <div class="linha">${S.gestor ? '<button class="b p" type="button" data-tf-atrib="">+ Atribuir tarefa</button>' : '<button class="b p" type="button" data-tf-nova="">+ Nova tarefa</button>'}</div></div>
@@ -1863,7 +1880,7 @@ const TF = (() => {
   function gavetaAtrib() {
     const P = gPaineis();
     return `<div class="gaveta" role="dialog" aria-modal="true" aria-label="Atribuir tarefa">
-    <div class="cab"><div><p class="mut peq" style="margin:0">Diretoria · chega ao painel do corretor na próxima rodada diária</p><h3>Atribuir tarefa</h3></div><button class="b" type="button" data-fechar>Fechar</button></div>
+    <div class="cab"><div><p class="mut peq" style="margin:0">Diretoria · entra na hora no painel do corretor</p><h3>Atribuir tarefa</h3></div><button class="b" type="button" data-fechar>Fechar</button></div>
     <form id="fAtrib" class="form">
       <label class="c inteiro">Para<select id="tfPara" required><option value="">Escolha o corretor</option>${P.map((p) => `<option value="${esc(p.slug)}"${S.verComo === p.slug ? ' selected' : ''}>${esc(p.nome || p.slug)}</option>`).join('')}</select></label>
       ${campos({ tipo: 'tarefa', prioridade: 'media' })}
@@ -1911,8 +1928,11 @@ const TF = (() => {
     if (!x.titulo) { if (e) e.textContent = 'Escreva o que fazer.'; return; }
     if (x.hora && !x.data) x.data = hojeISO();
     try {
-      await db.collection('atribuicoes').doc('a-' + novoId().slice(2)).set({ ...x, para, por: (String(S.info.saudacao || '').trim() || S.info.corretor || 'Diretoria'), criado_em: agora(), entregue_em: '', cancelada: false });
-      toast(`Tarefa atribuída a ${gCurto(para)}. Chega ao painel dele na próxima rodada diária.`); fechar();
+      // varredura-r2 (C13): grava direto na lista de tarefas do corretor; a antiga entrega diária parou e a tarefa não chegava
+      const quem = String(S.info.saudacao || '').trim() || S.info.corretor || 'Diretoria', PT = window.VIVERE_PONTE;
+      if (!PT || !PT.criarTarefaEm) throw new Error('a página está desatualizada; recarregue e tente de novo');
+      await PT.criarTarefaEm(para, 'd-' + novoId().slice(2), { ...x, situacao: 'a_fazer', feita_em: '', excluida: false, origem: 'diretoria', por: quem, criado_em: agora(), atualizado_em: agora(), atualizado_por: 'diretoria' });
+      toast(`Tarefa atribuída a ${gCurto(para)}. Já está no painel.`); fechar();
     } catch (er) { if (e) e.textContent = 'Não foi possível salvar: ' + (er && er.code === 'invalid_argument' ? 'sem permissão neste painel.' : (er && er.message) || 'erro desconhecido'); }
   }
   async function cancelarAtrib(id) {
@@ -1995,7 +2015,7 @@ function acaoAcap(r, curto) {
   return `<button class="b${r.sit === 'minha' ? '' : ' p'}" type="button" data-acapir="${esc(r.cod)}" title="Copia o código ${esc(r.cod)} e abre o A CAPTAR: cole o código na caixa “Código do painel”">${rot}</button>`;
 }
 const codAcap = (r) => r.cod ? `<button class="copiar acap-cod" type="button" data-acapcopia="${esc(r.cod)}" title="Copiar o código para colar no A CAPTAR">${esc(r.cod)}</button>` : '';
-const fotoAcap = (r, cls) => r.foto_id ? `<img class="acap-ft${cls ? ' ' + cls : ''}" src="${esc('/_blob/' + r.foto_id)}" alt="Foto do imóvel" loading="lazy">` : `<span class="acap-ft sem${cls ? ' ' + cls : ''}" aria-hidden="true">🏠</span>`;
+const fotoAcap = (r, cls) => fotoCaptUrl(r.foto_id) ? `<img class="acap-ft${cls ? ' ' + cls : ''}" src="${esc(fotoCaptUrl(r.foto_id))}" alt="Foto do imóvel" loading="lazy">` : `<span class="acap-ft sem${cls ? ' ' + cls : ''}" aria-hidden="true">🏠</span>`;
 const valAcap = (r) => r.valor ? `<span data-sens>${esc(r.fin === 'Locação' ? brl(r.valor) + '/mês' : brl(r.valor))}</span>` : '—';
 S.acapF = (() => { try { return sessionStorage.getItem('painel.acapF') || 'livres'; } catch (e) { return 'livres'; } })();
 ROT_ABA_Q.acaptar = 'imóveis a captar: bairro, tipo, rua, código, 2 dorm, valor';
@@ -2318,6 +2338,7 @@ async function pfConfirmar(id, b) {
 function pfPreencher(id) {
   const l = S.leads[id]; if (!l) return; const p = pfPerfilDe(id, l); if (!p) return;
   const put = (el, v) => { const e = document.getElementById(el); if (!e || v == null || v === '') return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+  const fd = document.getElementById('flDados'); if (fd) fd.open = true;
   put('pFin', p.finalidade); put('pTipo', p.tipo); put('pBairros', p.bairros); put('pMin', p.vmin ? fmtVlr(p.vmin) : ''); put('pMax', p.vmax ? fmtVlr(p.vmax) : '');
   put('pDorm', p.dorm ? String(p.dorm) : ''); put('pVagas', p.vagas ? String(p.vagas) : '');
   const st = document.getElementById('pfUsoSt'); if (st) st.textContent = 'Campos do perfil preenchidos no formulário. Confira e toque em Salvar alterações.';
@@ -2417,7 +2438,7 @@ document.addEventListener('click', (ev) => {
   const el = ev.target && ev.target.closest ? ev.target.closest('[data-arqver],[data-arqlead],[data-arqok],[data-arqnao]') : null;
   if (!el) return;
   if (el.hasAttribute('data-arqver')) { S.verArq = el.getAttribute('data-arqver') === '1'; render(); window.scrollTo(0, 0); return; }
-  if (el.hasAttribute('data-arqlead')) { const c = document.getElementById('arqCaixa'); if (c) { c.scrollIntoView({ block: 'center' }); return; } const f = document.getElementById('fLead'); if (f) { f.insertAdjacentHTML('afterend', caixaArquivar(el.getAttribute('data-arqlead'))); const n = document.getElementById('arqCaixa'); if (n) { n.scrollIntoView({ block: 'center' }); const s = document.getElementById('arqMotivo'); if (s) s.focus(); } } return; }
+  if (el.hasAttribute('data-arqlead')) { const fd = document.getElementById('flDados'); if (fd) fd.open = true; const c = document.getElementById('arqCaixa'); if (c) { c.scrollIntoView({ block: 'center' }); return; } const f = document.getElementById('fLead'); if (f) { f.insertAdjacentHTML('afterend', caixaArquivar(el.getAttribute('data-arqlead'))); const n = document.getElementById('arqCaixa'); if (n) { n.scrollIntoView({ block: 'center' }); const s = document.getElementById('arqMotivo'); if (s) s.focus(); } } return; }
   if (el.hasAttribute('data-arqnao')) { const c = document.getElementById('arqCaixa'); if (c) c.remove(); return; }
   if (el.hasAttribute('data-arqok')) confirmarArquivar(el.getAttribute('data-arqok'));
 });
@@ -2758,7 +2779,8 @@ function vLeads() {
   if (S.filtroInt && !(INT_POR[S.filtroInt] && contInt[S.filtroInt])) S.filtroInt = '';
   if (S.filtroInt) L = L.filter((l) => l._int === S.filtroInt);   // 07/11/2026: o interesse filtra a lista e as outras visões
   const intsVis = INTERESSES.filter(([k]) => contInt[k] || S.filtroInt === k);
-  const chipsInt = intsVis.length > 1 ? `<div class="chips int-chips" role="group" aria-label="Filtrar por interesse"><button type="button" data-int="" aria-pressed="${!S.filtroInt}">Todos os interesses</button>${intsVis.map(([k, , curto]) => `<button type="button" data-int="${k}" aria-pressed="${S.filtroInt === k}">${esc(curto)} (${contInt[k] || 0})</button>`).join('')}</div>` : '';
+  const chipsInt0 = intsVis.length > 1 ? `<div class="chips int-chips" role="group" aria-label="Filtrar por interesse"><button type="button" data-int="" aria-pressed="${!S.filtroInt}">Todos os interesses</button>${intsVis.map(([k, , curto]) => `<button type="button" data-int="${k}" aria-pressed="${S.filtroInt === k}">${esc(curto)} (${contInt[k] || 0})</button>`).join('')}</div>` : '';
+  const chipsInt = chipsInt0 && window.innerWidth <= 700 ? `<details class="ld-filtros"${S.filtroInt ? ' open' : ''}><summary>Filtrar por interesse</summary>${chipsInt0}</details>` : chipsInt0;   // varredura-r2 (T10)
   const busca = !!qDe();
   if (busca) L = Ltodos;   // a busca procura em todos os funis e etapas
   const L0 = BA.filtra(L, qDe(), baLead).lista;   // visões (30/10/2026): kanban, pipeline, funil e agenda veem todas as etapas
@@ -2837,7 +2859,30 @@ VisoesCRM.instalar({ mover: (c, id, et) => moverLead(id, et), mudou: mudouVisoes
 
 function htmlHist(l) {
   const hist = [...histDe(l)].sort((a, b) => String(b.em).localeCompare(String(a.em)));
-  return hist.length ? hist.map((x) => `<div class="i"><div class="q">${dt(x.em)} · ${esc(x.tipo || 'Registro')}</div>${esc(x.texto)}</div>`).join('') : '<p class="mut">Nenhuma tratativa registrada.</p>';
+  const li = (x) => `<div class="i"><div class="q">${dt(x.em)} · ${esc(x.tipo || 'Registro')}</div>${esc(x.texto)}</div>`;
+  if (!hist.length) return '<p class="mut">Nenhuma tratativa registrada.</p>';
+  return hist.slice(0, 4).map(li).join('') + (hist.length > 4 ? `<details class="hist-mais"><summary>Ver mais ${hist.length - 4} registro${hist.length === 5 ? '' : 's'}</summary>${hist.slice(4).map(li).join('')}</details>` : '');
+}
+// varredura-r2 (C03): o próximo passo que já estava marcado aparece como lembrete, sem entrar nos campos
+function proxAtualHTML(l) {
+  if (!l || !(l.prox_acao || l.data_prox)) return '';
+  const v = l.data_prox && l.data_prox < hojeISO();
+  return `Próximo passo atual: <b>${esc(l.prox_acao || 'Ação')}</b>${l.data_prox ? ' em ' + dt(l.data_prox) : ''}${v ? ' <span class="pill alta">vencido</span>' : ''}`;
+}
+// varredura-r2 (T03): registrar tratativa logo abaixo do contato; dados e perfil recolhidos no celular
+function quadroTratativa(id, l) {
+  const pedePf = ladoDe(l) === 'procura' && !pfCheio(l.perfil) && !pfCheio(l.perfil_sugerido);
+  return `<div class="painel"><h2>Registrar tratativa</h2>
+      <p class="mut peq" style="margin:4px 0 0">Conte o que aconteceu, o próximo passo e a data: a Vivian lembra você no dia.</p>
+      <form id="fHist" class="form" style="margin-top:10px"><label class="c">Tipo<select id="hTipo">${TIPOS_HIST.map((t) => `<option>${t}</option>`).join('')}</select></label>
+      <label class="c inteiro">O que aconteceu<textarea id="hTexto" required placeholder="Digite ou toque no microfone do teclado para ditar. Ex.: liguei, não atendeu; me lembre dia 15/12"></textarea></label>
+      <p class="inteiro peq" id="hAtual" style="margin:0">${proxAtualHTML(l)}</p>
+      <label class="c">Próximo passo<input id="hProx" placeholder="Ex.: ligar de novo, enviar opções"></label>
+      <label class="c">Quando<input id="hData" type="date"><span id="hDataDica" class="mut peq" style="display:block;margin-top:3px" hidden></span></label>
+      ${pedePf ? `<div class="inteiro form h-perfil" id="hPerfil"><p class="inteiro peq" style="margin:0"><b>O que ele procura?</b> <span class="mut">Opcional. Com isso o sistema já separa os imóveis para ofertar.</span></p>
+        <label class="c">Tipo<input id="hPfTipo" placeholder="Apartamento, casa…"></label><label class="c">Bairros<input id="hPfBairros" placeholder="Separe por vírgula"></label><label class="c">Até quanto (R$)<input id="hPfMax" ${VLR}></label></div>` : ''}
+      <div class="inteiro"><button class="b p" type="submit">Registrar</button></div></form>
+      <div class="hist" id="histLista" style="margin-top:14px">${htmlHist(l)}</div></div>`;
 }
 function gavetaLead(id) {
   if (id && !S.leads[id] && S.leadsArq[id]) return gavetaArq(id);   // trocas-leads-arquivados
@@ -2848,9 +2893,11 @@ function gavetaLead(id) {
   const refs = S.vitrine.map((v) => v.ref).filter(Boolean);
   return `<div class="gaveta" role="dialog" aria-modal="true" aria-label="Lead">
     <div class="cab"><div><p class="mut peq" style="margin:0">${novo ? 'Cadastrar' : 'Lead · ' + esc(l.campanha || 'sem origem')}</p><h3>${novo ? 'Novo lead' : esc(l.nome)}</h3>${novo ? '' : pillFunil(l) + pillLado(l) + pillInt(l)}${novo ? '' : `<p class="mut peq" style="margin:4px 0 0">Entrada em ${dt(l.entrada)}</p>${autorLin(l, 'mut peq', 1)}`}</div><button class="b" type="button" data-fechar>Fechar</button></div>
-    ${novo ? '' : `<div class="prop"><div class="t">Contato</div><div class="linha"><b style="font-size:17px">${esc(fone(l.telefone))}</b><button class="copiar" type="button" data-copiar="${esc(digitos(l.telefone))}">Copiar</button>${digitos(l.telefone) ? `<a class="b" href="https://wa.me/${esc(zapIntl(l.telefone))}" target="_blank" rel="noopener">Abrir no WhatsApp</a>` : ''}<button class="b p" type="button" data-conversa="lead:${esc(id)}">✦ Atualizar por resumo</button></div></div>${blocoRespLead(id)}${blocoResumoIA(id)}${blocoPerfilIA(id)}${blocoCorAnun(id, l)}`}
+    ${novo ? '' : `<div class="prop"><div class="t">Contato</div><div class="linha"><b style="font-size:17px">${esc(fone(l.telefone))}</b><button class="copiar" type="button" data-copiar="${esc(digitos(l.telefone))}">Copiar</button>${digitos(l.telefone) ? `<a class="b" href="https://wa.me/${esc(zapIntl(l.telefone))}" target="_blank" rel="noopener">Abrir no WhatsApp</a>` : ''}<button class="b p" type="button" data-conversa="lead:${esc(id)}">✦ Atualizar por resumo</button></div></div>`}
+    ${novo ? '' : `${blocoRespLead(id)}${quadroTratativa(id, l)}${blocoResumoIA(id)}${blocoPerfilIA(id)}${blocoCorAnun(id, l)}`}
+    ${novo ? '' : `<details class="painel fl-dados" id="flDados"${window.innerWidth > 760 ? ' open' : ''}><summary><b>Dados e perfil do lead</b> <span class="mut peq">${esc([etapaDe(l), (INT_POR[interesseDe(l)] || {}).rot, pfCheio(l.perfil) ? pfDesc(l.perfil) : 'sem perfil'].filter(Boolean).join(' · '))}</span></summary>`}
     <form id="fLead" class="form" data-id="${esc(id || '')}">
-      ${novo ? `<label class="c inteiro">Nome<input id="lNome" required></label><label class="c">Telefone<input id="lTel" inputmode="tel" required></label><label class="c">Origem<select id="lOrig">${['Indicação', 'Plantão', 'Portal', 'Instagram', 'Site', 'Outro'].map((o) => `<option>${o}</option>`).join('')}</select></label>` : `<label class="c inteiro">Nome<input id="lNomeEd" value="${esc(l.nome || '')}" required></label><label class="c">Telefone<input id="lTelEd" inputmode="tel" value="${esc(l.telefone || '')}"></label><label class="c">E-mail<input id="lMailEd" type="email" value="${esc(l.email || '')}"></label>`}
+      ${novo ? `<label class="c inteiro">Nome<input id="lNome" required></label><label class="c">Telefone<input id="lTel" inputmode="tel" required></label><label class="c">E-mail (opcional)<input id="lMail" type="email" inputmode="email"></label><label class="c">Origem<select id="lOrig" required><option value="">Escolha</option>${ORIGENS_LEAD.map((o) => `<option>${o}</option>`).join('')}</select></label><label class="c">Campanha ou detalhe (opcional)<input id="lOrigDet" maxlength="120" placeholder="Ex.: Canal Pro, indicação da Ana"></label>` : `<label class="c inteiro">Nome<input id="lNomeEd" value="${esc(l.nome || '')}" required></label><label class="c">Telefone<input id="lTelEd" inputmode="tel" value="${esc(l.telefone || '')}"></label><label class="c">E-mail<input id="lMailEd" type="email" value="${esc(l.email || '')}"></label>`}
       <label class="c">Interesse<select id="lInt">${optInt(novo ? 'a_definir' : interesseDe(l))}</select></label>
       <label class="c">Etapa<select id="lEtapa">${optEtapas(novo ? 'definir' : funilDe(l), novo ? 'Novo' : etapaDe(l))}</select><span id="dicaDefinir" class="mut peq" style="display:block;margin-top:3px"${(novo ? 'definir' : funilDe(l)) === 'definir' ? '' : ' hidden'}>Para Visita, Proposta e as demais etapas, escolha antes o Interesse (ex.: Comprador).</span></label>
       <label class="c" id="wMotivo" ${etapaDe(l) === 'Perdido' ? '' : 'hidden'}>Motivo da perda<select id="lMotivo"><option value="">Escolha</option>${optMotivos(novo ? 'definir' : funilDe(l), l.motivo)}</select></label>
@@ -2874,17 +2921,10 @@ function gavetaLead(id) {
       ${novo ? '<label class="c inteiro">Primeiro registro (opcional)<textarea id="lObsNovo" placeholder="Como chegou, o que procura"></textarea></label>' : ''}
       <div class="inteiro linha"><button class="b p" type="submit">${novo ? 'Cadastrar lead' : 'Salvar alterações'}</button>${novo || S.gestor ? '' : `<button class="b" type="button" data-arqlead="${esc(id)}">🗄 Arquivar lead</button>`}<span class="erro" id="eLead"></span></div>
     </form>
+    ${novo ? '' : '</details>'}
     <datalist id="refsVit">${refs.slice(0, 800).map((r) => `<option value="${esc(r)}">`).join('')}</datalist>
-    ${novo ? '' : `<div class="painel"><h2>Registrar tratativa</h2>
-      <p class="mut peq" style="margin:4px 0 0">1. Conte o que aconteceu. 2. Diga o próximo passo e a data: a Vivian lembra você no dia e o lead sai de "Sem próxima ação".</p>
-      <form id="fHist" class="form" style="margin-top:10px"><label class="c">Tipo<select id="hTipo">${TIPOS_HIST.map((t) => `<option>${t}</option>`).join('')}</select></label>
-      <label class="c inteiro">O que aconteceu<textarea id="hTexto" required placeholder="Digite ou toque no microfone do teclado para ditar. Ex.: liguei, não atendeu; me lembre dia 15/12"></textarea></label>
-      <label class="c">Próximo passo<input id="hProx" value="${esc(l.prox_acao || '')}" placeholder="Ex.: ligar de novo, enviar opções"></label>
-      <label class="c">Quando<input id="hData" type="date" value="${esc(l.data_prox || '')}"><span id="hDataDica" class="mut peq" style="display:block;margin-top:3px" hidden></span></label>
-      <div class="inteiro"><button class="b p" type="submit">Registrar</button></div></form>
-      <div class="hist" id="histLista" style="margin-top:14px">${htmlHist(l)}</div></div>
-    ${blocoNegocios(id, l)}
-    <div class="painel"><div class="linha" style="justify-content:space-between"><h2>${ladoDe(l) === 'tem' ? '🏠 Imóvel que tem' : 'Ofertas para este lead'}</h2>${ladoDe(l) === 'tem' ? '' : `<button class="b" type="button" data-opver="${esc(id)}">Abrir em Ofertas</button>`}</div>${ladoDe(l) === 'tem' ? fichaTem(id, l) : !op.p ? '<p class="mut">Sem perfil ainda. Preencha o perfil acima ou use "Pedir à IA" na aba Ofertas.</p>' : `<p class="peq mut" style="margin:6px 0 0">Perfil usado: ${esc(OP.descrevePerfil(op.p))}</p>${op.capt.length ? `<div class="op-ofs" style="margin-top:10px">${op.capt.slice(0, 3).map((x) => htmlCapt(id, x)).join('')}</div>` : ''}${op.novas.length ? `<div class="op-ofs" style="margin-top:10px">${op.novas.slice(0, 4).map((x) => htmlOferta(id, x)).join('')}</div>` : op.capt.length ? '' : '<p class="mut">Nenhum imóvel combina com o perfil agora.</p>'}`}</div>`}
+    ${novo ? '' : `${blocoNegocios(id, l)}
+    <div class="painel"><div class="linha" style="justify-content:space-between"><h2>${ladoDe(l) === 'tem' ? '🏠 Imóvel que tem' : 'Ofertas para este lead'}</h2>${ladoDe(l) === 'tem' ? '' : `<button class="b" type="button" data-opver="${esc(id)}">Abrir em Ofertas</button>`}</div>${ladoDe(l) === 'tem' ? fichaTem(id, l) : !op.p ? '<p class="mut">Sem perfil ainda. Preencha em Dados e perfil do lead ou use "Pedir à IA" na aba Ofertas.</p>' : `<p class="peq mut" style="margin:6px 0 0">Perfil usado: ${esc(OP.descrevePerfil(op.p))}</p>${op.capt.length ? `<div class="op-ofs" style="margin-top:10px">${op.capt.slice(0, 3).map((x) => htmlCapt(id, x)).join('')}</div>` : ''}${op.novas.length ? `<div class="op-ofs" style="margin-top:10px">${op.novas.slice(0, 4).map((x) => htmlOferta(id, x)).join('')}</div>` : op.capt.length ? '' : '<p class="mut">Nenhum imóvel combina com o perfil agora.</p>'}`}</div>`}
   </div>`;
 }
 
@@ -3981,7 +4021,7 @@ async function decidir(id, status) {
 }
 
 // ---------- Prazos da Vivere ----------
-const PRAZOS_PADRAO = { primeiro_contato_h: 1, info_cliente_dias: 1, proposta_retorno_dias: 3, lead_parado_dias: 7, recontato_dias: 15, agenc_aviso_dias: 30, agenc_limite_dias: 60, agenc_inicio: '2026-11-25' };   // 23/12/2026: início em 25/11, igual ao HUB (era 25/10)
+const PRAZOS_PADRAO = { primeiro_contato_h: 1, info_cliente_dias: 1, proposta_retorno_dias: 3, lead_parado_dias: 7, recontato_dias: 15, agenc_aviso_dias: 30, agenc_limite_dias: 60, agenc_inicio: '2026-12-06' };   // 23/12/2026: cobrança adiada para 05/01/2027 (Cleiton); início em 06/12, igual ao HUB (era 25/11)
 const PRAZOS_ROT = [
   ['primeiro_contato_h', 'Primeiro contato com lead novo', 'horas'],
   ['info_cliente_dias', 'Enviar informações pedidas pelo cliente', 'dias'],
@@ -3991,7 +4031,7 @@ const PRAZOS_ROT = [
   ['agenc_aviso_dias', 'Agenciamento sem atualização: aviso (falta atualizar)', 'dias'],
   ['agenc_limite_dias', 'Agenciamento sem atualização: anúncio considerado desatualizado', 'dias'],
 ];
-// a contagem do agenciamento nunca começa antes de 25/11/2026 (sem retroagir), mesmo com data antiga gravada em controle/prazos
+// a contagem do agenciamento nunca começa antes de 06/12/2026 (sem retroagir; aviso a partir de 05/01/2027), mesmo com data antiga gravada em controle/prazos
 const PZ = () => { const p = { ...PRAZOS_PADRAO, ...(S.prazos || {}) }; if (!(p.agenc_inicio > PRAZOS_PADRAO.agenc_inicio)) p.agenc_inicio = PRAZOS_PADRAO.agenc_inicio; return p; };
 const somaDias = (iso, n) => { const d = new Date(iso.slice(0, 10) + 'T12:00'); d.setDate(d.getDate() + Number(n || 0)); return d.toISOString().slice(0, 10); };
 // trocas-agenc-60d (03/12/2026): regras do agenciamento (reunião de 23/11/2026, vigência dez/2026) — texto para o corretor
@@ -5024,6 +5064,8 @@ function ajustaFinInt() {
 }
 document.addEventListener('change', (e) => { if (e.target && e.target.id === 'lInt') ajustaFinInt(); });
 new MutationObserver(() => { const si = document.getElementById('lInt'); if (si && si.dataset.finOk !== si.value) ajustaFinInt(); }).observe(document.documentElement, { childList: true, subtree: true });
+// varredura-r2 (C09): origem em lista fechada (campo origem_lead); campanha ou detalhe fica em campanha, como sempre
+const ORIGENS_LEAD = ['Site da Vivere', 'Portal', 'Instagram / Facebook', 'Google', 'Indicação', 'Placa', 'Plantão', 'WhatsApp', 'Captação ativa', 'Outro'];
 const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
 async function salvarLead(form) {
   const id = form.dataset.id, novo = !id, fSel = FC.funilDoInteresse(val('lInt')), etapa = FC.etapaNoFunil(val('lEtapa'), fSel);
@@ -5042,9 +5084,15 @@ async function salvarLead(form) {
   const dados = { ...(INT_POR[intSel] ? { interesse: intSel } : {}), etapa, motivo: etapa === 'Perdido' ? val('lMotivo') : '', prox_acao: val('lProx'), data_prox: val('lData'), imovel_interesse: val('lImovel').toUpperCase(), data_fechamento: FC.ganho(etapa, fSel) ? (val('lFech') || hojeISO()) : '', perfil, ...extraPerfil, ...(FC.def(fSel).campos.length ? { campos: { ...((!novo && S.leads[id] && S.leads[id].campos) || {}), ...lerCamposFunil(fSel) } } : {}), ...lerCamposValor(fSel, novo ? null : S.leads[id], etapa), atualizado_em: agora(), origem: 'painel' };
   if (novo) {
     if (!val('lNome') || digitos(val('lTel')).length < 10) { err.textContent = 'Informe o nome e um telefone com DDD.'; return; }
+    if (!val('lOrig')) { err.textContent = 'Escolha a origem do lead.'; return; }
+    // varredura-r2 (C05): telefone que já existe avisa antes; o segundo toque cadastra assim mesmo
+    const tk = telChave(val('lTel')), igual = [...Object.entries(S.leads), ...Object.entries(S.leadsArq || {})].filter(([, x]) => telChave(x.telefone) === tk);
+    if (igual.length && form.dataset.repetido !== tk) {
+      form.dataset.repetido = tk; const [iid, il] = igual[0];
+      err.innerHTML = `Este telefone já é de <b>${esc(il.nome || 'um lead')}</b> (${arqL(il) ? 'arquivado' : esc(etapaDe(il))}${il.entrada ? ', entrou em ' + dt(il.entrada) : ''})${igual.length > 1 ? ` e de mais ${igual.length - 1}` : ''}. <button class="copiar" type="button" data-lead="${esc(iid)}">Abrir</button> Para cadastrar assim mesmo, toque em Cadastrar de novo.`; return; }
     const hist = val('lObsNovo') ? [{ em: agora().slice(0, 16), tipo: 'Observação', texto: val('lObsNovo') }] : [];
     const novoId = 'n-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const ok = await gravar(() => db.collection('leads').doc(novoId).set({ ...dados, nome: val('lNome'), telefone: digitos(val('lTel')), campanha: val('lOrig'), entrada: hojeISO(), historico: hist, criado_no_painel: true }), 'Lead cadastrado.');
+    const ok = await gravar(() => db.collection('leads').doc(novoId).set({ ...dados, nome: val('lNome'), telefone: digitos(val('lTel')), ...(val('lMail') ? { email: val('lMail') } : {}), origem_lead: val('lOrig'), campanha: val('lOrigDet') || val('lOrig'), entrada: hojeISO(), historico: hist, criado_no_painel: true }), 'Lead cadastrado.');
     if (ok) { fechar(); S.aba = 'leads'; render(); }
   } else {
     const mud = leadMudouDesde(id);   // trocas-usabilidade-f1 (Lucas #3)
@@ -5075,11 +5123,18 @@ function dataDoTexto(t) {
   const x = String(t || '').toLowerCase(), d0 = new Date(); d0.setHours(12, 0, 0, 0);
   const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const soma = (n) => { const d = new Date(d0); d.setDate(d.getDate() + n); return iso(d); };
-  let m = x.match(/(dia|em|at[ée]|para|pra|no|na)?\s*(?:^|[^\d,.])(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?!\d)(?!\s*(quarto|dorm|su[ií]te|banh|vaga))/);
-  if (m && !m[1] && m[3].length < 2) m = null;   // "3/4 quartos" não é data; "dia 3/4" e "15/12" são
-  if (m) m = [m[0], m[2], m[3], m[4]];
-  if (m) { const dd = +m[1], mm = +m[2]; let aa = m[3] ? +m[3] : d0.getFullYear(); if (aa < 100) aa += 2000;
-    if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12) { let d = new Date(aa, mm - 1, dd, 12); if (!m[3] && d < d0) d = new Date(aa + 1, mm - 1, dd, 12); return iso(d); } }
+  // varredura-r2 (C06, 23/12/2026): "falei dia 18/12" conta o passado e não vira lembrete no ano que vem. Lê todas as datas do texto:
+  // com ano, só vale se não passou; sem ano, a que passou há até 60 dias é relato; nada além de 6 meses à frente.
+  const lim = soma(183), hoje = iso(d0), re = /(dia|em|at[ée]|para|pra|no|na)?\s*(?:^|[^\d,.\/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))?(?![\d\/])(?!\s*(quarto|dorm|su[ií]te|banh|vaga))/g;
+  let m;
+  while ((m = re.exec(x))) {
+    if (!m[1] && m[3].length < 2) continue;   // "3/4 quartos" não é data; "dia 3/4" e "15/12" são
+    const dd = +m[2], mm = +m[3]; let aa = m[4] ? +m[4] : d0.getFullYear(); if (aa < 100) aa += 2000;
+    if (dd < 1 || dd > 31 || mm < 1 || mm > 12) continue;
+    let d = new Date(aa, mm - 1, dd, 12); if (d.getMonth() !== mm - 1) continue;
+    if (d < d0) { if (m[4] || (d0 - d) / 864e5 <= 60) continue; d = new Date(aa + 1, mm - 1, dd, 12); }
+    const v = iso(d); if (v >= hoje && v <= lim) return v;
+  }
   if (/depois de amanh[ãa]/.test(x)) return soma(2);
   if (/amanh[ãa]/.test(x)) return soma(1);
   m = x.match(/daqui a (\d{1,2}) dias?/); if (m) return soma(+m[1]);
@@ -5096,17 +5151,28 @@ async function registrarHist(form) {
   const id = document.getElementById('fLead').dataset.id, l = S.leads[id]; if (!l) return;
   const texto = val('hTexto'); if (!texto) return;
   const tipo = val('hTipo'), h = [...histDe(l), { em: agora().slice(0, 16), tipo, texto }];
+  // varredura-r2 (C03): os campos abrem vazios. Passo novo grava; sem passo novo, o que já venceu (ou é de hoje) sai, porque acabou de ser
+  // cumprido, e o que está no futuro continua. Observação solta não mexe no próximo passo.
   let prox = val('hProx'), data = val('hData') || dataDoTexto(texto);
   if (data && !prox) prox = 'Retornar contato' + (l.nome ? ' com ' + String(l.nome).split(' ')[0] : '');
   const patch = { historico: h, atualizado_em: agora(), origem: 'painel' };
-  if (prox !== (l.prox_acao || '') || data !== (l.data_prox || '')) { if (prox || data) { patch.prox_acao = prox; patch.data_prox = data; } }
+  const temAnt = !!(l.prox_acao || l.data_prox), antFut = !!l.data_prox && l.data_prox > hojeISO(), cumpriu = temAnt && !antFut && tipo !== 'Observação' && (!!l.data_prox);
+  if (prox || data) { patch.prox_acao = prox; patch.data_prox = data; }
+  else if (cumpriu) { patch.prox_acao = ''; patch.data_prox = ''; }
   const et = etapaDe(l), contato = /Liga|WhatsApp|E-mail|Visita/.test(tipo);
-  if (contato && (et === 'Novo' || et === 'A captar') && FC.def(funilDe(l)).etapas.includes('Contato feito')) patch.etapa = 'Contato feito';
-  const semProxFinal = !(patch.prox_acao || l.prox_acao) && !(patch.data_prox || l.data_prox);
-  const ok = await gravar(() => db.collection('leads').doc(id).update(patch), semProxFinal ? 'Tratativa registrada. Falta o próximo passo e a data: sem isso o lead fica em "Sem próxima ação".' : 'Tratativa registrada' + (patch.data_prox ? '. Lembrete em ' + dt(patch.data_prox) : '') + (patch.etapa ? '. Lead em Contato feito.' : '.'));
+  if (contato && (et === 'Novo' || et === 'A captar') && FC.def(funilDe(l)).etapas.includes('Contato feito')) { patch.etapa = 'Contato feito'; patch.etapa_em = agora(); patch.etapa_por = 'corretor'; }
+  // C15: o que o cliente procura, perguntado na hora da tratativa quando o lead ainda não tem perfil
+  const pf = { tipo: val('hPfTipo'), bairros: val('hPfBairros'), vmax: numVlr(val('hPfMax')) }, temPf = !!(pf.tipo || pf.bairros || pf.vmax);
+  if (temPf) patch.perfil = { ...(l.perfil || {}), ...Object.fromEntries(Object.entries(pf).filter(([, v]) => v != null && v !== '')), finalidade: (l.perfil || {}).finalidade || FIN_DO_INT[l.interesse] || '', em: agora().slice(0, 16), por: 'corretor' };
+  const fProx = 'prox_acao' in patch ? patch.prox_acao : (l.prox_acao || ''), fData = 'data_prox' in patch ? patch.data_prox : (l.data_prox || '');
+  const msg = 'Tratativa registrada' + (patch.etapa ? '. Lead em Contato feito' : '') + (patch.data_prox ? '. Lembrete em ' + dt(patch.data_prox) + '.' : !fProx && !fData && patch.etapa && autoTarefasLigadas() ? '. O próximo passo foi marcado sozinho: confira no lead.' : !fProx && !fData ? '. Falta o próximo passo e a data: sem isso o lead fica em "Sem próxima ação".' : antFut && !prox && !data ? '. O próximo passo continua: ' + (l.prox_acao || 'ação marcada') + ' em ' + dt(l.data_prox) + '.' : '.');
+  const ok = await gravar(() => db.collection('leads').doc(id).update(patch), msg);
   if (ok) {
     S.leads[id] = { ...S.leads[id], ...patch };
-    document.getElementById('hTexto').value = ''; const hd = document.getElementById('hDataDica'); if (hd) hd.hidden = true;
+    ['hTexto', 'hProx', 'hData', 'hPfTipo', 'hPfBairros', 'hPfMax'].forEach((k) => { const e = document.getElementById(k); if (e) e.value = ''; });
+    const hd = document.getElementById('hDataDica'); if (hd) hd.hidden = true;
+    const ha = document.getElementById('hAtual'); if (ha) ha.innerHTML = proxAtualHTML(S.leads[id]);
+    if (temPf) { const b = document.getElementById('hPerfil'); if (b) b.remove(); const put = (k, v) => { const e = document.getElementById(k); if (e && v != null && v !== '') e.value = v; }; put('pTipo', pf.tipo); put('pBairros', pf.bairros); put('pMax', pf.vmax ? fmtVlr(pf.vmax) : ''); }
     const hl = document.getElementById('histLista'); if (hl) hl.innerHTML = htmlHist({ historico: h });
     const a = document.getElementById('lProx'), d = document.getElementById('lData'), e = document.getElementById('lEtapa');
     if (a && 'prox_acao' in patch) a.value = patch.prox_acao; if (d && 'data_prox' in patch) d.value = patch.data_prox; if (e && patch.etapa) e.value = patch.etapa;
@@ -5435,7 +5501,7 @@ function blocoPrevisao(Ls, fu) {
   if (F) cart.push(`<div class="cartao"><div class="r">${esc(F.valor ? F.valor.curto : 'Valor')} previsto (ponderado)</div><div class="v">${sensV(a.pond)}</div><div class="s">de ${sensV(a.valor)} em ${a.n} negócio${a.n === 1 ? '' : 's'}</div></div>`);
   if (comRec) cart.push(`<div class="cartao"><div class="r">Receita da Vivere prevista</div><div class="v">${sensV(a.recPond)}</div><div class="s">ponderada · sem ponderar ${sensV(a.rec)}${F ? '' : ` · ${a.n} negócio${a.n === 1 ? '' : 's'}`}</div></div>`);
   cart.push(`<div class="cartao"><div class="r">${F && F.ganho ? esc(F.ganho) + ' no mês' : 'Ganhos no mês'}</div><div class="v">${g.n}</div><div class="s">${F ? sensV(g.valor) : ''}${comRec ? `${F ? ' · ' : ''}receita ${sensV(g.rec)}` : ''}</div></div>`);
-  return `<details class="painel prev-mes" ${S.prevAberta === false ? '' : 'open'} data-prevdet><summary><b>📈 Previsão de ${esc(rotMes(mes))}</b> <span class="mut peq">${F ? esc(F.rot) : 'todos os funis'} · valor × probabilidade dos negócios com fechamento previsto no mês</span></summary>
+  return `<details class="painel prev-mes" ${(S.prevAberta == null ? !!(a.valor || a.rec || g.n) : S.prevAberta) ? 'open' : ''} data-prevdet><summary><b>📈 Previsão de ${esc(rotMes(mes))}</b> <span class="mut peq">${F ? esc(F.rot) : 'todos os funis'} · valor × probabilidade dos negócios com fechamento previsto no mês</span></summary>
     <div class="chips" role="group" aria-label="Mês da previsão" style="margin-top:8px">${chip('este', 'Este mês')}${chip('prox', 'Próximo mês')}</div>
     <div class="cartoes" style="margin-top:8px">${cart.join('')}</div>
     ${falta ? `<p class="peq mut" style="margin:6px 0 0">Em aberto: ${falta}. Preencha no lead para a previsão ficar certa.</p>` : ''}</details>`;
@@ -5443,6 +5509,7 @@ function blocoPrevisao(Ls, fu) {
 function cartaoPrevisaoInicio() {
   const mes = mesDe(), L = Object.entries(S.leads).map(([id, l]) => ({ id, ...l, _f: funilDe(l) }));
   const P = FC.previsao(L.map((l) => ({ lead: l, f: l._f })), mes, tabProb(), hojeISO());
+  if (!P.abertos.n && !P.ganhos.n) return `<div class="cartao"><div class="r">📈 Previsão de ${esc(rotMes(mes).split(' ')[0])}</div><div class="s" style="margin-top:4px">Ainda sem previsão. Nos leads em negociação, preencha o valor e a data prevista de fechamento. <button class="copiar" type="button" data-aba="leads">Abrir leads</button></div></div>`;   // varredura-r2 (C17)
   return `<div class="cartao${P.vencidos ? ' alerta' : ''}"><div class="r">📈 Previsão de ${esc(rotMes(mes).split(' ')[0])}</div><div class="v">${sensV(P.abertos.recPond)}</div><div class="s">receita ponderada · ${P.abertos.n} negócio${P.abertos.n === 1 ? '' : 's'} · ganhos ${sensV(P.ganhos.rec)} · <button class="copiar" type="button" data-aba="leads">ver</button></div></div>`;
 }
 
@@ -5565,12 +5632,12 @@ render();
   if (!db) { render(); return; }
   const erro = () => { toast('A conexão com os dados caiu. Recarregue a página.'); };
   const col = (nome, alvo) => db.collection(nome).onSnapshot((snap) => {
-    const o = {}; snap.docs.forEach((d) => { if (d.exists) o[d.id] = d.data(); });
+    S.lidoEm = Date.now(); const o = {}; snap.docs.forEach((d) => { if (d.exists) o[d.id] = d.data(); });
     if (S.gestor && G_ALVOS.has(alvo)) { if (alvo === 'leads') S.demora = false; if (S.gProntos.has(alvo)) S.prontos.add(alvo); return renderLogo(); }   // carregamento F2 (22/11/2026): no gestor, a coleção conta como pronta só quando a de TODOS chega — antes os números apareciam zerados por ~3 s
     S[alvo] = o; if (alvo === 'leads') { separarArq(); S.demora = false; } S.prontos.add(alvo); renderLogo();
     if (alvo === 'perfilIA' && S.aberto && S.aberto.tipo === 'lead') atualizaPF(S.aberto.id);
     if (alvo === 'leadResp' && S.aberto && S.aberto.tipo === 'lead') atualizaLR(S.aberto.id);
-    if (alvo === 'leads' && S.aberto && S.aberto.tipo === 'lead' && S.leads[S.aberto.id]) { const hl = document.getElementById('histLista'); if (hl) hl.innerHTML = htmlHist(S.leads[S.aberto.id]); }
+    if (alvo === 'leads' && S.aberto && S.aberto.tipo === 'lead' && S.leads[S.aberto.id]) { const hl = document.getElementById('histLista'); if (hl) hl.innerHTML = htmlHist(S.leads[S.aberto.id]); const ha = document.getElementById('hAtual'); if (ha) ha.innerHTML = proxAtualHTML(S.leads[S.aberto.id]); }
   }, erro);
   col('metas', 'metas'); col('metas_equipes', 'metasEq'); col('metas_videos', 'metasVid');   // fatia 7 do CRM: metas por corretor
   col('perfil_ia', 'perfilIA');
@@ -5841,15 +5908,17 @@ window.VZ_CFG={ ids:['qAba'], idAbas:'qAba',
    etapa saem do Início e abrem numa gaveta (link no fim do Início e no Mais do celular). Só desenho: nenhum dado muda. */
 S.rdAbertos = S.rdAbertos || null;   // null = ninguém mexeu ainda: abre o primeiro grupo com itens (decisão de 22/11/2026: sem cartão de destaque)
 const RD_GRUPOS = [
-  ['atrasados', 'Retornos atrasados', 'Ação vencida ou negociação parada'],
+  ['atrasados', 'Atrasados', 'Ação vencida, tarefa atrasada ou negociação parada'],
   ['contato', 'Primeiro contato', 'Leads que ainda esperam o seu primeiro contato'],
   ['hoje', 'Para hoje', 'Ações marcadas nos leads e as suas tarefas'],
   ['semacao', 'Leads sem próxima ação', 'Defina o próximo passo para não perder o lead'],
   ['retomar', 'Para retomar', 'Leads sem registro há algum tempo'],
   ['agenc', 'Agenciamentos a atualizar', 'O prazo conta desde o último registro do imóvel'],
+  ['reativar', 'Reativação', 'Contatos antigos do grupo de WhatsApp, sem pressa'],
 ];
 const rdGrupoDe = (a) => {
   if (a.imv) return 'agenc';
+  if (a.t === 'Reativação') return 'reativar';
   if (a.t === 'Primeiro contato atrasado') return 'contato';
   if (a.t === 'Próxima ação vencida' || (/^Parado em /.test(a.t) && a.p === 'alta')) return 'atrasados';
   if (a.t === 'Ação para hoje') return 'hoje';
@@ -5876,11 +5945,12 @@ function rdPizzaAgenc() {
   return `<section class="rd-agenc" aria-label="Atualização dos agenciamentos">${h.replace(/data-fm="fx\|/g, 'data-rd-fx="').replace('Toque numa cor para ver só esses imóveis.', 'Toque numa cor para abrir esses imóveis.')}</section>`;
 }
 function rdAgendaSemana() {
-  const h = hojeISO(), fim = somaDias(h, 6), amanha = somaDias(h, 1), it = [];
+  const h = hojeISO(), fim = somaDias(h, 6), amanha = somaDias(h, 1), it = [], leadDia = new Set();
   Object.entries(S.leads || {}).forEach(([id, l]) => { if (!l || l.arquivado === true || String(l.arquivado) === 'true' || ['Fechado', 'Perdido'].includes(l.etapa)) return;
     const d = String(l.data_prox || '').slice(0, 10); if (!d || d < h || d > fim) return;
+    leadDia.add(id + '|' + d);
     it.push({ d, hr: '', t: l.prox_acao || 'Próxima ação', nome: l.nome || 'Lead', visita: /visita/i.test((l.etapa || '') + ' ' + (l.prox_acao || '')), bt: `<button class="b" type="button" data-lead="${esc(id)}">Abrir</button>` }); });
-  TF.lista().forEach((t) => { if (t.situacao === 'feita' || !t.data || t.data < h || t.data > fim) return;
+  TF.lista().forEach((t) => { if (t.situacao === 'feita' || !t.data || t.data < h || t.data > fim || leadDia.has((t.lead_doc || t.lead_id || '') + '|' + t.data)) return;
     it.push({ d: t.data, hr: t.hora || '', t: t.titulo, nome: '', tarefa: true, bt: `<button class="b" type="button" data-abre="tarefa:${esc(t.id)}">Abrir</button>` }); });
   it.sort((a, b) => (a.d + (a.hr || '99')).localeCompare(b.d + (b.hr || '99')));
   const rotDia = (d) => d === h ? 'Hoje' : d === amanha ? 'Amanhã' : (() => { const x = new Date(d + 'T12:00'); const w = x.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', ''); return w.charAt(0).toUpperCase() + w.slice(1) + ', ' + d.slice(8, 10) + '/' + d.slice(5, 7); })();
@@ -5927,10 +5997,15 @@ function vInicioRD() {
   const fAv = BA.filtra(av0, qDe(), (a) => { const l = S.leads[a.id] || {}, m = a.imv ? S.meus[a.imv] || {} : null; if (m) { const x = baImv({ ...m, descricao: '' }); return { ...x, txt: [a.t, a.o, x.txt].join(' · ') }; } return { ...baLead(l), txt: [a.t, a.o, baLead(l).txt].join(' · ') }; });
   const av = fAv.lista; qInfo(fAv, 'avisos');
   const secs = telaOrdem('inicio_secoes'), comTf = secs.includes('tarefas'), comFila = secs.includes('fazer');
-  const G = {}; av.forEach((a) => { const k = rdGrupoDe(a); (G[k] = G[k] || []).push(a); });
+  // varredura-r2 (C08): cada lead aparece uma vez, no grupo mais importante; a tarefa do mesmo lead não repete a linha dele
+  const G = {}, ORDG = RD_GRUPOS.map((x) => x[0]), melhor = new Map();
+  av.forEach((a) => { const k = rdGrupoDe(a); if (a.imv) { (G[k] = G[k] || []).push(a); return; } const m = melhor.get(a.id); if (!m || ORDG.indexOf(k) < ORDG.indexOf(m.k)) melhor.set(a.id, { k, a }); });
+  melhor.forEach(({ k, a }) => { (G[k] = G[k] || []).push(a); });
+  const jaNaFila = new Set([...(G.atrasados || []), ...(G.contato || []), ...(G.hoje || [])].map((a) => a.id));
   if (G.atrasados) G.atrasados.sort((a, b) => String((S.leads[a.id] || {}).data_prox || '').localeCompare(String((S.leads[b.id] || {}).data_prox || '')));
-  const tfs = comTf && !qDe() ? TF.lista().filter((t) => TF.atrasada(t) || TF.deHoje(t)).sort((a, b) => String(a.data + (a.hora || '99')).localeCompare(String(b.data + (b.hora || '99')))) : [];
-  const nAgora = (G.atrasados || []).length + (G.contato || []).length + (G.hoje || []).length + tfs.length;
+  const tfs = comTf && !qDe() ? TF.lista().filter((t) => (TF.atrasada(t) || TF.deHoje(t)) && !jaNaFila.has(t.lead_doc || t.lead_id)).sort((a, b) => String(a.data + (a.hora || '99')).localeCompare(String(b.data + (b.hora || '99')))) : [];
+  const tfAtr = tfs.filter((t) => t.data < hojeISO()), tfHoje = tfs.filter((t) => !(t.data < hojeISO()));
+  const nAtr = (G.atrasados || []).length + (G.contato || []).length + tfAtr.length, nDia = (G.hoje || []).length + tfHoje.length;
   // avisos fixos: pedido recusado e pedido para complementar (como antes)
   const sts = Object.entries(S.sol).map(([id, s]) => statusDe(id, s));
   const pend = sts.filter((x) => x === 'pendente').length, compl = sts.filter((x) => x === 'complemento').length;
@@ -5939,25 +6014,25 @@ function vInicioRD() {
     fixos += `<div class="rd-fixo"><div><b>Pedido recusado</b> · ${esc(s.ref || 'imóvel')}<span>${esc({ novo_imovel: 'Cadastro', fotos: 'Fotos novas', captacao: 'Captação', corretor_anunciante: 'Aviso de corretor anunciante' }[s.tipo] || 'Alteração')} recusada em ${dt(dc.em)}${dc.resposta ? ': ' + esc(dc.resposta) : ''}</span></div><button class="b" type="button" data-abre="sol:${esc(sid)}">Abrir</button></div>`; });
   if (compl && !S.ehDono) fixos += `<div class="rd-fixo"><div><b>Pedido para complementar</b><span>A diretoria devolveu ${compl} pedido${compl > 1 ? 's' : ''} pedindo dados, fotos ou documentos.</span></div><button class="b" type="button" data-aba="solicitacoes">Abrir</button></div>`;
   const grupo = (k, rot, sub) => {
-    const A = G[k] || [], T = k === 'hoje' ? tfs : [], n = A.length + T.length; if (!n) return '';
-    const lim = 8, its = T.map(rdItemTarefa).concat(A.slice(0, Math.max(0, lim - T.length)).map(rdItemAviso)).join('');
+    const A = G[k] || [], T = k === 'hoje' ? tfHoje : k === 'atrasados' ? tfAtr : [], n = A.length + T.length; if (!n) return '';
+    const lim = 8, nT = Math.min(T.length, Math.max(lim - A.length, k === 'hoje' ? lim : 3)), its = T.slice(0, nT).map(rdItemTarefa).concat(A.slice(0, Math.max(0, lim - nT)).map(rdItemAviso)).join('');
     const resto = n - Math.min(n, lim);
     const mais = k === 'agenc' ? `<p class="rd-nota">A partir de ${PZ().agenc_limite_dias} dias sem atualização, o anúncio é considerado desatualizado.</p>` : '';
-    const fim = resto > 0 ? `<p class="rd-nota">E mais ${resto}. <button class="copiar" type="button" data-aba="${k === 'agenc' ? 'oportunidades' : 'leads'}">Ver todos em ${k === 'agenc' ? 'Imóveis' : 'Leads'}</button></p>` : '';
+    const fim = resto > 0 ? `<p class="rd-nota">E mais ${resto}. <button class="copiar" type="button" data-aba="${k === 'agenc' ? 'oportunidades' : 'leads'}">Ver todos em ${k === 'agenc' ? 'Imóveis' : 'Leads'}</button>${T.length > nT ? ' · <button class="copiar" type="button" data-aba="tarefas">Ver em Tarefas</button>' : ''}</p>` : '';
     return `<details class="rd-g rd-g-${k}" data-rd-g="${k}"${(S.rdAbertos ? S.rdAbertos.has(k) : k === prim1) || qDe() ? ' open' : ''}><summary><span class="rd-g-n num">${n}</span><span class="rd-g-t"><b>${rot}</b><span>${sub}</span></span><span class="rd-g-seta" aria-hidden="true"></span></summary><div class="rd-g-c">${mais}${its}${fim}</div></details>`;
   };
-  const prim1 = (RD_GRUPOS.find(([k]) => (G[k] || []).length || (k === 'hoje' && tfs.length)) || [''])[0];
+  const prim1 = (RD_GRUPOS.find(([k]) => (G[k] || []).length || (k === 'hoje' && tfHoje.length) || (k === 'atrasados' && tfAtr.length)) || [''])[0];
   const grupos = RD_GRUPOS.map(([k, r, s]) => grupo(k, r, s)).join('');
-  const fila = comFila ? `<section class="rd-agora" aria-labelledby="rdAgoraT"><h2 id="rdAgoraT">Agora <small>${nAgora ? nAgora + (nAgora === 1 ? ' ação para hoje' : ' ações para hoje') : 'nada vencido'}</small></h2>
+  const fila = comFila ? `<section class="rd-agora" aria-labelledby="rdAgoraT"><h2 id="rdAgoraT">Agora <small>${nDia || nAtr ? [nDia ? nDia + ' para hoje' : '', nAtr ? nAtr + (nAtr === 1 ? ' atrasado' : ' atrasados') : ''].filter(Boolean).join(' · ') : 'nada vencido'}</small></h2>
       ${fixos}${grupos ? `<div class="rd-grupos">${grupos}</div>` : fAv.ativo ? '<div class="vazio">Nenhum aviso atende à busca.</div>' : ''}</section>` : (fixos ? `<section class="rd-agora">${fixos}</section>` : '');
   // números: os mesmos cartões de "Personalizar", em formato compacto
-  const abertos = L.filter(abertaL).length, venc = (G.atrasados || []).length + (G.contato || []).length, nHoje = (G.hoje || []).length;
+  const abertos = L.filter(abertaL).length, venc = nAtr;
   const M = Object.values(S.meus), ativos = M.filter((m) => m.ativo).length, nOp = leadsComOfertas().length;
   const cel = (aba, v, r, cls) => `<button type="button" class="rd-n${cls ? ' ' + cls : ''}" data-aba="${aba}"><span class="rd-n-v num">${v}</span><span class="rd-n-r">${r}</span></button>`;
   const NUM = {
     abertos: () => cel('leads', abertos, `leads em aberto, de ${L.length}`),
     atrasados: () => cel('leads', venc, venc === 1 ? 'atrasado' : 'atrasados', venc ? 'rd-ruim' : ''),
-    hoje: () => cel('tarefas', nHoje + tfs.length, 'para hoje'),
+    hoje: () => cel('tarefas', nDia, 'para hoje'),
     imoveis: () => cel('imoveis', ativos, `imóveis ativos, de ${M.length}`),
     ofertas: () => cel('oportunidades', S.opsAquecendo ? '…' : nOp, nOp === 1 ? 'lead com ofertas' : 'leads com ofertas'),
     acaptar: () => (S.acap ? `<a class="rd-n" href="${escUrl(acapUrl())}" data-acapvai><span class="rd-n-v num">${acapMinhas().length}</span><span class="rd-n-r">em captação por você</span></a>` : ''),
@@ -5977,8 +6052,8 @@ function vInicioRD() {
       <div class="rd-col1">${rdPendencias()}${fila}${metas ? `<section class="rd-metas rd-metas2">${metas}</section>` : ''}</div>
       <div class="rd-col2">${numeros}${rdPizzaAgenc()}${rdPizzaNivel()}${rdAgendaSemana()}</div>
     </div>
-    <section class="rd-prazos" style="margin-top:16px">${painelPrazos()}</section>
-    <p class="status">Dados atualizados em ${dt(S.info.atualizado_em)}.</p></section>`;   // tarefas-prazos: Prazos da Vivere no fim do Início
+    <details class="rd-prazos rd-prazos-det" style="margin-top:16px"${S.rdPrazos ? ' open' : ''}><summary><b>Prazos da Vivere</b> <span class="mut peq">as regras que geram os avisos</span></summary>${painelPrazos()}</details>
+    <p class="status">${S.lidoEm ? 'Dados lidos agora do sistema, às ' + new Date(S.lidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + '.' : 'Carregando os dados…'}</p></section>`;   // tarefas-prazos: Prazos da Vivere no fim do Início
 }
 function gavetaPrazosRD() {
   return `<div class="gaveta" role="dialog" aria-modal="true" aria-label="Prazos da Vivere">
@@ -5986,6 +6061,7 @@ function gavetaPrazosRD() {
     ${painelPrazos()}</div>`;
 }
 vInicio = vInicioRD;
+document.addEventListener('toggle', (ev) => { const t = ev.target; if (t && t.matches && t.matches('details.rd-prazos-det')) S.rdPrazos = t.open; }, true);   // varredura-r2 (T05)
 document.addEventListener('toggle', (ev) => { const t = ev.target; if (!t || !t.matches || !t.matches('details[data-rd-g]')) return; const k = t.dataset.rdG; if (!S.rdAbertos) S.rdAbertos = new Set([...document.querySelectorAll('details[data-rd-g][open]')].map((d) => d.dataset.rdG)); if (t.open) S.rdAbertos.add(k); else S.rdAbertos.delete(k); }, true);
 document.addEventListener('click', (ev) => { const t = ev.target.closest && ev.target.closest('[data-rd-prazos]'); if (!t) return; ev.preventDefault(); window.VIVERE_RD.prazos(); });
 window.PAINEL_ABA = () => S.aba; window.PAINEL_IR = (k) => { S.aba = k; try { sessionStorage.setItem('painel.aba', k); } catch (e) {} render(); window.scrollTo(0, 0); };   // tarefas-prazos
