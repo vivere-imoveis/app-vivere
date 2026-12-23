@@ -182,3 +182,43 @@ html[data-privado="1"] #app-nativo [data-sens]{filter:blur(6px);user-select:none
 #app-nativo .seg2fa .baixar-ga img{width:140px;height:140px;background:#fff;padding:6px;border-radius:8px;border:1px solid var(--linha,#ddd)}
 #app-nativo .seg2fa .baixar-ga figcaption{margin-top:4px;line-height:1.4}
 #app-nativo .seg2fa .baixar-ga a.btn{text-decoration:none;display:inline-flex;align-items:center}
+
+/* 23/12/2026 — acabamento do A CAPTAR (a mesma lista vale no app.css e, com o prefixo da janela, no app-nativo.css) */
+#app-nativo #acRaiz .msg.aviso{display:block;padding:10px 12px;border-top:0;line-height:1.45}
+#app-nativo #acRaiz .pill{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+#app-nativo #acRaiz a:not(.btn){color:var(--brass);text-underline-offset:2px}
+#app-nativo #acRaiz .msg a:not(.btn){color:inherit;font-weight:600}
+#app-nativo #acRaiz .ac-foto.sem{color:var(--ink)}
+#app-nativo #acRaiz .desc-ac summary{cursor:pointer;list-style:none}
+#app-nativo #acRaiz .desc-ac summary::-webkit-details-marker{display:none}
+#app-nativo #acRaiz .desc-ac .vm,#app-nativo #acRaiz .desc-ac .vn{color:var(--brass);font-weight:600;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+#app-nativo #acRaiz .desc-ac .vn,#app-nativo #acRaiz .desc-ac[open] .previa,#app-nativo #acRaiz .desc-ac[open] .vm{display:none}
+#app-nativo #acRaiz .desc-ac[open] .vn{display:inline-block;margin-bottom:4px}
+#app-nativo #acRaiz .ord-sel,#app-nativo #acRaiz .ord-dir{display:none}
+#app-nativo #acRaiz .cod-ac label{display:block;flex:none}
+#app-nativo #acRaiz .ordenar,#app-nativo #acRaiz .ac-pag{scroll-margin-top:72px}
+@container (min-width:601px) and (max-width:1080px){#app-nativo #acRaiz table.ac-disp tr{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (max-width:700px){
+#app-nativo #acRaiz input:not([type=checkbox]),#app-nativo #acRaiz select,#app-nativo #acRaiz textarea{font-size:16px}
+#app-nativo #acRaiz .subabas{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -12px 10px;padding:2px 12px}
+#app-nativo #acRaiz .subabas::-webkit-scrollbar{display:none}
+#app-nativo #acRaiz .subabas button{flex:none;min-height:40px;padding:8px 14px}
+#app-nativo #acRaiz .so-pc{display:none}
+#app-nativo #acRaiz .cod-ac{flex-wrap:nowrap;margin-bottom:8px}
+#app-nativo #acRaiz .ac-pag:not(.baixo){display:none}
+#app-nativo #acRaiz .cod-ac input{flex:1 1 auto;width:auto;min-width:0;min-height:40px;padding:8px 12px}
+#app-nativo #acRaiz .filtros-ac>select:last-child:nth-child(3),#app-nativo #acRaiz .ou-mais .filtros-ac>select:last-child:nth-child(odd){grid-column:1/-1}
+#app-nativo #acRaiz .ordenar{flex-wrap:nowrap}
+#app-nativo #acRaiz .ordenar>span,#app-nativo #acRaiz .ordenar>button:not(.ord-dir){display:none}
+#app-nativo #acRaiz .ord-sel{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;white-space:nowrap}
+#app-nativo #acRaiz .ord-sel select{flex:1 1 auto;min-width:0;width:auto;min-height:40px;padding:8px 10px;text-overflow:ellipsis}
+#app-nativo #acRaiz .ord-dir{display:grid;place-items:center;flex:none;width:44px;min-height:40px;border-radius:8px}
+#app-nativo #acRaiz .copiar{min-height:40px;padding:4px 12px;font-size:13px}
+#app-nativo #acRaiz .chip-ac,#app-nativo #acRaiz .ac-pag .btn,#app-nativo #acRaiz .ac-pp select,#app-nativo #acRaiz td .btn,#app-nativo #acRaiz .linha-acoes .btn,#app-nativo #acRaiz .filtros-ac .btn,#app-nativo #acRaiz .filtros-ac select,#app-nativo #acRaiz .filtros-ac input{min-height:40px}
+#app-nativo #acRaiz summary{min-height:40px;align-content:center}
+#app-nativo #acRaiz .desc-ac summary{min-height:0;padding:4px 0}
+#app-nativo #acRaiz .ajuda-busca{margin:0 0 4px}
+#app-nativo #acRaiz .filtros-ac select{padding-left:9px;padding-right:4px}
+#app-nativo #acRaiz .linha-acoes a:not(.btn),#app-nativo #acRaiz td a.s,#app-nativo #acRaiz dl.campos a{display:inline-flex;align-items:center;min-height:40px}
+#app-nativo #acRaiz .ops-b label{min-height:40px}
+}
