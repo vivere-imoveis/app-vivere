@@ -9,7 +9,7 @@
   const H = window.HUB; if (!H) return;
   const esc = H.esc;
   const ID = 'pendencias-cadastro', CP = 'pendencias_cadastro', CL = 'pendencias_levar_ib';
-  const APP = 'https://vivere-imoveis.github.io/app-vivere/painel.html?ver=';
+  const APP = (window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://vivere-imoveis.github.io/app-vivere/') + 'painel.html?ver=';
   // 16/11/2026 (P3a de vis-vivian-cadastro-imovel-ia): grupo 'divulgacao' = placa da Vivere em todo imóvel e fotos das áreas de
   // lazer em condomínio, prédio e loteamento (imoveis_divulgacao; gravam a Vivian e o app). O banco recalcula em até 1 min.
   const GRUPOS = [['endereco', 'Endereço'], ['proprietario', 'Proprietário'], ['valores', 'Valores'], ['caracteristicas', 'Características'], ['divulgacao', 'Placa e lazer']];

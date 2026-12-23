@@ -11,7 +11,7 @@
   'use strict';
   const H = window.HUB; if (!H) return;
   const ID = 'acessos-seguranca', SERV = 'Vivere Conversas', VERSAO = '2026-11-23.1';
-  const APP = 'https://vivere-imoveis.github.io/app-vivere/painel.html';
+  const APP = (window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://vivere-imoveis.github.io/app-vivere/') + 'painel.html';
   const esc = H.esc || ((v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const WEB = () => !!window.__hubWebSb;
   const E = { eu: null, uid: '', erro: '', fatores: null, montado: false, raiz: null };

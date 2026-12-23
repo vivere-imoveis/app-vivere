@@ -6,6 +6,7 @@ Telas do app da Vivere Imóveis Selecionados: login, criar e trocar senha, Acess
 - A chave do Supabase em `app.js` é a **publicável** (feita para ficar no navegador). A chave secreta fica só nas funções do Supabase.
 - Senhas: criadas por cada pessoa pelo link do e-mail; ficam cifradas no Supabase Auth. Ninguém as lê; o gestor só redefine (manda link novo) ou tira o acesso.
 - Publicado pelo GitHub Pages em https://vivere-imoveis.github.io/app-vivere/
+- Hospedagem nova (rodada 5, 23/12/2026): Cloudflare, Worker `vivere-app`, endereço https://app.viverenapraia.com.br/ (`wrangler.jsonc`, `hospedagem/worker.js`, `_headers`). O que não vai para o endereço do app está em `.assetsignore`: pasta nova que não seja tela do app entra ali. Os endereços dentro das telas são relativos, por isso o mesmo código serve nos dois lugares.
 - Biblioteca `vendor/supabase-2.45.4.js` hospedada aqui (sem CDN), copiada do pacote oficial do npm (`@supabase/supabase-js@2.45.4`, sha256 8596965f…).
 
 ## HUB na web (diretoria) — pasta `hub/`

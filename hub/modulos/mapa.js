@@ -724,7 +724,7 @@ window.MultiSel = window.MultiSel || (function () {
 
   // ------------------------------------------------------------ vista 3D (23/11/2026, tarefa vis-mapa-3d-hub-painel)
   // Maquete grátis (MapLibre + relevo da AWS + prédios do OpenFreeMap), escolhida pelo Cleiton em 22/11/2026, ao lado do 2D.
-  const MP3D_V = '97ccd7d6';
+  const MP3D_V = 'e2d6effb';
   let MP3D = null, MP3D_EST = 'fechado', MP3D_FOCO = null, MP3D_L = [];
   const mp3dLigado = () => { try { return localStorage.getItem('hubv.mapa.vista') === '3d'; } catch (_) { return false; } };
   function mp3dGuarda(V, v) {
@@ -740,7 +740,7 @@ window.MultiSel = window.MultiSel || (function () {
   function mp3dFalhou(msg) {
     MP3D_EST = 'falhou'; MP3D_FOCO = null; MP3D_ACAO = null; if (MP3D) { try { MP3D.destruir(); } catch (_) {} MP3D = null; }
     mp3dMostra(false); if (MAP) setTimeout(() => MAP.invalidateSize(), 30);
-    mp3dAviso((msg || 'Não consegui abrir o mapa 3D agora.') + ' Voltei para a vista 2D; clique em 3D para tentar de novo.', !/github\.io$/.test(location.hostname));
+    mp3dAviso((msg || 'Não consegui abrir o mapa 3D agora.') + ' Voltei para a vista 2D; clique em 3D para tentar de novo.', !window.HUB_WEB);
   }
   function mp3dVista(x) {
     if (x) { try { localStorage.setItem('hubv.mapa.vista', x); } catch (_) {} if (x === '3d' && MP3D_EST === 'falhou') MP3D_EST = 'fechado'; }

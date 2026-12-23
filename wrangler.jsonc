@@ -1,0 +1,12 @@
+// Hospedagem do app na Cloudflare (Workers com arquivos estáticos, plano gratuito). Rodada 5, 23/12/2026.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vivere-app",
+  "main": "hospedagem/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none" },
+  "routes": [{ "pattern": "app.viverenapraia.com.br", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false }
+}

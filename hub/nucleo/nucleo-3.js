@@ -1871,13 +1871,15 @@ let agendado=false;
 function pintaPaineis(){ const el=document.getElementById('paineis-menu'); if(!el) return;
   // 22/11/2026 (pedido do Cleiton): o menu lista todos os painéis do app (controle/paineis_app), sem os rótulos antigos "teste"/"piloto";
   // sem essa lista, volta à lista antiga das rotinas (controle/paineis_corretor), também sem rótulo.
-  const A=(S.controle||{}).paineis_app||{}, base=A.base||'https://vivere-imoveis.github.io/app-vivere/painel.html?ver=';
+  // 23/12/2026 (rodada 5): na web, os endereços seguem o lugar onde o app está hospedado (antigo ou novo).
+  const APPW=(window.HUB_WEB ? new URL('../', location.href.split(/[?#]/)[0]).href : 'https://vivere-imoveis.github.io/app-vivere/');
+  const A=(S.controle||{}).paineis_app||{}, base=(window.HUB_WEB?'':A.base)||APPW+'painel.html?ver=';
   const d=(S.controle||{}).paineis_corretor||{};
-  let it=Object.entries(A.itens||{}).map(([k,x])=>({nome:(x&&x.nome)||k,url:(x&&x.url)||base+encodeURIComponent(k)}));
+  let it=Object.entries(A.itens||{}).map(([k,x])=>({nome:(x&&x.nome)||k,url:(!window.HUB_WEB&&x&&x.url)||base+encodeURIComponent(k)}));
   if(!it.length) it=Object.values(d.itens||{}).filter(x=>x&&x.url).map(x=>({nome:x.nome_painel||x.nome,url:x.url}));
   it.sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
   // 22/11/2026 (pedido do Cleiton): Painel do gestor em primeiro. No HUB do claude.ai abre o PAINEL DO GESTOR (artefato); no HUB da web (app), o painel do app.
-  const gUrl=/github\.io$/.test(location.hostname)?'https://vivere-imoveis.github.io/app-vivere/painel.html':'https://claude.ai/artifact/EfWNvH7UVZkn2mUyuChf4X';
+  const gUrl=window.HUB_WEB?APPW+'painel.html':'https://claude.ai/artifact/EfWNvH7UVZkn2mUyuChf4X';
   const h=`<a href="${escUrl(gUrl)}" target="_blank" rel="noopener"><span>Painel do gestor</span><span class="s">↗</span></a>`+it.map(x=>`<a href="${escUrl(x.url)}" target="_blank" rel="noopener"><span>${esc(x.nome)}</span><span class="s">↗</span></a>`).join('')+`<p>${it.length} painéis no app da Vivere. Cada um abre como o corretor vê.</p>`;
   if(el.innerHTML!==h) el.innerHTML=h; }
 document.addEventListener('click',e=>{ const d=document.getElementById('lk-paineis'); if(d&&d.open&&!d.contains(e.target)) d.open=false; });

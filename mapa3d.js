@@ -10,12 +10,12 @@
      m.focar(id); m.redimensionar(); m.destruir();
      m.tour(id);   // Tour 3D: voa até o ponto e gira a câmera em volta (para ao tocar no mapa; sem giro com "reduzir movimento")
      m.perto(id);  // O que há por perto: liga as camadas de praias, mercados, escolas… (OpenStreetMap, sem custo) com o ponto como referência
-   A biblioteca (MapLibre 5.24.1, versão "csp", com o worker em arquivo próprio) fica hospedada só no app (GitHub Pages,
-   pasta vendor/): o HUB e o painel a carregam pelo endereço VENDOR abaixo, inclusive no claude.ai. */
+   A biblioteca (MapLibre 5.24.1, versão "csp", com o worker em arquivo próprio) fica hospedada só no app
+   (pasta vendor/): o HUB e o painel a carregam pelo endereço VENDOR abaixo, inclusive no claude.ai. */
 (function () {
   if (window.VivereMapa3D) return;
   const VERSAO = '2026-11-23.7'; // .7: pontos no mesmo lugar abrem em espiral · .6: por perto com 13 tipos em 4 grupos de um toque (vis-mapa-proximidades-imovel, fatia C)
-  const VENDOR = 'https://vivere-imoveis.github.io/app-vivere/vendor/';
+  const VENDOR = window.HUB_WEB ? '../vendor/' : window.HUB || window.__artefatoLoja ? 'https://vivere-imoveis.github.io/app-vivere/vendor/' : 'vendor/'; // 23/12/2026: na web, da própria hospedagem
   const ESTILO = { claro: 'https://tiles.openfreemap.org/styles/positron', escuro: 'https://tiles.openfreemap.org/styles/dark' };
   const RELEVO = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
   const ILHA = [[-48.62, -27.85], [-48.33, -27.37]];

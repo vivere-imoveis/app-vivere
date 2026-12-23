@@ -1,0 +1,15 @@
+# O que NÃO vai para o endereço do app (fica só no repositório)
+.git
+.github
+.assetsignore
+.gitignore
+.wrangler
+node_modules
+package.json
+package-lock.json
+wrangler.jsonc
+hospedagem
+diretoria
+propostas
+README.md
+hub/versao.json
