@@ -33,7 +33,9 @@
   var brl = function (v) { return v == null || v === '' ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 }); };
   var m2 = function (v) { return v == null || v === '' ? '—' : 'R$ ' + Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + '/m²'; };
   var num = function (v) { var t = String(v == null ? '' : v).trim().replace(/\s|R\$/g, ''); if (!t) return null; if (/,\d{1,2}$/.test(t) || /\.\d{3}/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); var n = Number(t); return isFinite(n) ? n : null; };
-  var dataBR = function (s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString('pt-BR'); };
+  var dataBR = function (s) { if (!s) return ''; var so = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s)); if (so) return so[3] + '/' + so[2] + '/' + so[1]; var d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString('pt-BR'); };
+  // 23/12/2026 (varredura-r4, P15): nome do corretor em vez do código do painel ("claudio-carlucci")
+  var quemE = function (p) { p = String(p || ''); if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p)) return p; var n = window.PAINEL_NOME ? window.PAINEL_NOME(p) : ''; return n && n !== p ? n : p.split('-').map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(' '); };
   var norm = function (s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); };
   var link = function (u) { return /^https?:\/\//i.test(String(u || '')) ? u : ''; };
   function dir() { return !!C.eu && (C.eu.papel === 'gestor' || C.eu.papel === 'diretor'); }
@@ -63,7 +65,7 @@
   function filtrados() {
     var q = norm(A.q), L = A.lista;
     if (A.st) L = L.filter(function (x) { return x.status === A.st; });
-    if (q) L = L.filter(function (x) { return norm([x.nome, x.codigo, x.imovel_ref, x.cliente_nome, x.ficha && x.ficha.bairro, x.ficha && x.ficha.tipo, x.painel].join(' ')).indexOf(q) >= 0; });
+    if (q) L = L.filter(function (x) { return norm([x.nome, x.codigo, x.imovel_ref, x.cliente_nome, x.ficha && x.ficha.bairro, x.ficha && x.ficha.tipo, x.painel, quemE(x.painel)].join(' ')).indexOf(q) >= 0; });
     var o = A.ordem, val = function (x) { return o.k === 'valor' ? (x.resultado && x.resultado.valor_final) : o.k === 'bairro' ? (x.ficha && x.ficha.bairro) : x[o.k]; };
     return L.slice().sort(function (a, b) {
       var va = val(a), vb = val(b);
@@ -87,7 +89,7 @@
       return '<tr><td class="c-nome"><b>' + esc(x.nome || x.codigo) + '</b><span class="s">' + (x.destinatario === 'comprador' ? 'Para comprador' : 'Para vendedor') + '</span></td>' +
         '<td data-r="Imóvel">' + esc([x.imovel_ref, f.tipo, f.bairro].filter(Boolean).join(' · ') || '—') + (f.area ? '<span class="s">' + esc(f.area) + ' m²</span>' : '') + '</td>' +
         '<td data-r="Cliente"><span data-sens>' + esc(x.cliente_nome || '—') + '</span></td>' +
-        (dir() ? '<td data-r="Painel">' + esc(x.painel) + '</td>' : '') +
+        (dir() ? '<td data-r="Painel">' + esc(quemE(x.painel)) + '</td>' : '') +
         '<td data-r="Situação">' + pill(x.status) + '</td>' +
         '<td data-r="Valor de mercado" class="num"><span data-sens>' + brl(r.valor_final) + '</span>' + (r.confianca === 'baixa' ? '<span class="s">baixa confiança</span>' : '') + '</td>' +
         '<td data-r="Atualizado">' + dataBR(x.atualizado_em) + '</td>' +
@@ -235,7 +237,7 @@
       '<div class="linha-acoes">' + bt.map(function (x) { return '<button class="btn ' + x[2] + '" data-acm-st="' + x[0] + '"' + (A.ocupado ? ' disabled' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>' +
       // 06/12/2026 (Cleiton): PDF do estudo (modelo aprovado em 19/11) só depois de aprovado; a diretoria que aprova vê antes
       (['aprovado', 'apresentado', 'assinado', 'vendido'].indexOf(s) >= 0 || (s === 'em_analise' && pa) ? '<div class="linha-acoes" style="margin-top:8px"><button class="btn" id="acmPdf"' + (A.ocupado ? ' disabled' : '') + '>📄 Ver PDF do estudo</button></div>' : '') +
-      (s === 'em_analise' || s === 'criado' || s === 'devolvido' ? '' : '<p class="s" style="margin:8px 0 0">' + (e.aprovado_por ? 'Aprovado por ' + esc(e.aprovado_por) + (e.aprovado_em ? ' em ' + dataBR(e.aprovado_em) : '') + '.' : '') + '</p>') + '</div>';
+      (s === 'em_analise' || s === 'criado' || s === 'devolvido' ? '' : '<p class="s" style="margin:8px 0 0">' + (e.aprovado_por ? 'Aprovado por ' + esc(quemE(e.aprovado_por)) + (e.aprovado_em ? ' em ' + dataBR(e.aprovado_em) : '') + '.' : '') + '</p>') + '</div>';
   }
 
   function blocoAjuste() {
@@ -296,13 +298,13 @@
       '<label style="display:flex;gap:6px;align-items:center"><input id="acmN-lote" type="checkbox"> É lote (terreno) para o cálculo da casa</label>' +
       '<label style="display:flex;gap:6px;align-items:center"><input id="acmN-esq" type="checkbox"> Lote de esquina</label></div>' +
       '<div class="linha-acoes" style="margin-top:10px"><button class="btn pri" id="acmNovaOk"' + (A.ocupado ? ' disabled' : '') + '>Adicionar a amostra</button></div></details>' : '';
-    var hist = (e.historico || []).slice().reverse().map(function (h) { return '<li><span class="s" style="display:inline">' + esc(h.em) + ' · ' + esc(h.por) + '</span> — ' + esc(h.o_que) + '</li>'; }).join('');
+    var hist = (e.historico || []).slice().reverse().map(function (h) { return '<li><span class="s" style="display:inline">' + esc(dataBR(h.em)) + ' · ' + esc(quemE(h.por)) + '</span> — ' + esc(h.o_que) + '</li>'; }).join('');
     main.innerHTML =
       '<div class="linha-acoes" style="margin-bottom:12px"><button class="btn" id="acmVolta">‹ Voltar aos estudos</button><button class="btn" id="acmRecarrega">Atualizar</button></div>' +
       '<div class="cartao" style="margin-bottom:14px"><div class="linha-acoes" style="justify-content:space-between;align-items:flex-start"><div><h3 style="margin:0 0 4px">' + esc(e.nome || e.codigo) + ' · Estudo de Mercado</h3>' +
       '<p class="s" style="margin:0">' + (e.destinatario === 'comprador' ? 'Para comprador' : 'Para vendedor') + ' · ' + (e.finalidade === 'locacao' ? 'Locação' : 'Venda') +
       (e.imovel_ref ? ' · imóvel ' + esc(e.imovel_ref) : ' · imóvel fora do site') + (e.cliente_nome ? ' · cliente <span data-sens>' + esc(e.cliente_nome) + '</span>' : '') +
-      (e.lead_id ? ' · ligado ao lead' : '') + (dir() ? ' · painel ' + esc(e.painel) : '') + '</p></div>' + pill(e.status) + '</div></div>' +
+      (e.lead_id ? ' · ligado ao lead' : '') + (dir() ? ' · painel de ' + esc(quemE(e.painel)) : '') + '</p></div>' + pill(e.status) + '</div></div>' +
       blocoResultado() + ficha +
       '<div class="cartao" style="margin-bottom:14px"><div class="linha-acoes" style="justify-content:space-between"><h3 style="margin:0">Amostras: ' + inc + ' no cálculo de ' + am.length + '</h3>' +
       '<div class="linha-acoes">' + (ed ? '<button class="btn" id="acmSugere"' + (A.ocupado ? ' disabled' : '') + '>Sugerir do site da Vivere</button>' : '') +
@@ -372,6 +374,8 @@
         var j = r.data || {};
         if (r.error || !j.url) { var m = j.erro; try { m = m || (await r.error.context.json()).erro; } catch (x) { /* sem corpo */ } throw new Error(m || 'não consegui gerar o PDF'); }
         var ver = j.url_ver || j.url;
+        // varredura-r4 (P19): dentro do claude.ai a página não abre janela sozinha depois da espera; o botão vira o link do PDF
+        if (window.__artefatoLoja) { if (jan) try { jan.close(); } catch (y) { /* já fechada */ } var lk = document.createElement('a'); lk.className = 'btn'; lk.href = ver; lk.target = '_blank'; lk.rel = 'noopener'; lk.textContent = '📄 Abrir o PDF pronto'; bt.replaceWith(lk); C.toast('PDF pronto. Toque em "Abrir o PDF pronto".'); return; }
         if (jan && !jan.closed) jan.location.href = ver; else location.href = ver;
         C.toast('PDF aberto. Para baixar, use o botão de download do visualizador.');
       } catch (x) { try { if (jan) jan.close(); } catch (y) { /* já fechada */ } C.toast(String(x.message || x)); }

@@ -23,7 +23,7 @@
   body:not(.ml-on) .abas.menu-cheio{display:flex!important;flex-wrap:nowrap!important;grid-template-columns:none!important}
   body:not(.ml-on) .abas .quebra-menu{display:none!important}
 }
-.abas .n{font:600 11.5px/18px var(--body)!important;min-width:19px;height:19px;padding:0 6px!important;border-radius:10px;background:var(--bad)!important;color:#fff!important;text-align:center;letter-spacing:0!important}
+.abas .n{font:600 11.5px/18px var(--body)!important;min-width:19px;height:19px;padding:0 6px!important;border-radius:10px;background:var(--bad)!important;color:var(--selo-tx,#fff)!important;text-align:center;letter-spacing:0!important}
 .abas button[data-aba="tarefas"] .n{background:var(--teal)!important}
 
 /* ---------- menu lateral (computador) ---------- */
@@ -37,7 +37,11 @@ body.ml-on #ml{min-width:208px;max-width:240px;padding:16px 12px 24px;gap:2px}
 #ml .ml-s{min-height:36px;padding:0 10px;border-radius:8px;color:var(--muted)}
 #ml .ml-s[aria-selected="true"]{border-color:transparent;background:var(--soft);color:var(--ink)}
 #ml .ml-subs{margin:2px 0 8px 22px;border-left:1px solid var(--line)}
-#ml .ml-n{min-width:19px;height:19px;line-height:19px;padding:0 6px;border-radius:10px;font:600 11.5px/19px var(--body);color:#fff}
+#ml .ml-n{min-width:19px;height:19px;line-height:19px;padding:0 6px;border-radius:10px;font:600 11.5px/19px var(--body);color:var(--selo-tx,#fff)}
+/* varredura-r4 (P11): no modo escuro o selo é claro, então o número fica escuro */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--selo-tx:#10151d}}
+:root[data-theme="dark"]{--selo-tx:#10151d}
+.rd-dono{font-weight:600;color:var(--ink)}   /* varredura-r4 (P20): o corretor de cada linha, em Todos */
 #ml .ml-sep{text-transform:none;letter-spacing:0;font-size:13px;margin:14px 6px 6px}
 #ml .ml-app .ml-tx::after{content:none}
 #ml .ml-g[data-ml-href*="acaptar"]{color:var(--brass);border:1px solid color-mix(in srgb,var(--brass) 55%,transparent);margin:4px 0}
@@ -53,7 +57,7 @@ body.ml-on #ml{min-width:208px;max-width:240px;padding:16px 12px 24px;gap:2px}
 .rd-acoes .b{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding:0 16px;border-radius:12px;text-decoration:none}
 .rd-acoes .b .ic{width:18px;height:18px}
 .rd-acoes .rd-ico{width:44px;padding:0;justify-content:center}
-.rd-grade{display:grid;gap:24px;align-items:start}
+.rd-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}   /* varredura-r4 (P16): no celular os blocos não passam da margem direita */
 @media (min-width:1100px){.rd-grade{grid-template-columns:minmax(0,1.4fr) minmax(320px,1fr)}}
 .rd-col2{display:grid;gap:24px}
 

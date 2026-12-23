@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-12-23.1'; // .12-21.2: Bairro no site (ocultar o bairro a pedido do agenciador; o site mostra só a região) // .12-21.1: Aprovar e publicar cadastro de imóvel novo sem a Vivian (completar bairro/condomínio/unidade, aprovar, fotos com capa e marca, publicar; função site_gestao_publicar) // .12-08.1: Portais · Canal Pro (lista com nota, situação, no ar desde, visitas por dia e contatos; tirar, trocar e pôr com motivo; destaque com trava de 15/2; CEP obrigatório e só a rua; candidatos do site; tudo pela diretoria, sem o OK do Cleiton) // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-12-23.2'; // .2: as fotos da pasta do Drive do cadastro entram sozinhas em Aprovar e publicar // // .12-21.2: Bairro no site (ocultar o bairro a pedido do agenciador; o site mostra só a região) // .12-21.1: Aprovar e publicar cadastro de imóvel novo sem a Vivian (completar bairro/condomínio/unidade, aprovar, fotos com capa e marca, publicar; função site_gestao_publicar) // .12-08.1: Portais · Canal Pro (lista com nota, situação, no ar desde, visitas por dia e contatos; tirar, trocar e pôr com motivo; destaque com trava de 15/2; CEP obrigatório e só a rua; candidatos do site; tudo pela diretoria, sem o OK do Cleiton) // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -1162,7 +1162,7 @@
       var fs = d.fotos || [];
       if (!PB.sel) { PB.sel = {}; fs.slice(0, 40).forEach(function (f) { PB.sel[f.k] = true; }); PB.capa = fs.length ? fs[0].k : ''; }
     } catch (e) { if (PB === eu) PB.erro = 'Não foi possível abrir o cadastro: ' + (e && e.message || e); }
-    if (PB === eu) { desenhar(main); miniaturasPB(main); }
+    if (PB === eu) { desenhar(main); miniaturasPB(main); if (PB.d && PB.d.anuncio && !(PB.d.anuncio.fotos_site > 0) && PB.d.fotos_drive && !PB.drvVez) puxarDrive(main); }
   }
   async function miniaturasPB(main) {
     var eu = PB; if (!PB || !PB.d) return;
@@ -1192,9 +1192,41 @@
         c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); x.url = c.toDataURL('image/jpeg', 0.7); if (b.close) b.close(); } catch (er) { x.url = 'data:,'; } }
     if (PB === pb && !pb.ocupado) desenhar(main);
   }
+  // fotos da pasta do Drive do cadastro (23/12/2026, rodada 4): entram sozinhas quando o passo 3 abre; o servidor confere quem pede
+  async function chamarDrive(corpo) {
+    var r = await C.sb.functions.invoke('whatsapp-agente?acao=fotos_drive', { body: Object.assign({ painel: PB.painel, sol: PB.sol }, corpo || {}) }), d = r.data;
+    if (r.error) { try { d = await r.error.context.json(); } catch (e) { d = null; }
+      throw new Error({ so_aprovadores: MSGPB.so_aprovadores, drive_nao_respondeu: 'o Drive não respondeu', foto_nao_abriu: 'o Drive não entregou a foto' }[d && d.motivo] || 'sem resposta do servidor'); }
+    return d;
+  }
+  async function puxarDrive(main) {
+    var eu = PB; if (!eu || eu.puxa) return;
+    var diz = function (t) { eu.puxa = t; var e = PB === eu && main.querySelector('[data-pb-drv]'); if (e) e.textContent = t; };
+    eu.drvVez = true; eu.drvErro = ''; eu.puxa = 'Procurando as fotos na pasta do Drive…'; if (!eu.ocupado) desenhar(main);
+    try {
+      var tem = (eu.d.fotos || []).length > 0, ja = {}; eu.extra.forEach(function (x) { if (x.drv) ja[x.drv] = 1; });
+      var l = ((await chamarDrive()).fotos || []).filter(function (f) { return !ja[f.id] && !(tem && f.copia); }).slice(0, Math.max(0, 40 - fotosPB().length));
+      if (PB !== eu) return;
+      var novas = [], falhas = 0, feitas = 0, i = 0;
+      var um = async function () { while (i < l.length && PB === eu) { var n = i++, f = l[n];
+        try { var b = await chamarDrive({ op: 'foto', id: f.id }); if (PB !== eu) return;
+          if (!b || !b.size) throw new Error('vazia');
+          novas[n] = { k: 'x' + hex32().slice(0, 8), grupo: f.grupo === 'lazer' ? 'lazer' : 'imovel', origem: 'drive', drv: f.id, arquivo: new File([b], f.nome || 'foto.jpg', { type: 'image/jpeg' }), url: '' }; }
+        catch (e) { falhas++; }
+        diz('Trazendo as fotos do Drive: ' + (++feitas) + ' de ' + l.length + '…'); } };
+      if (l.length) diz('Trazendo as fotos do Drive: 0 de ' + l.length + '…');
+      await Promise.all([um(), um(), um()]); if (PB !== eu) return;
+      novas.filter(Boolean).forEach(function (x) { eu.extra.push(x); eu.sel[x.k] = true; if (!eu.capa) eu.capa = x.k; });
+      if (falhas) eu.drvErro = falhas + (falhas === 1 ? ' foto não veio' : ' fotos não vieram') + ' do Drive. Toque em Puxar as fotos do Drive para tentar de novo.';
+      else if (!l.length && !fotosPB().length) eu.drvErro = 'Não achei foto na pasta do Drive deste cadastro.';
+    } catch (e) { eu.drvErro = 'As fotos do Drive não vieram: ' + (e && e.message || e) + '. Tente de novo ou abra a pasta e traga por aqui.'; }
+    eu.puxa = ''; if (PB !== eu) return;
+    if (!eu.ocupado) desenhar(main); miniExtra(main);
+  }
   function trazerPB(dis) {
     var u = PB.drive || '', n = PB.d.fotos_drive || 0;
-    return '<div class="gs-envio">' + (u ? '<a class="btn" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">Abrir a pasta no Drive' + (n ? ' · ' + n + ' foto' + (n === 1 ? '' : 's') : '') + '</a>' : '') +
+    return (PB.puxa ? '<p class="s" data-pb-drv role="status">' + esc(PB.puxa) + '</p>' : '') + (PB.drvErro ? '<p class="gs-falta">' + esc(PB.drvErro) + '</p>' : '') +
+      '<div class="gs-envio">' + (u || n ? '<button class="btn" data-pb-puxar' + (PB.puxa ? ' disabled' : dis) + '>Puxar as fotos do Drive</button>' : '') + (u ? '<a class="btn" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">Abrir a pasta no Drive' + (n ? ' · ' + n + ' foto' + (n === 1 ? '' : 's') : '') + '</a>' : '') +
       '<label class="gs-arq">Trazer fotos do Drive ou do aparelho<input type="file" accept="image/*" multiple data-pb-trazer' + dis + '></label>' +
       '<span class="s" style="flex:1 1 220px">No celular, o Drive aparece ao escolher os arquivos. Elas entram na lista para você marcar e pôr a capa.</span></div>';
   }
@@ -1239,7 +1271,7 @@
     var c3;
     if (!a) c3 = '<p class="s">Libera depois de aprovar. O cadastro tem ' + fs.length + ' foto' + (fs.length === 1 ? '' : 's') + (d.fotos_drive ? ' (+' + d.fotos_drive + ' na pasta do Drive)' : '') + '.</p>';
     else if (a.fotos_site > 0) c3 = '<p class="s">' + a.fotos_site + ' foto' + (a.fotos_site === 1 ? '' : 's') + ' no anúncio ' + esc(a.ref) + '.' + (publicado ? ' Para trocar a capa, tirar ou pôr fotos, use <b>Ajustar fotos e capa</b> no passo 4.' : ' Depois de publicar, dá para trocar a capa e a ordem em <b>Ajustar fotos e capa</b>.') + '</p>';
-    else if (!fs.length) c3 = '<p class="gs-falta">' + (d.fotos_drive ? 'As ' + d.fotos_drive + ' fotos deste cadastro estão na pasta do Drive. Abra a pasta, baixe e traga por aqui.' : 'O cadastro não tem fotos JPG ou PNG. Traga por aqui ou peça ao corretor.') + '</p>' + trazerPB(dis);
+    else if (!fs.length) c3 = '<p class="gs-falta">' + (d.fotos_drive ? 'As ' + d.fotos_drive + ' fotos deste cadastro estão na pasta do Drive e entram aqui sozinhas.' : 'O cadastro não tem fotos JPG ou PNG. Traga por aqui ou peça ao corretor.') + '</p>' + trazerPB(dis);
     else c3 = '<p class="s">Marque as fotos que vão ao site (até 40) e escolha a <b>capa</b> (a foto mais impactante; evite corredor). A marca VIVERE é aplicada sozinha.</p>' +
       '<div class="gs-fotos" style="margin-top:8px">' + fs.map(function (f, i) {
         var u = f.url || PB.mini[f.caminho], on = !!PB.sel[f.k], capa = PB.capa === f.k;
@@ -1248,7 +1280,7 @@
           '<div class="gs-pb-esc"><label class="gs-chk"><input type="checkbox" data-pb-sel="' + esc(f.k) + '"' + (on ? ' checked' : '') + dis + '> No site</label>' +
           '<label class="gs-chk"><input type="radio" name="pbcapa" data-pb-capa="' + esc(f.k) + '"' + (capa ? ' checked' : '') + (on ? '' : ' disabled') + dis + '> Capa</label></div></figure>'; }).join('') + '</div>' +
       '<div class="gs-envio"><label class="gs-chk"><input type="checkbox" data-pb-ajuste' + (PB.ajuste ? ' checked' : '') + dis + '> Ajuste automático de luz e cor (para fotos de celular sem edição)</label>' +
-      '<button class="btn pri" data-pb-fotos' + (nSel && nSel <= 40 && !PB.ocupado ? '' : ' disabled') + '>Subir ' + nSel + ' foto' + (nSel === 1 ? '' : 's') + ' ao site</button></div>' +
+      '<button class="btn pri" data-pb-fotos' + (nSel && nSel <= 40 && !PB.ocupado && !PB.puxa ? '' : ' disabled') + '>Subir ' + nSel + ' foto' + (nSel === 1 ? '' : 's') + ' ao site</button></div>' +
       trazerPB(dis) + (nSel > 40 ? '<p class="gs-falta">Marque no máximo 40.</p>' : '');
     h += passoPB(3, 'Fotos do anúncio', !!a && a.fotos_site > 0, c3);
 
@@ -1280,6 +1312,7 @@
       });
       desenhar(main); miniExtra(main);
     };
+    var px = q('[data-pb-puxar]'); if (px) px.onclick = function () { puxarDrive(main); };
     var aj = q('[data-pb-ajuste]'); if (aj) aj.onchange = function () { PB.ajuste = aj.checked; };
     var ok = q('[data-pb-okcor]'); if (ok) ok.onchange = function () { PB.okCor = ok.checked; desenhar(main); };
     var ajs = q('[data-pb-ajustar]'); if (ajs) ajs.onclick = function () { var id = ajs.dataset.pbAjustar; PB = null; P.aberto = false; abrirImovel(main, id); };
@@ -1355,7 +1388,7 @@
       'No cartão do cadastro enviado (ex.: NV-066), toque em <b>Aprovar e publicar</b> (ou <b>Publicar no site</b>, se já foi aprovado).',
       '<b>1. Completar o essencial:</b> se faltar o bairro, escreva e toque em <b>Salvar no cadastro</b>. Dá para pôr também o condomínio e a unidade (a unidade fica interna).',
       '<b>2. Aprovar o cadastro:</b> toque em <b>Aprovar o cadastro</b>. Nasce o anúncio com o próximo código (ex.: AP442), ainda fora do site. O que falta vai ao corretor com prazo de 48 h.',
-      '<b>3. Fotos do anúncio:</b> desmarque as fotos que não devem ir, marque a <b>Capa</b> (a mais impactante) e toque em <b>Subir as fotos ao site</b>. Espere a mensagem de pronto (cerca de 10 segundos por foto).',
+      '<b>3. Fotos do anúncio:</b> as fotos que estão na pasta do Drive do cadastro entram sozinhas; espere terminar. Desmarque as fotos que não devem ir, marque a <b>Capa</b> (a mais impactante) e toque em <b>Subir as fotos ao site</b>. Espere a mensagem de pronto (cerca de 10 segundos por foto).',
       '<b>4. Publicar no site:</b> se o imóvel é de outro corretor, marque que ele conferiu e deu o OK; toque em <b>Publicar no site</b>. O site mostra em 5 a 10 minutos.'],
       'Não precisa da Vivian nem do Claude. Documentos não seguram o anúncio. Depois de publicado, troque capa e ordem em <b>Ajustar fotos e capa</b>.'],
     ['cobrar', 'Cobrar o corretor de um cadastro', [

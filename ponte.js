@@ -40,7 +40,7 @@
     if (!c || /fetch|network|Failed|timeout/i.test(m)) return erro('Sem conexão agora.', 'unavailable');
     return erro(m || 'erro desconhecido');
   }
-  function paraOInicio() { location.replace('index.html'); return nunca(); }
+  function paraOInicio() { if (window.__artefatoErro) return fatal(window.__artefatoErro()); location.replace('index.html'); return nunca(); }
   function aparelhoValido() {   /* 23/11/2026: mesma regra do seguranca.js › aparelho (15 dias marcado; senão, só com o navegador aberto) */
     var l = null; try { l = JSON.parse(localStorage.getItem('vivere-lembrar') || 'null'); } catch (e) { }
     if (l === null) { try { localStorage.setItem('vivere-lembrar', JSON.stringify({ ate: Date.now() + 15 * 864e5, migrado: true })); } catch (e) { } return true; }
@@ -77,7 +77,7 @@
       if (!of || of.error || of.data !== true) return paraOInicio();
     }
     var diretoria = ctx.eu.papel === 'gestor' || ctx.eu.papel === 'diretor';
-    var ver = (new URLSearchParams(location.search).get('ver') || '').trim().toLowerCase();
+    var ver = ((window.__verArtefato ? window.__verArtefato() : new URLSearchParams(location.search).get('ver')) || '').trim().toLowerCase();
     if (ver && diretoria && /^[a-z0-9][a-z0-9-]{0,39}$/.test(ver) && ver !== ctx.eu.painel) { ctx.painel = ver; ctx.ver = true; }
     else ctx.painel = ctx.eu.painel;
     if (!ctx.painel) return fatal('O seu painel ainda não foi criado. Fale com a diretoria.');
@@ -92,13 +92,15 @@
     if (evento === 'SIGNED_OUT') { limparCache(); location.replace('index.html'); }
   });
 
+  // "fe-crissie-thaymison" → "Fe Crissie Thaymison" até o nome de verdade chegar (o painel.js troca)
+  function nomeDoCodigo(p) { return String(p || '').split('-').filter(Boolean).map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }).join(' '); }
   function faixaVer() {
     if (!ctx.ver) return;
     var topo = document.querySelector('header.topo');
     if (!topo || document.getElementById('faixaVer')) return;
     var d = document.createElement('div');
     d.id = 'faixaVer'; d.className = 'faixa-ver';
-    d.innerHTML = 'Você está vendo o painel <b>' + esc(ctx.painel) + '</b> como diretoria: os leads são só leitura. <a href="painel.html">Abrir o meu painel</a>';
+    d.innerHTML = 'Você está vendo o painel de <b>' + esc(nomeDoCodigo(ctx.painel)) + '</b> como diretoria: os leads são só para ver. <a href="painel.html">Abrir o meu painel</a>';
     topo.insertAdjacentElement('afterend', d);
   }
 
@@ -760,7 +762,8 @@
     assets: { upload: function (blob, op) { return enviarArquivo(blob, op); } }, // F1a (17/11/2026)
     sample: null // IA do painel: desligada no app por enquanto
   };
-  window.claude = {
+  // no PAINEL DO GESTOR do claude.ai o window.claude é o de lá; a ponte fica com nome próprio (varredura-r4: os mesmos arquivos nos dois lugares)
+  window[window.__artefatoLoja ? '__vivereClaude' : 'claude'] = {
     use: async function (nome) { await entrou; return Object.prototype.hasOwnProperty.call(partes, nome) ? partes[nome] : null; }
   };
   // 11/11/2026: nº de imóveis livres do A CAPTAR lido na hora do Supabase (o mesmo cálculo da tela A CAPTAR do app),
@@ -779,9 +782,11 @@
   // 15/11/2026 (vis-enderecos-completos-agenciadores, F2): pendências do painel (imóveis e leads) e correção de cadastro.
   // O banco só devolve a lista do que falta (nenhum valor do imóvel ou do proprietário); a correção vale na hora no CRM,
   // no HUB, no site e na ficha do Drive (camada imoveis_correcoes no Supabase).
-  async function pendencias() {
+  async function pendencias(painel) {
     await entrou;
-    var r = await sb.rpc('pend_meu_painel', { p_painel: ctx.ver ? ctx.painel : null });
+    // varredura-r4 (P06): a diretoria pede as do corretor escolhido em "Ver como" (o banco só atende quem é da diretoria)
+    var outro = ctx.gestor && painel && painel !== ctx.painel ? painel : null;
+    var r = await sb.rpc('pend_meu_painel', { p_painel: ctx.ver ? ctx.painel : outro });
     if (r.error) throw r.error;
     return r.data;
   }

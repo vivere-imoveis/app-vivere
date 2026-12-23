@@ -346,7 +346,7 @@ html.com-janela,html.com-janela body{overflow:hidden}
 /* 22/11/2026 (pedido do Cleiton: "tudo dentro de um único aplicativo"): telas do app e atalhos do painel como ABA normal na
    área de conteúdo (painel-app.js › ABA_APP) — sem janela por cima, sem "Fechar"; o item fica marcado no menu */
 html.com-aba-app #conteudo,html.com-aba-app #barraQ{display:none!important}
-#aba-app{display:block;min-width:0}
+#aba-app{display:block;min-width:0;padding-top:16px}
 #aba-app[hidden]{display:none}
 #aba-app .aba-app-t{font:500 20px/1.25 var(--display);margin:4px 0 12px;letter-spacing:.02em;color:var(--ink)}
 #aba-app #app-nativo{max-width:none;margin:0;padding:0 0 40px}
