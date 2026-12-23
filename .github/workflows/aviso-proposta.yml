@@ -6,6 +6,8 @@
 # Prova de origem: token OIDC do GitHub (público vivere-github-aviso), conferido pela função github-aviso. Sem segredo.
 name: Aviso de proposta
 on:
+  push:
+    branches: [claude/teste-aviso-proposta-1223]
   pull_request:
     types: [opened, reopened, ready_for_review, closed]
   issues:
@@ -22,11 +24,11 @@ jobs:
       - name: Avisar o Cleiton pela Vivian
         env:
           TIPO: ${{ github.event_name == 'issues' && 'issue' || 'pr' }}
-          NUMERO: ${{ github.event.pull_request.number || github.event.issue.number }}
-          ACAO: ${{ github.event.action == 'closed' && 'merged' || github.event.action }}
+          NUMERO: 61
+          ACAO: opened
           MESCLOU: ${{ github.event.pull_request.merged_by.login || '' }}
-          TITULO: ${{ github.event.pull_request.title || github.event.issue.title }}
-          AUTOR: ${{ github.event.pull_request.user.login || github.event.issue.user.login }}
+          TITULO: teste do aviso
+          AUTOR: cleitonpazds
         run: |
           if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
             echo "::warning::Proposta vinda de cópia do repositório (fork): sem o token do GitHub, a Vivian não avisa."
