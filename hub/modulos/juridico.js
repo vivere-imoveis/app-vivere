@@ -63,7 +63,7 @@
   function secResumo() {
     const C = contratosEst().filter((x) => x.etapa !== 'arquivado'); const A = atrasos(); const totA = A.reduce((t, b) => t + (Number(b.valor) || 0), 0);
     const P = processos().filter((p) => !p.arquivado); const inpi = afim('inpi'); const mu = afim('multas');
-    const prox = mu && (mu.proximos || [])[0];
+    const prox = mu && (mu.proximos || []).filter((x) => String(x.data || '').slice(0, 10) >= H.hojeISO())[0];
     const porEt = ETAPAS.filter(([k]) => C.some((x) => x.etapa === k)).map(([k, t]) => `${t.split(' ')[0].toLowerCase()} ${C.filter((x) => x.etapa === k).length}`).join(' · ');
     return `<div class="jur-kpis">
       ${kp('Contratos na esteira', C.length, porEt || 'nenhum em andamento', '', 'contratos')}
@@ -146,7 +146,7 @@
     const cM = m ? `<div class="card"><h2 style="margin:0">Multas do Deivis</h2><dl>
         <dt>Casos</dt><dd>${esc(m.casos)} (${esc(m.no_prontuario)} no prontuário dele)</dd><dt>Em julgamento</dt><dd>${esc(m.em_julgamento)}</dd>
         <dt>Aguardando penalidade</dt><dd>${esc(m.aguardando_penalidade)}</dd><dt>Pós-venda</dt><dd>${esc(m.pos_venda)}</dd>
-        <dt>Próximos prazos</dt><dd>${(m.proximos || []).length ? m.proximos.slice(0, 4).map((x) => `${dt(x.data)} · ${esc(x.ait)} (${esc(x.etapa)})`).join('<br>') : 'nenhum a vencer'}</dd>
+        <dt>Próximos prazos</dt><dd>${(m.proximos || []).filter((x) => String(x.data || '').slice(0, 10) >= H.hojeISO()).length ? m.proximos.filter((x) => String(x.data || '').slice(0, 10) >= H.hojeISO()).slice(0, 4).map((x) => `${dt(x.data)} · ${esc(x.ait)} (${esc(x.etapa)})`).join('<br>') : 'nenhum a vencer'}</dd>
         <dt>Monitor dos órgãos</dt><dd>${m.monitor_ultima ? new Date(m.monitor_ultima).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}${m.login_govbr === 'login_necessario' ? ' · <b style="color:var(--bad)">gov.br pede login</b>' : ''}</dd></dl>
         <div style="margin-top:8px"><a class="btn" href="${escUrl(m.link)}" target="_blank" rel="noopener">Abrir Multas e infrações (HUB de petições)</a></div>
         <p class="nota" style="margin:8px 0 0">Resumo lido do módulo Multas e infrações do HUB PETIÇÕES/PROCESSOS (só leitura). Defesas, prazos e agenda ficam lá.</p></div>` : `<div class="card"><h2 style="margin:0">Multas do Deivis</h2>${H.vazio('Aguardando a primeira leitura.')}</div>`;

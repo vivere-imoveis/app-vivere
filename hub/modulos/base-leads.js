@@ -25,7 +25,7 @@
   const telFmt = (t) => { const s = String(t || ''); if (s.startsWith('+')) return s; const d = s.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
     return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : s; };
   const waNum = (t) => { const s = String(t || ''), d = s.replace(/\D/g, ''); if (!d) return ''; return s.startsWith('+') ? d : (d.length <= 11 ? '55' + d : d); };
-  const nomeCor = (l) => l.corretor_nome || l.painel || '—';
+  const nomeCor = (l) => l.corretor_nome || H.nomePainel(l.painel);
 
   function kpis(L) {
     const c = (k) => L.filter((x) => x.situacao === k).length;
@@ -65,7 +65,7 @@
       <td><b>${esc(x.nome || '(sem nome)')}</b><span class="s" data-sens>${wa ? `<a href="https://wa.me/${wa}" target="_blank" rel="noopener">${esc(tel)}</a>` : esc(tel || '—')}${x.nao_contatar ? ' · <span class="pill bad">não contatar</span>' : ''}</span></td>
       <td>${esc(INT[x.interesse] || x.interesse || 'A definir')}<span class="s"><span class="pill ${s[1]}">${esc(s[0])}</span></span></td>
       <td class="ta-larga">${pillsLeads(x)}</td>
-      <td>${ult ? `${dataBR(ult.em)}<span class="s">${esc(EV[ult.tipo] || ult.tipo)}${ult.painel ? ' · ' + esc(ult.painel) : ''}</span>` : '—'}</td>
+      <td>${ult ? `${dataBR(ult.em)}<span class="s">${esc(EV[ult.tipo] || ult.tipo)}${ult.painel ? ' · ' + esc(H.nomePainel(ult.painel)) : ''}</span>` : '—'}</td>
       <td>${x.revisitar_em ? `<span class="${x.revisitar_em <= hoje() ? 'pill warn' : ''}">${dataBR(x.revisitar_em)}</span>` : '—'}</td>
       <td class="ta-acoes"><div class="filtros" style="margin:0"><button class="btn" data-bl-abre="${esc(x._id)}" aria-expanded="${aberto}">${aberto ? 'Fechar' : 'Abrir'}</button></div></td></tr>
       ${aberto ? `<tr class="bl-det"><td colspan="6">${detalhe(x)}</td></tr>` : ''}`;
@@ -103,7 +103,7 @@
   function tabela(L0) {
     const cont = {}; L0.forEach((x) => { cont[x.situacao] = (cont[x.situacao] || 0) + 1; });
     const ints = Object.keys(INT).filter((k) => L0.some((x) => (x.interesse || 'a_definir') === k));
-    const pains = [...new Set(L0.flatMap((x) => det(x).map((l) => l.painel + '|' + nomeCor(l))))].sort((a, b) => a.split('|')[1].localeCompare(b.split('|')[1], 'pt-BR'));
+    const pains = [...new Set(L0.flatMap((x) => det(x).map((l) => l.painel + '|' + H.nomePainel(l.painel))))].sort((a, b) => a.split('|')[1].localeCompare(b.split('|')[1], 'pt-BR'));
     const L = filtrar(L0);
     const PP = st.pp, nPg = Math.max(1, Math.ceil(L.length / PP)); if (st.pg >= nPg) st.pg = nPg - 1;
     const pg = L.slice(st.pg * PP, (st.pg + 1) * PP);

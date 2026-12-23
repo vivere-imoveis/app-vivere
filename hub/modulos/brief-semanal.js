@@ -14,9 +14,9 @@
   const H = window.HUB; if (!H) return;
   const esc = H.esc, brl = H.brl, dt = H.dt;
   const ID = 'brief-semanal', CF = 'brief_semanal_fotos';
-  const COLS = ['repasses', 'financeiro_lancamentos', 'contratos_locacao', 'cobrancas', 'imoveis', 'vendas', 'leads_contatos', 'portais_leads', 'captacao-leads_leads', 'pendencias', CF];
+  const COLS = ['repasses', 'financeiro_lancamentos', 'contratos_locacao', 'cobrancas', 'imoveis', 'vendas', 'crm_leads', 'portais_leads', 'captacao-leads_leads', 'pendencias', CF];
   const NOME = { repasses: 'Repasses do Alude', financeiro_lancamentos: 'Financeiro', contratos_locacao: 'Carteira', cobrancas: 'Cobranças',
-    imoveis: 'Imóveis do site', vendas: 'Vendas', leads_contatos: 'Leads das campanhas', portais_leads: 'Leads dos portais', 'captacao-leads_leads': 'Captação automática' };
+    imoveis: 'Imóveis do site', vendas: 'Vendas', crm_leads: 'Leads dos painéis', portais_leads: 'Leads dos portais', 'captacao-leads_leads': 'Captação automática' };
   const E = { parcial: false, copiado: '' };
 
   // data do dia em Brasília: carimbo com hora e fuso (…Z, -03:00) vira o dia local; data pura fica como está; fora de ISO = descartada
@@ -60,10 +60,10 @@
     const vendas = { n: por((j) => V.filter((v) => dentro(v.data, j)).length), vgv: por((j) => V.filter((v) => dentro(v.data, j)).reduce((t, v) => t + num(v.valor_transacao), 0)),
       com: por((j) => V.filter((v) => dentro(v.data, j)).reduce((t, v) => t + num(v.comissao_imob), 0)) };
     const capt = por((j) => L('imoveis').filter((x) => dentro(x.cadastrado_em, j)).length);
-    const lc = por((j) => L('leads_contatos').filter((x) => dentro(x.data, j)).length);
+    const lc = por((j) => L('crm_leads').filter((x) => x.canal !== 'acaptar' && dentro(x.entrada, j)).length);
     const lp = por((j) => L('portais_leads').filter((x) => !x.interno && dentro(x.data, j)).length);
     const la = por((j) => L('captacao-leads_leads').filter((x) => dentro(x.coletado_em, j)).length);
-    const R = { J, p, caixa, carteira: { ativos, meta: num(p.meta_locacao), prazo: pz, falta, sem, ritmo: falta / sem }, atraso: { hoje, antes: fotos[0] || null }, alertas, vendas, capt, leads: { lc, lp, la } };
+    const R = { J, p, caixa, carteira: { ativos, meta: num(p.meta_locacao), prazo: pz, falta, sem, ritmo: falta / sem }, atraso: { hoje, antes: fotos[0] || null }, alertas, vendas, capt, leads: { lc, lp, la, portais: L('portais_leads').some((x) => iso(x.data) && iso(x.data) >= J.b[0]) } };
     R.acao = acao(R); return R;
   }
 
@@ -141,8 +141,8 @@
       + (!tem('fichas_locacao_contratos') ? lin('Alertas da carteira', '', '<span class="s">fonte não carregou</span>') : al ? lin('Alertas da carteira', `${al.length}`, al.slice(0, 3).map((a) => `<span class="s">${esc(a.cod)}: ${esc(a.txt)}</span>`).join('')) : ''));
     const b3 = card('Captações e vendas', ok('imoveis', lin('Imóveis cadastrados no site', n0(R.capt.a), dif(R.capt.a, R.capt.b, n0)))
       + ok('vendas', lin('Negócios com comissão', n0(V.n.a), dif(V.n.a, V.n.b, n0)) + lin('VGV', brl(V.vgv.a), dif(V.vgv.a, V.vgv.b, brl)) + lin('Comissão da imobiliária', brl(V.com.a), dif(V.com.a, V.com.b, brl))));
-    const b4 = card('Leads', ok('leads_contatos', lin('Leads das campanhas', n0(Le.lc.a), dif(Le.lc.a, Le.lc.b, n0)))
-      + (tem('portais_leads') ? lin('Leads dos portais', n0(Le.lp.a), dif(Le.lp.a, Le.lp.b, n0)) : '')
+    const b4 = card('Leads', ok('crm_leads', lin('Leads nos painéis dos corretores', n0(Le.lc.a), dif(Le.lc.a, Le.lc.b, n0)))
+      + (tem('portais_leads') && Le.portais ? lin('Leads dos portais', n0(Le.lp.a), dif(Le.lp.a, Le.lp.b, n0)) : '')
       + (tem('captacao-leads_leads') ? lin('Captação automática (proprietários)', n0(Le.la.a), dif(Le.la.a, Le.la.b, n0)) : ''));
     const X = R.acao, xs = X.sem.length ? `<span class="s" style="display:block;color:var(--warn)">Não carregou: ${esc(X.sem.join(', '))} — a regra pulou essa etapa.</span>` : '';
     const b0 = `<div class="card" style="min-width:0;margin-top:10px;border-left:4px solid var(--accent, var(--ok))"><h2>🎯 Ação da semana</h2><p style="margin:4px 0 6px;font-size:1.05em;white-space:normal;overflow-wrap:anywhere"><b>${esc(X.acao)}</b></p><p class="nota" style="margin:0;white-space:normal;overflow-wrap:anywhere">${esc(X.motivo)}</p>${xs}</div>`;
@@ -165,8 +165,8 @@
       '*Carteira*', sd('contratos_locacao', `• Sob gestão: ${k.ativos}/${k.meta} — faltam ${k.falta} até ${dt(k.prazo)} (${k.ritmo.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} por semana)`),
       sd('cobrancas', `• Boletos em atraso: ${A.hoje.n} (${r(A.hoje.valor)})${A.antes ? d(A.hoje.n, num(A.antes.boletos_atrasados), n) : ''}`), '',
       '*Captações e vendas*', sd('imoveis', `• Imóveis cadastrados: ${n(R.capt.a)}${d(R.capt.a, R.capt.b, n)}`), sd('vendas', `• Negócios: ${n(V.n.a)}${d(V.n.a, V.n.b, n)} · VGV ${r(V.vgv.a)}${d(V.vgv.a, V.vgv.b, r)} · comissão ${r(V.com.a)}`), '',
-      '*Leads*', sd('leads_contatos', `• Campanhas: ${n(Le.lc.a)}${d(Le.lc.a, Le.lc.b, n)}`)];
-    if (tem('portais_leads')) T.push(`• Portais: ${n(Le.lp.a)}${d(Le.lp.a, Le.lp.b, n)}`);
+      '*Leads*', sd('crm_leads', `• Painéis dos corretores: ${n(Le.lc.a)}${d(Le.lc.a, Le.lc.b, n)}`)];
+    if (tem('portais_leads') && Le.portais) T.push(`• Portais: ${n(Le.lp.a)}${d(Le.lp.a, Le.lp.b, n)}`);
     const F = faltando(); if (F.length) T.push('', `_Fontes: ${F.join(' · ')}_`);
     return T.join('\n');
   }

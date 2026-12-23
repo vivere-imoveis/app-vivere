@@ -1,6 +1,6 @@
 
 (function(){
-const COLS=['imoveis','contratos_locacao','cobrancas','repasses','receita_mensal','vendas','recebimentos_cleiton','documentos','tarefas','corretores','pendencias','controle','drive_mapa','leads','leads_contatos','crm_leads','crm','construcoes','mapa_detalhes','pessoas_dados','fichas-locacao_dados','oportunidades','drive_pastas','crm_etapas','corretores_exibicao'];
+const COLS=['imoveis','contratos_locacao','cobrancas','repasses','receita_mensal','vendas','recebimentos_cleiton','documentos','tarefas','corretores','pendencias','controle','drive_mapa','leads','leads_contatos','crm_leads','crm','construcoes','mapa_detalhes','pessoas_dados','fichas-locacao_dados','oportunidades','drive_pastas','crm_etapas','corretores_exibicao','alude_cobrancas','alude_repasses','alude_espelho_controle'];
 const S={}; COLS.forEach(c=>S[c]={});
 let DB=null, carregado={};
 const ABAS=[
@@ -53,7 +53,8 @@ if(/^#[a-z0-9-]+$/.test(location.hash)) abaGuardada=abaReal(location.hash.slice(
 if(/^#[a-z]+$/.test(location.hash) && ABAS.some(x=>x[0]===abaReal(location.hash.slice(1)))) aba=abaReal(location.hash.slice(1));
 let focoLinha=''; // linha realçada ao chegar pela busca (carteira: car-<cód>; vendas: ven-<id>)
 let filtroPend='abertas', filtroPendMexido=false, filtroPendAuto=false; let filtroDoc='todos'; let destCob=null;
-let fImv={q:'',fin:'todas',st:'ativos',pg:0,de:'',ate:'',alerta:'',foco:[],focoTxt:'',c:{},por:(()=>{ try{ const v=+localStorage.getItem('hub_imv_por'); return [50,100].includes(v)?v:100; }catch(e){ return 100; } })()}; // por = imóveis por página (50 ou 100; o 20 saiu em 13/11/2026, pedido do Cleiton), escolha guardada por leitor (02/11/2026)
+const telaEstreita=()=>{ try{ return matchMedia('(max-width:760px)').matches; }catch(e){ return false; } };
+let fImv={q:'',fin:'todas',st:'ativos',pg:0,de:'',ate:'',alerta:'',foco:[],focoTxt:'',c:{},por:(()=>{ try{ const v=+localStorage.getItem('hub_imv_por'); return telaEstreita()?20:[50,100].includes(v)?v:50; }catch(e){ return 50; } })()}; // por = imóveis por página (50 ou 100; o 20 saiu em 13/11/2026, pedido do Cleiton), escolha guardada por leitor (02/11/2026)
 let fLeads={q:'',cor:'',camp:'',mes:'',st:'',pg:0,int:''};
 let fCRM={q:'',cor:'',et:'',al:'',sel:'',int:''};
 // tema claro/escuro (20/10/2026, pedido do Cleiton): sem escolha, segue o aparelho; o botão do cabeçalho troca e o navegador lembra (hubv.tema)
@@ -79,7 +80,40 @@ const dt=s=>{if(!s)return '—'; const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2
 const mesTxt=s=>{if(!s)return '—'; const [y,m]=String(s).split('-'); const n=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m-1]; return n?`${n}/${y.slice(2)}`:s};
 const hojeISO=()=>{const d=new Date(Date.now()-3*3600e3);return d.toISOString().slice(0,10)};
 const dias=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
-const lista=c=>Object.entries(S[c]).map(([id,d])=>Object.assign({_id:id},d));
+// 23/12/2026 (varredura): reajuste e prazo de uma fonte só. Vale o contrato lido (Fichas); o Alude entra quando o contrato não traz, ou quando
+// tem um valor já combinado para antes (aluguel escalonado). Diferença entre os dois aparece escrita, para conferir no Alude.
+function reajusteUnico(c){ const K=HUB.carteiraContratos, al=campo(c,'reajuste')||{}; let pr='',idc=''; try{ pr=K?K.proxReajuste(c._id)||'':''; const f=K&&K.ficha(c._id); idc=String(((f&&f.campos&&f.campos.indice)||{}).v||'').split(/[\/;,(]/)[0].trim(); }catch(_){}
+  const RI={igpm:'IGP-M',ipca:'IPCA',ivar:'IVAR',incc:'INCC',fixed:'percentual fixo'}, ia=RI[al.indice]||String(al.indice||'').toUpperCase();
+  if(al.indice==='fixed'&&al.proximo&&(!pr||al.proximo<pr)) return {data:al.proximo,indice:'novo valor já combinado',nota:pr?`${idc||'reajuste'} a partir de ${dt(pr)}`:''};
+  if(pr) return {data:pr,indice:idc||ia,nota:al.proximo&&Math.abs(Date.parse(al.proximo)-Date.parse(pr))>3*864e5?`no Alude: ${dt(al.proximo)}`:''};
+  return {data:al.proximo||'',indice:ia,nota:''}; }
+function prazoUnico(c){ const K=HUB.carteiraContratos; let f=null,ds=''; try{ f=K&&K.ficha(c._id); ds=K&&K.indetDesde?K.indetDesde(c._id)||'':''; }catch(_){} const v=((f&&f.campos&&f.campos.fim)||{}).v, ok=/^\d{4}-\d{2}-\d{2}$/.test(v||''), pi=((f&&f.campos&&f.campos.prazo_indeterminado)||{}).v===true;
+  if(pi&&!ds) ds=ok&&v<hojeISO()?new Date(Date.parse(v+'T00:00:00Z')+864e5).toISOString().slice(0,10):'sim'; return {fim:ok?v:campo(c,'termino'),desde:ds,contrato:ok}; }
+const lista=c=>c==='pendencias'?pendVivas():Object.entries(S[c]).map(([id,d])=>Object.assign({_id:id},d));
+// 23/12/2026 (varredura): as pendências mostram o estado de hoje — "há N dias" contado na hora a partir do desde, atraso de boleto
+// pela leitura do Alude (o pago some), os avisos de coleta viram um só e o item sem dado novo não some nem se inventa.
+const FONTES_COLETA={alude:'Alude',planilha:'Planilha V. Claude',pastas:'Pastas do PC',tarefas:'Tarefas agendadas',leads:'Leads das campanhas',drive:'Drive',pendencias:'Pendências'};
+function estadoColetas(){ const c=(S.controle||{}).coletas||{}, hoje=hojeISO(); return Object.keys(FONTES_COLETA).map(k=>{ const x=c[k]||{}; let em=x.em||'', st=x.status||'';
+  if(k==='alude'){ const l=leituraAlude(); if(l.em&&(!em||Date.parse(l.em)>Date.parse(em))){ em=l.em; st='ok'; } }
+  const dia=em?new Date(Date.parse(em)-3*3600e3).toISOString().slice(0,10):''; const idade=dia?Math.round((Date.parse(hoje)-Date.parse(dia))/864e5):null;
+  const limite=dia?diaUtil(new Date(Date.parse(dia+'T00:00:00Z')+864e5).toISOString().slice(0,10)):'';
+  return {k,nome:FONTES_COLETA[k],em,dia,idade,msg:x.msg||'',falhou:st==='falhou',atrasada:st!=='falhou'&&(!dia||limite<hoje)}; }); }
+let PV_CH='', PV_L=[];
+function pendVivas(){ const hoje=hojeISO(), P=S.pendencias||{}; const cob=S.cobrancas||{}, temCob=!!carregado.cobrancas; const ch=[hoje,Object.keys(P).length,Object.keys(cob).length].join('|');
+  if(PV_CH===ch&&PV_L.de===P&&PV_L.cob===cob&&PV_L.ctl===S.controle&&PV_L.esp===S.alude_espelho_controle) return PV_L.map(x=>Object.assign({},x));
+  const nd=d=>Math.round((Date.parse(hoje)-Date.parse(String(d).slice(0,10)))/864e5); const out=[]; const colab=[];
+  Object.entries(P).forEach(([id,d])=>{ const x=Object.assign({_id:id},d);
+    if(x.status==='aberta'){
+      if(x.tipo==='coleta_falhou'){ colab.push(x); return; }
+      if(x.tipo==='boleto_atraso'&&temCob) return;
+      if(x.desde&&/^\d{4}-\d{2}-\d{2}/.test(x.desde)&&nd(x.desde)>=0) ['titulo','detalhe'].forEach(k=>{ if(x[k]) x[k]=String(x[k]).replace(/\bhá \d+ dias?\b(?! ou mais)/,'há '+nd(x.desde)+(nd(x.desde)===1?' dia':' dias')); });
+    }
+    out.push(x); });
+  if(temCob){ const min=Number(params().boleto_dias)||5; Object.entries(cob).forEach(([id,b])=>{ if(b.situacao!=='atrasada'||(b.dias_atraso||0)<min) return; const pid=`boleto-${String(b.cod).toLowerCase()}-${b.competencia}`; if(P[pid]&&P[pid].status==='dispensada') return;
+      out.push({_id:pid,viva:!P[pid],tipo:'boleto_atraso',status:'aberta',prioridade:'alta',cod:b.cod,valor:b.valor,desde:b.vencimento,origem:'coletores',aba:'cobranca',titulo:`${b.cod} — aluguel de ${String(b.competencia||'').split('-').reverse().join('/')} em atraso há ${b.dias_atraso} dias`,detalhe:`Venceu em ${dt(b.vencimento)}${b.sem_boleto?'; o Alude ainda não emitiu este boleto':''}. Situação pela leitura do Alude de ${dt(leituraAlude().dia)}.`}); }); }
+  const atr=estadoColetas().filter(x=>(x.atrasada||x.falhou)&&x.k!=='pendencias').sort((a,b)=>String(a.dia).localeCompare(String(b.dia)));
+  if(atr.length&&carregado.controle){ const v=atr[0]; out.push({_id:'coletas-atrasadas',viva:true,tipo:'coleta_falhou',status:'aberta',prioridade:'media',origem:'coletores',desde:v.dia||null,titulo:`${atr.length} coleta${atr.length===1?'':'s'} do HUB parada${atr.length===1?'':'s'}${v.dia?`; a mais antiga é de ${dt(v.dia)}`:''}`,detalhe:`${atr.map(x=>`${x.nome}${x.dia?` (${dt(x.dia)})`:''}`).join(', ')}. As telas que dependem delas mostram a data do dado.${colab.length?` Reúne ${colab.length} avisos separados de coleta.`:''}`}); }
+  PV_CH=ch; PV_L=out; PV_L.de=P; PV_L.cob=cob; PV_L.ctl=S.controle; PV_L.esp=S.alude_espelho_controle; return out.map(x=>Object.assign({},x)); }
 const ordCod=(a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true});
 
 function campo(c,k){ // precedência: planilha (contrato) > alude > pasta; endereço curto vem do Alude
@@ -116,17 +150,17 @@ function mascaraSens(t){ let s=String(t==null?'':t); for(const [n,re] of RE_SENS
 function pintaColetas(){
   // 22/11/2026 (pedido do Cleiton, tarefa vis-app-carregamento-transicoes): as 9 coletas viram um resumo de 1 linha
   // ("Coletas em dia · 8 de 9 · hora", vermelho se alguma falhou); o toque abre o detalhe de cada fonte.
-  const c=S.controle.coletas||{}; const nomes={alude:'Alude',planilha:'Planilha',imobibrasil:'Imobibrasil',pastas:'Pastas',tarefas:'Tarefas',leads:'Leads',drive:'Drive',crm:'CRM',pendencias:'Pendências'};
-  const el=document.getElementById('coletas'); const ks=Object.keys(nomes); let ok=0, falha=0, ult=0;
-  const chips=ks.map(k=>{const x=c[k]||{}; const st=x.status||''; if(st==='ok') ok++; if(st==='falhou') falha++;
-    const t=x.em?Date.parse(x.em):NaN; if(t>ult) ult=t;
-    const quando=x.em?new Date(x.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'sem coleta';
-    return `<span class="chip ${esc(st)}" title="${esc(x.msg||'')}"><i></i>${nomes[k]} · ${esc(st==='falhou'?'falhou':quando)}</span>`}).join('');
-  const hora=ult?new Date(ult).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'sem coleta';
-  const txt=falha?`${falha===1?'1 coleta falhou':falha+' coletas falharam'} · ${ok} de ${ks.length} em dia`:ok?`Coletas em dia · ${ok} de ${ks.length}`:(ult?'Nenhuma coleta em dia':'Nenhuma coleta registrada'); /* trocas-premium-f7 */
-  const html=`<details class="col-res"><summary class="chip ${falha?'falhou':ok===ks.length?'ok':'pulado'}" title="Ver a última coleta de cada fonte"><i></i><span class="col-tx">${txt}</span>${ult?`<span class="col-h">· ${esc(hora)}</span>`:''}</summary><div class="col-det">${chips}</div></details>`;
+  // 23/12/2026 (varredura): o selo olha a idade da leitura, não só se deu certo. Passou de 1 dia útil = atrasada; a hora mostrada é a da
+  // mais antiga. O Alude conta pela leitura do espelho; Imobibrasil (cancelado) e CRM (hoje vem direto dos painéis) saíram da conta.
+  const el=document.getElementById('coletas'); if(!el) return; const E=estadoColetas(); const curta=d=>d?d.slice(8,10)+'/'+d.slice(5,7):'';
+  const hm=em=>em?new Date(em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'sem coleta';
+  const falhas=E.filter(x=>x.falhou), atr=E.filter(x=>x.atrasada), ok=E.length-falhas.length-atr.length; const velha=atr.concat(falhas).filter(x=>x.dia).sort((a,b)=>a.dia.localeCompare(b.dia))[0];
+  const chips=E.map(x=>`<span class="chip ${x.falhou?'falhou':x.atrasada?'pulado':'ok'}" title="${esc(x.msg)}"><i></i>${esc(x.nome)} · ${esc(x.falhou?'falhou':hm(x.em))}${x.atrasada&&x.idade?` · há ${x.idade} dia${x.idade===1?'':'s'}`:''}</span>`).join('');
+  const falha=falhas.length+atr.length;
+  const txt=!E.some(x=>x.em)?'Nenhuma coleta registrada':falha?`${atr.length?`${atr.length} coleta${atr.length===1?'':'s'} atrasada${atr.length===1?'':'s'}`:''}${atr.length&&falhas.length?' e ':''}${falhas.length?`${falhas.length} com falha`:''} · ${ok} de ${E.length} em dia`:'Coletas em dia';
+  const html=`<details class="col-res"><summary class="chip ${falhas.length?'falhou':falha?'pulado':'ok'}" title="Ver a última coleta de cada fonte"><i></i><span class="col-tx">${txt}</span>${velha?`<span class="col-h">· mais antiga de ${esc(curta(velha.dia))}</span>`:''}</summary><div class="col-det">${chips}</div></details>`;
   if(el._h===html) return; const aberto=!!el.querySelector('details[open]'); el._h=html; el.innerHTML=html; if(aberto) el.firstElementChild.open=true;
-  el.classList.toggle('com-falha',!!falha);
+  el.classList.toggle('com-falha',!!falhas.length);
 }
 function pintaKpis(){
   // Régua do topo (decisão do Cleiton em 18/10/2026, a partir dos indicadores dos sistemas de gestão imobiliária):
@@ -139,10 +173,12 @@ function pintaKpis(){
   const vgl=cs.reduce((t,c)=>t+(Number(campo(c,'aluguel_contrato')??campo(c,'aluguel'))||0),0);
   // VGV (decisão de 18/10/2026): só negócios de imóvel (PCV, cessão, dação, permuta, promessa) com comissão — sem aditivo, corretagem, bens móveis e "Sem comissão"
   const ano=hojeISO().slice(0,4); const vAno=lista('vendas').filter(v=>String(v.data||'').startsWith(ano)&&/^(PCV|CESS|PERMUTA|DA[CÇ][AÃ]O|PROMESSA)/i.test(String(v.tipo||'').trim())&&!/sem comiss/i.test(String(v.status||'')));
-  const somaV=k=>vAno.reduce((t,v)=>t+(Number(v[k])||0),0);
+  const somaV=k=>vAno.reduce((t,v)=>t+(Number(v[k])||0),0); const nCom=vAno.filter(v=>Number(v.comissao_total)||Number(v.comissao_imob)).length;
   const LM=leadsTodos(); const mesAnt=(()=>{const [y,m]=mes.split('-').map(Number); return m===1?`${y-1}-12`:`${y}-${String(m-1).padStart(2,'0')}`;})();
   const R0=(S.leads||{}).resumo; const pm=R0?(mesclaResumo(R0,extraLeads()).por_mes||{}):null;
-  const nMes=pm?(pm[mes]||0):LM.filter(x=>x.mes===mes).length, nAnt=pm?(pm[mesAnt]||0):LM.filter(x=>x.mes===mesAnt).length;
+  // 23/12/2026: conta os leads que entraram nos painéis dos corretores (sem os proprietários do A CAPTAR); o resumo das campanhas parou em 10/11
+  const PL=lista('crm_leads').filter(x=>x.canal!=='acaptar'&&x.entrada), nP=m=>PL.filter(x=>String(x.entrada).slice(0,7)===m).length;
+  const nMes=PL.length?nP(mes):pm?(pm[mes]||0):LM.filter(x=>x.mes===mes).length, nAnt=PL.length?nP(mesAnt):pm?(pm[mesAnt]||0):LM.filter(x=>x.mes===mesAnt).length;
   const avanc=LM.filter(x=>x.mes===mes&&['em_contato','visita','vendido'].includes(x.status)).length;
   const IM=lista('imoveis').filter(x=>x.ativo); const nFin=f=>IM.filter(x=>finDe(x._id)===f).length;
   const parados=new Set(lista('pendencias').filter(x=>x.status==='aberta'&&x.tipo==='site_anuncio_parado').flatMap(x=>x.refs||[])).size;
@@ -151,10 +187,10 @@ function pintaKpis(){
     {aba:'carteira',rot:'Carteira de locação',num:`${esc(n)}<span style="font-size:16px;color:var(--muted)"> / ${esc(meta)}</span>`,sub:`<div class="meter" role="img" aria-label="${esc(n)} de ${esc(meta)}"><b style="width:${Math.min(100,n/meta*100)}%"></b></div><span>faltam ${esc(Math.max(0,meta-n))} até ${dt(p.meta_prazo)}</span>`},
     {aba:'carteira',rot:'VGL da carteira',num:n?brl0(vgl):'—',sub:n?`ticket médio ${brl0(vgl/n)} · ${n} contrato${n===1?'':'s'} ativo${n===1?'':'s'}`:'aguardando coleta'},
     {aba:'cobranca',rot:`Boletos em atraso (≥ ${p.boleto_dias} d)`,num:atras.length,sub:atras.length?`${brl(vAtras)} em aberto<br>${cAtras} de ${n} contrato${n===1?'':'s'} · ${pctAtras}% da carteira`:'nenhum · 0% da carteira',alerta:atras.length>0},
-    {aba:'receita',rot:`Receita locação ${mesTxt(mes)}`,num:r.total!=null?`<span class="vmais">${mais((r.adm||0)+(r.intermediacao||0),brl0)}</span>`:'—',sub:r.total!=null?`adm. ${brl0(r.adm)} · interm. ${brl0(r.intermediacao)}<br>comissões de venda (contratos do mês) ${brl0(r.vendas)}`:'aguardando coleta'},
-    {aba:'vendas',rot:`Vendas em ${ano} (VGV)`,num:carregado.vendas||vAno.length?(v=>v>=1e6?`<span title="${brl0(v)}">R$ ${(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})} mi</span>`:brl0(v))(somaV('valor_transacao')):'—',sub:vAno.length?`${vAno.length} negócio${vAno.length===1?'':'s'} com comissão · comissão da imob. ${brl0(somaV('comissao_imob'))}`:'nenhum negócio no ano'},
+    {aba:'receita',rot:`Receita locação ${mesTxt(mes)}`,num:r.total!=null?`<span class="vmais">${mais((r.adm||0)+(r.intermediacao||0),brl0)}</span>`:'—',sub:r.total!=null?`adm. ${brl0(r.adm)} · interm. ${brl0(r.intermediacao)}<br>comissões de venda ${brl0(r.vendas)}${r.vendas_a_receber?` · a receber ${brl0(r.vendas_a_receber)}`:''}`:'aguardando coleta'},
+    {aba:'vendas',rot:`Vendas em ${ano} (VGV)`,num:carregado.vendas||vAno.length?(v=>v>=1e6?`<span title="${brl0(v)}">R$ ${(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})} mi</span>`:brl0(v))(somaV('valor_transacao')):'—',sub:vAno.length?`${vAno.length} negócio${vAno.length===1?'':'s'} · ${nCom} com comissão lançada<br>comissão da imob. ${brl0(somaV('comissao_imob'))}`:'nenhum negócio no ano'},
     {aba:'leads',rot:`Leads ${mesTxt(mes)}`,num:nMes,sub:`${mesTxt(mesAnt)}: ${nAnt}${avanc?` · ${avanc} em contato, visita ou fechado`:''}`},
-    {aba:'imoveis',rot:'Estoque anunciado',num:IM.length,sub:`venda ${nFin('V')} · locação ${nFin('A')} · temporada ${nFin('T')}${parados?`<br>${parados} sem atualização (alerta do site)`:''}`},
+    {aba:'imoveis',rot:'Estoque anunciado',num:IM.length,sub:`${IM.length} anúncios em ${new Set(IM.map(x=>String(x.ref||x._id).replace(/_[VLAT]$/,''))).size} imóveis<br>venda ${nFin('V')} · locação ${nFin('A')} · temporada ${nFin('T')}${parados?`<br>${parados} sem atualização (alerta do site)`:''}`},
     {aba:'pendencias',rot:'Pendências abertas',num:pend.length,sub:alta?`${alta} de prioridade alta`:'nenhuma alta',alerta:alta>0},
   ];
   document.getElementById('kpis').innerHTML=k.map(x=>`<button class="kpi ${x.alerta?'alerta':''}" data-aba="${x.aba}"><span class="rot">${x.rot}</span><span class="num">${x.num}</span><span class="sub">${x.sub}</span></button>`).join('');
@@ -203,7 +239,7 @@ document.addEventListener('click',e=>{
   const cm=e.target.closest('[data-crmmsg]'); if(cm){ copiaTexto(msgCobrar(cm.dataset.crmmsg),cm); return; }
   const lc=e.target.closest('[data-leadcor]'); if(lc){ Object.assign(fLeads,{cor:lc.dataset.leadcor,camp:'',mes:'',st:'',q:'',pg:0}); aba='leads'; try{localStorage.setItem('hubv.aba',aba)}catch(_){}; render(); setTimeout(()=>{const l=document.getElementById('lista-leads'); if(l) l.scrollIntoView({block:'start'});},60); return; }
   const lp=e.target.closest('[data-leadpg]'); if(lp){ if(lp.disabled) return; fLeads.pg=Math.max(0,fLeads.pg+Number(lp.dataset.leadpg)); const el=document.getElementById('leads-tab')||document.getElementById('leads-res'); if(el){ el.innerHTML=tabLeads(); el.scrollIntoView({block:'start'}); } return; }
-  const pp=e.target.closest('[data-imvpor]'); if(pp){ fImv.por=Number(pp.dataset.imvpor)||100; fImv.pg=0; try{ localStorage.setItem('hub_imv_por',String(fImv.por)); }catch(_){} const el=document.getElementById('imv-res'); if(el){ el.innerHTML=tabImoveis(); if(pp.dataset.lugar==='baixo') el.scrollIntoView({block:'start'}); } return; }
+  const pp=e.target.closest('[data-imvpor]'); if(pp){ fImv.por=Number(pp.dataset.imvpor)||50; fImv.pg=0; try{ if(!telaEstreita()) localStorage.setItem('hub_imv_por',String(fImv.por)); }catch(_){} const el=document.getElementById('imv-res'); if(el){ el.innerHTML=tabImoveis(); if(pp.dataset.lugar==='baixo') el.scrollIntoView({block:'start'}); } return; }
   const pg=e.target.closest('[data-imvpg]'); if(pg){ if(pg.disabled) return; fImv.pg=Math.max(0,fImv.pg+Number(pg.dataset.imvpg)); const el=document.getElementById('imv-res'); if(el){ el.innerHTML=tabImoveis(); if(pg.dataset.lugar==='baixo') el.scrollIntoView({block:'start'}); } return;}
   const d=e.target.closest('[data-disp]'); if(d){alterna(d.dataset.disp,d.dataset.para); return;}
   const fc=e.target.closest('[data-fconst]'); if(fc){fConst=fc.dataset.fconst; render(); return;}
@@ -321,7 +357,7 @@ function pPendencias(){
 function itemPend(x){ return `<div class="pend ${esc(x.prioridade)} ${x.status==='dispensada'?'dispensada':''}"><div class="faixa"></div><div class="corpo">
     <div class="tit">${esc(x.titulo)}</div><div class="det">${esc(x.detalhe||'')}</div>
     <div class="meta"><span class="pill">${esc(rotTipo(x.tipo))}</span>${x.cod?`<span class="cod">${esc(x.cod)}</span>`:''}${x.valor!=null?`<span>${brl(x.valor)}</span>`:''}${x.desde?`<span>desde ${dt(x.desde)}</span>`:''}${x.prazo?`<span>prazo ${dt(x.prazo)}</span>`:''}<span>resp.: ${esc(donosPend(x).join(', '))}</span></div></div>
-    <div class="acoes">${x.aba&&ABAS.some(a=>a[0]===abaPend(x))?`<button class="btn" data-aba="${esc(abaPend(x))}" style="margin-right:6px">Abrir ${esc(rotAba(abaPend(x)))}</button>`:''}${x.refs_crm&&x.refs_crm.length?`<button class="btn" data-crmal="${esc(x.filtro_crm||'')}" style="margin-right:6px">Ver no CRM</button>`:''}${x.refs&&x.refs.length?`<button class="btn" data-aba="imoveis" data-alerta="${esc(x._id)}" style="margin-right:6px">Ver na aba Imóveis</button>`:''}${x.tipo==='boleto_atraso'?`<button class="btn" data-aba="cobranca" data-cod="${esc(x.cod||'')}" style="margin-right:6px">Ver na Cobrança</button>`:''}${x.cod&&pastaDoCodigo(x.cod)?`<span style="margin-right:6px">${botaoPasta(pastaDoCodigo(x.cod))}</span>`:''}${x.drive?`<span style="margin-right:6px">${botaoDrive('https://drive.google.com/drive/folders/'+x.drive)}</span>`:''}${DB?(x.status==='dispensada'?`<button class="btn" data-disp="${esc(x._id)}" data-para="aberta">Reabrir</button>`:`<button class="btn" data-disp="${esc(x._id)}" data-para="dispensada">Dispensar</button>`):''}</div></div>`; }
+    <div class="acoes">${x.aba&&ABAS.some(a=>a[0]===abaPend(x))?`<button class="btn" data-aba="${esc(abaPend(x))}" style="margin-right:6px">Abrir ${esc(rotAba(abaPend(x)))}</button>`:''}${x.refs_crm&&x.refs_crm.length?`<button class="btn" data-crmal="${esc(x.filtro_crm||'')}" style="margin-right:6px">Ver no CRM</button>`:''}${x.refs&&x.refs.length?`<button class="btn" data-aba="imoveis" data-alerta="${esc(x._id)}" style="margin-right:6px">Ver na aba Imóveis</button>`:''}${x.tipo==='boleto_atraso'?`<button class="btn" data-aba="cobranca" data-cod="${esc(x.cod||'')}" style="margin-right:6px">Ver na Cobrança</button>`:''}${x.cod&&pastaDoCodigo(x.cod)?`<span style="margin-right:6px">${botaoPasta(pastaDoCodigo(x.cod))}</span>`:''}${x.drive?`<span style="margin-right:6px">${botaoDrive('https://drive.google.com/drive/folders/'+x.drive)}</span>`:''}${DB&&!x.viva?(x.status==='dispensada'?`<button class="btn" data-disp="${esc(x._id)}" data-para="aberta">Reabrir</button>`:`<button class="btn" data-disp="${esc(x._id)}" data-para="dispensada">Dispensar</button>`):''}</div></div>`; }
 async function alterna(id,para){
   if(!DB) return;
   try{ await DB.doc('pendencias/'+id).update(para==='dispensada'?{status:'dispensada',dispensado_em:new Date().toISOString()}:{status:'aberta',dispensado_em:null}); }
@@ -332,7 +368,7 @@ function pCarteira(){
   const cs=contratos(); if(!cs.length) return `<h2>Carteira de locação</h2>`+vazio('Aguardando a primeira coleta do Alude e da planilha.');
   const hoje=hojeISO();
   const linha=c=>{
-    const ter=campo(c,'termino'); const meses=ter?Math.round(dias(hoje,ter)/30.4):null;
+    const PZ=prazoUnico(c), ter=PZ.fim, RJ=reajusteUnico(c); const meses=ter?Math.round(dias(hoje,ter)/30.4):null;
     const g=Object.assign({}, campo(c,'garantia')||{tipo:campo(c,'garantia_txt')}); const rj=campo(c,'reajuste')||{}; const cob=(c.alude&&c.alude.cobranca)||{};
     const tx=campo(c,'taxa_adm'); const corr=campo(c,'corretores')||{};
     const fontes=['alude','planilha','pasta'].filter(f=>c[f]).map(f=>({alude:'Alude',planilha:'Planilha',pasta:'Pasta'}[f])).join(' · ');
@@ -344,10 +380,10 @@ function pCarteira(){
     return `<tr id="car-${esc(c._id)}"${focoLinha==='car-'+c._id?' class="foco"':''}><td>${(u=>u?`<button class="lk imv cod" data-imovel-u="${esc(u)}" title="Abrir o cadastro do imóvel ${esc(imv)}">${esc(imv)}</button>${locBtn}`:`<span class="cod" title="Imóvel ${esc(imv)}">${esc(imv)}</span>${locBtn}`)(uidCod(c._id))}<span class="s">${ativo(c)?'ativo':'encerrado'}</span>${botaoPasta(pastaDoCodigo(c._id))}</td>
       <td><span data-sens>${imvLk(campo(c,'endereco')||'—',{fonte:'contrato',cod:c._id})}</span>${mapaLocacao(c)}<span class="s">${esc(campo(c,'bairro')||'')}${campo(c,'tipo')?' · '+esc(campo(c,'tipo')):''}</span></td>
       <td>${pes(campo(c,'locador'),{fonte:'contrato',cod:c._id,papel:'locador'})||'—'}<span class="s">${pes(campo(c,'locatario'),{fonte:'contrato',cod:c._id,papel:'locatario'})}</span></td>
-      <td>${dt(campo(c,'inicio'))}<span class="s">${indet(c)?'prazo indeterminado (veio locado)':`até ${dt(ter)}${meses!=null&&meses>=0?` · ${meses} m`:''}`}</span></td>
+      <td>${dt(campo(c,'inicio'))}<span class="s">${PZ.desde?`prazo indeterminado${PZ.desde==='sim'?'':` desde ${dt(PZ.desde)}`}`:indet(c)&&!PZ.contrato?'prazo indeterminado (veio locado)':`até ${dt(ter)}${meses!=null&&meses>=0?` · ${meses} m`:''}`}</span></td>
       <td class="n">${brl(campo(c,'aluguel_contrato')??campo(c,'aluguel'))}<span class="s">adm. ${pct(tx)}</span></td>
       <td>${esc(g.tipo||'—')}<span class="s">${g.valor?brl(g.valor):''}</span></td>
-      <td>${dt(rj.proximo)}<span class="s">${esc(({igpm:'IGP-M',ipca:'IPCA',ivar:'IVAR',incc:'INCC',fixed:'percentual fixo'})[rj.indice]||(rj.indice||'').toUpperCase())}</span></td>
+      <td>${RJ.data?dt(RJ.data):'—'}<span class="s">${esc(RJ.indice)}</span>${RJ.nota?`<span class="s">${esc(RJ.nota)}</span>`:''}</td>
       <td>${c.alude?sitPill(cob.situacao):'<span class="pill">fora do Alude</span>'}</td>
       <td>${[corr.agenciador,corr.fechador].filter(Boolean).map(pesCor).join(' / ')||'—'}</td>
       <td><span class="s">${esc(fontes)}</span></td></tr>`};
@@ -745,6 +781,7 @@ function devidosDe(cod,ate){ return lista('cobrancas').filter(b=>b.cod===cod&&em
 function codsDevedores(ate){ return [...new Set(lista('cobrancas').filter(b=>emAberto(b)&&ymd(b.vencimento)<ate).map(b=>b.cod))].sort(ordCod); }
 function composicaoBoleto(cod,b){
   const a=fichaLoc(cod), comp=String(b.competencia||''), it=[];
+  if(b.itens&&b.itens.length&&Math.abs(b.itens.reduce((t,x)=>t+x.v,0)-(b.valor||0))<0.05) return b.itens.map(x=>x.d==='Aluguel'?{d:'Aluguel - competência '+compTxt(comp),v:x.v}:{d:x.d,v:x.v}); // 23/12/2026: os itens do próprio boleto
   (a.encargos_cobranca||[]).forEach(e=>{ let v=null, d=e.nome||e.categoria||'Encargo';
     if(e.fixo) v=e.valor_total;
     else if(e.de&&e.ate&&comp>=e.de&&comp<=e.ate){ v=(e.proxima&&e.proxima.ref===comp&&e.proxima.valor!=null)?e.proxima.valor:e.valor_parcela;
@@ -862,7 +899,7 @@ function listaDevedores(){ const hoje=hojeISO(); const cods=codsDevedores(hoje);
   const rows=cods.map(cod=>{ const r=calcDivida(cod,hoje,0,[]), L=dadosLoc(cod); const enc=r2(r.atual+r.juros+r.multa); tot.b+=r.base; tot.e+=enc; tot.t+=r.total;
     const bols=r.blocos.map(b=>`<div><b>${compTxt(b.comp)}</b> · venc. ${dBR(b.venc)} · ${b.dias} d · ${brl(b.base)}${b.obs?` · ${esc(b.obs)}`:''}</div>`).join('');
     const pend=b=>b.dias>=params().boleto_vermelho;
-    return `<tr id="dev-${esc(cod)}"${destCob===cod?' class="destaque"':''}><td class="cod"><b>${esc(L.num)}</b></td><td>${esc(L.locatario||'—')}<div class="nota" data-sens style="margin:0;font-size:11px">${esc(L.endereco||'')}</div></td><td class="bols">${bols}</td><td class="n">${brl(r.base)}</td><td class="n">${brl(enc)}</td><td class="n"><b${r.blocos.some(pend)?' style="color:var(--bad)"':''}>${brl(r.total)}</b></td><td><button class="btn" data-rel="${esc(cod)}">Relatório de dívida</button></td></tr>`; }).join('');
+    return `<tr id="dev-${esc(cod)}"${destCob===cod?' class="destaque"':''}><td class="cod"><b>${esc(L.num)}</b></td><td>${esc(L.locatario||'—')}<div class="nota" data-sens style="margin:0;font-size:11px">${esc(L.endereco||'')}</div></td><td class="bols">${bols}</td><td class="n">${brl(r.base)}</td><td class="n">${brl(enc)}</td><td class="n"><b${r.blocos.some(pend)?' style="color:var(--bad)"':''}>${brl(r.total)}</b></td><td><button class="btn" data-rel="${esc(cod)}"${leituraAlude().velha?' disabled title="A leitura do Alude está velha: atualize antes de cobrar"':''}>Relatório de dívida</button></td></tr>`; }).join('');
   return `<div class="card" style="margin-top:14px"><h2>Locações em atraso</h2><p class="nota">Boletos vencidos e não pagos em ${dBR(hoje)}, inclusive os que o Alude deixou de emitir. O total já inclui atualização, juros e multa até hoje, sem honorários. Toque em <b>Relatório de dívida</b> para ver a composição de cada boleto e baixar o PDF.</p>
   <div class="tabela"><table class="dev-lista"><thead class="quebra"><tr><th>Locação</th><th>Locatário</th><th>Boletos em atraso</th><th class="n">Valor dos boletos</th><th class="n">Atualização, juros e multa</th><th class="n">Total hoje</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`; }
 function pCobranca(){
@@ -892,8 +929,8 @@ function pReceita(){
   R.forEach((r,i)=>{let acc=0; const x=pl+i*bw+bw*.18, w=bw*.64;
     series.forEach(([k,n,c])=>{const v=r[k]||0; if(v>0){g+=`<rect x="${x}" y="${y(acc+v)}" width="${w}" height="${Math.max(0,y(acc)-y(acc+v))}" fill="${c}" data-tip="${esc(mesTxt(r._id)+' · '+n+': '+brl(v))}"/>`; acc+=v;}});
     g+=`<text x="${x+w/2}" y="${H-8}" text-anchor="middle">${mesTxt(r._id)}</text>`});
-  const tab=`<div class="tabela" style="margin-top:14px"><table><thead><tr><th>Mês</th><th class="n">Administração</th><th class="n">Intermediação</th><th class="n">Comissões de venda</th><th class="n">Total</th></tr></thead><tbody>${R.slice().reverse().map(r=>`<tr><td>${mesTxt(r._id)}</td><td class="n ${clsVal(r.adm)}">${r.adm?mais(r.adm):'—'}</td><td class="n ${clsVal(r.intermediacao)}">${r.intermediacao?mais(r.intermediacao):'—'}</td><td class="n ${clsVal(r.vendas)}">${r.vendas?mais(r.vendas):'—'}</td><td class="n ${clsVal(r.total)}"><b>${r.total?mais(r.total):'—'}</b></td></tr>`).join('')}</tbody></table></div>`;
-  return `<h2>Receita da imobiliária</h2><p class="nota">Administração e intermediação retidas pela Vivere nos repasses do Alude (mês do pagamento) + comissão de venda da imobiliária pela data do contrato (planilha). Valores brutos, antes de nota e corretores.</p>
+  const tab=`<div class="tabela" style="margin-top:14px"><table><thead><tr><th>Mês</th><th class="n">Administração</th><th class="n">Intermediação</th><th class="n">Comissões de venda</th><th class="n">Total recebido</th><th class="n">Comissões a receber</th></tr></thead><tbody>${R.slice().reverse().map(r=>`<tr><td>${mesTxt(r._id)}</td><td class="n ${clsVal(r.adm)}">${r.adm?mais(r.adm):'—'}</td><td class="n ${clsVal(r.intermediacao)}">${r.intermediacao?mais(r.intermediacao):'—'}</td><td class="n ${clsVal(r.vendas)}">${r.vendas?mais(r.vendas):'—'}</td><td class="n ${clsVal(r.total)}"><b>${r.total?mais(r.total):'—'}</b></td><td class="n">${r.vendas_a_receber?brl(r.vendas_a_receber):'—'}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<h2>Receita da imobiliária</h2><p class="nota">Administração e intermediação retidas pela Vivere nos repasses do Alude (mês do pagamento) + comissão de venda da imobiliária pela data do contrato (planilha). A comissão com situação "A receber" fica na última coluna, fora do total. Valores brutos, antes de nota e corretores.</p>
   <div class="card grafico"><h2>Locação por mês</h2><svg data-sens viewBox="0 0 ${W} ${H}" role="img" aria-label="Receita mensal de locação empilhada">${g}</svg><div class="legenda">${series.map(s=>`<span style="--c:${s[2]}">${s[1]}</span>`).join('')}</div></div>${tab}`;
 }
 function stVenda(s){const t=String(s||'').toLowerCase(); const c=t.startsWith('pago parcial')?'warn':t.startsWith('pago')?'ok':t.includes('receber')?'bad':'';return `<span class="pill ${c}">${esc(s||'—')}</span>`}
@@ -926,7 +963,7 @@ function pDocumentos(){
   const sts=['em_andamento','assinado','arquivado','nao_seguiu','indefinido'].filter(s=>D.some(d=>d.status===s));
   return `<h2>Documentos</h2><p class="nota">Status de cada pasta de caso: pasta-mãe da Vivere e "Contratos em Andamento" da área de trabalho (só o que for da Vivere).</p>
   <div class="filtros"><button class="btn" data-fdoc="todos" aria-pressed="${filtroDoc==='todos'}">Todos (${D.length})</button>${sts.map(s=>`<button class="btn" data-fdoc="${s}" aria-pressed="${filtroDoc===s}">${stDoc(s).replace(/<[^>]+>/g,'')} (${D.filter(d=>d.status===s).length})</button>`).join('')}</div>
-  <div class="tabela"><table><thead><tr><th>Pasta</th><th>Área</th><th>Status</th><th>Contratos</th><th>Falta</th><th>Modificada</th></tr></thead><tbody>${L.map(d=>`<tr><td>${d.cod?`<span class="cod">${esc(d.cod)}</span> `:''}${imvLk(d.nome,{fonte:'pasta',caminho:d.caminho,cod:d.cod?String(d.cod).split('/')[0]:''})}${d.cod?mapaLocacao((S.contratos_locacao||{})[String(d.cod).split('/')[0]]):''}${d.obs?`<span class="s">${esc(d.obs)}</span>`:''}${botaoPasta(d.caminho)}</td><td>${esc(d.area||'—')}</td><td>${stDoc(d.status)}</td><td>${(d.contratos||[]).map(k=>`${esc(k.tipo)} ${k.assinado?'✓':'○'}`).join('<br>')||'—'}</td><td>${esc((d.faltando||[]).join(', ')||'—')}</td><td>${dt(d.modificado_em)}${d.dias_parada!=null?`<span class="s">${d.dias_parada} d parada</span>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+  <div class="tabela"><table><thead><tr><th>Pasta</th><th>Área</th><th>Status</th><th>Contratos</th><th>Falta</th><th>Modificada</th></tr></thead><tbody>${L.map(d=>`<tr><td>${d.cod?`<span class="cod">${esc(d.cod)}</span> `:''}${imvLk(d.nome,{fonte:'pasta',caminho:d.caminho,cod:d.cod?String(d.cod).split('/')[0]:''})}${d.cod?mapaLocacao((S.contratos_locacao||{})[String(d.cod).split('/')[0]]):''}${d.obs?`<span class="s">${esc(d.obs)}</span>`:''}${botaoPasta(d.caminho)}</td><td>${esc(d.area||'—')}</td><td>${stDoc(d.status)}</td><td>${(d.contratos||[]).map(k=>`${esc(k.tipo)} ${k.assinado?'✓':'○'}`).join('<br>')||'—'}</td><td>${esc((d.faltando||[]).join(', ')||'—')}</td><td>${dt(d.modificado_em)}${d.modificado_em&&d.dias_parada!=null?`<span class="s">${Math.max(0,diasDesde(String(d.modificado_em).slice(0,10)))} d parada</span>`:''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function pTarefas(){
   const T=lista('tarefas').sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
@@ -1183,21 +1220,21 @@ function baAjuda(semEx){ return `<div class="ba-ajuda"><p><b>Busca ampla: não p
   <li><b>Valor</b>: <i>1 milhão e 500</i>, <i>1,5 mi</i>, <i>800 mil</i>, <i>R$ 950.000</i> — o HUB procura <b>20% para baixo e para cima</b> (1,5 milhão = de R$ 1,2 mi a R$ 1,8 mi); dois valores = duas faixas</li></ul>
   ${semEx?'':`<div class="ba-ex"><span>Toque para testar:</span>${BA_EX.map(x=>`<button class="btn" type="button" data-imvex="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}</div>`; }
 function tabImoveis(){
-  const F0=filtraImoveis(), L=agrupaRef(F0).map(A=>A.filter(x=>x.ativo)).filter(A=>A.length), POR=fImv.por||100;
+  const F0=filtraImoveis(), L=agrupaRef(F0).map(A=>A.filter(x=>x.ativo)).filter(A=>A.length), POR=fImv.por||50;
   if(baMostra()){ const sc=new Map(L.map(A=>[A,baDoGrupo(A).size])); L.sort((a,b)=>sc.get(b)-sc.get(a)); } // estável: empate mantém a ordem de cadastro
   if(fImv.ord&&ORD_IMV[fImv.ord.k]){ const fk=ORD_IMV[fImv.ord.k][1], ch=new Map(L.map(A=>[A,fk(A)])); L.sort((a,b)=>cmpOrd(ch.get(a),ch.get(b),fImv.ord.dir)); }
   const nPg=Math.max(1,Math.ceil(L.length/POR)); if(fImv.pg>nPg-1) fImv.pg=nPg-1; const ini=fImv.pg*POR, fim=Math.min(L.length,ini+POR);
   const crit=baMostra()?`<div class="ba-crit"><span>Busca ampla — basta atender a um termo; a lista vem por quantos termos cada imóvel atende:</span>${BT.map(t=>`<span class="pill info" title="${esc(t.tit||'')}">${esc(t.rot)}</span>`).join('')}</div>`:'';
   if(!L.length) return crit+vazio(carregado.imoveis?'Nenhum imóvel com esse filtro.':'Carregando os imóveis da base do HUB.');
   const linhas=L.slice(ini,fim).map(linhaRef).join('');
-  const nav=lugar=>`<div class="pag imv-pag"><button class="btn" data-imvpg="-99999" data-lugar="${lugar}" aria-label="Primeira página" title="Primeira página" ${fImv.pg===0?'disabled':''}>&laquo;</button><button class="btn" data-imvpg="-1" data-lugar="${lugar}" aria-label="Página anterior" ${fImv.pg===0?'disabled':''}>&lt;</button><span>${ini+1}–${fim} de ${L.length} imóve${L.length===1?'l':'is'}${nPg>1?` · página ${fImv.pg+1} de ${nPg}`:''}</span><button class="btn" data-imvpg="1" data-lugar="${lugar}" aria-label="Próxima página" ${fImv.pg>=nPg-1?'disabled':''}>&gt;</button><button class="btn" data-imvpg="99999" data-lugar="${lugar}" aria-label="Última página" title="Última página" ${fImv.pg>=nPg-1?'disabled':''}>&raquo;</button><span class="pp" role="group" aria-label="Imóveis por página"><span>Por página</span>${[50,100].map(n=>`<button class="btn" type="button" data-imvpor="${n}" data-lugar="${lugar}" aria-pressed="${fImv.por===n}">${n}</button>`).join('')}</span></div>`;
+  const nav=lugar=>`<div class="pag imv-pag"><button class="btn" data-imvpg="-99999" data-lugar="${lugar}" aria-label="Primeira página" title="Primeira página" ${fImv.pg===0?'disabled':''}>&laquo;</button><button class="btn" data-imvpg="-1" data-lugar="${lugar}" aria-label="Página anterior" ${fImv.pg===0?'disabled':''}>&lt;</button><span>${ini+1}–${fim} de ${L.length} imóve${L.length===1?'l':'is'}${nPg>1?` · página ${fImv.pg+1} de ${nPg}`:''}</span><button class="btn" data-imvpg="1" data-lugar="${lugar}" aria-label="Próxima página" ${fImv.pg>=nPg-1?'disabled':''}>&gt;</button><button class="btn" data-imvpg="99999" data-lugar="${lugar}" aria-label="Última página" title="Última página" ${fImv.pg>=nPg-1?'disabled':''}>&raquo;</button><span class="pp" role="group" aria-label="Imóveis por página"><span>Por página</span>${(telaEstreita()?[20,50]:[50,100]).map(n=>`<button class="btn" type="button" data-imvpor="${n}" data-lugar="${lugar}" aria-pressed="${fImv.por===n}">${n}</button>`).join('')}</span></div>`;
   return `${crit}${m2Bloco(F0)}${nav('cima')}
   <div class="tabela"><table class="anu" data-ord-dados="1" data-cartao-largo="1"><thead><tr><th class="ta-foto" aria-label="Foto"></th>${Object.entries(ORD_IMV).map(([k,[rot]])=>thOrd('data-ordimv',k,esc(rot),fImv.ord)).join('')}</tr></thead><tbody>${linhas}</tbody></table></div>${nPg>1?nav('baixo'):''}`;
 }
 function pImoveis(){
   const T=lista('imoveis').filter(x=>x.ativo); const GR=[...gruposRef().values()].map(A=>A.filter(x=>x.ativo)).filter(A=>A.length); const n=f=>GR.filter(A=>A.some(x=>finDe(x._id)===f)).length;
   const b=(k,v,t)=>`<button class="btn" data-fimv="${k}:${v}" aria-pressed="${fImv[k]===v}">${t}</button>`;
-  return `<h2>Anúncios do site</h2><p class="nota"><b>Só os anúncios ativos no site.</b> Os inativos, os locados, os vendidos e os demais cadastrados ficam em <b>Cadastros › Imóveis</b>. Base do HUB, que alimenta o site, com <b>uma linha por ref.</b>: venda, aluguel anual e temporada da mesma ref. ficam juntos (no Imobibrasil ainda são cadastros separados). Clique na ref. para abrir a ficha do imóvel (CRM › Imóveis); abaixo dela aparecem o código da Vivere (A1…) quando já ligado (com "?" = a confirmar) e os links: "Site Vivere" abre o anúncio publicado; Contatos do proprietário não ficam aqui: peça ao Claude.</p>
+  return `<h2>Anúncios do site</h2><p class="nota"><b>Só os anúncios ativos no site.</b> Os inativos, os locados, os vendidos e os demais cadastrados ficam em <b>Cadastros › Imóveis</b>. Base do HUB, que alimenta o site, com <b>uma linha por ref.</b>: venda, aluguel anual e temporada da mesma ref. ficam juntos. Clique na ref. para abrir a ficha do imóvel (CRM › Imóveis); abaixo dela aparecem o código da Vivere (A1…) quando já ligado (com "?" = a confirmar) e os links: "Site Vivere" abre o anúncio publicado; Contatos do proprietário não ficam aqui: peça ao Claude.</p>
   <div class="filtros"><input id="imv-q" type="search" placeholder="Ex.: Campeche, 2 dorm, 1,5 milhão, Lagoa — não precisa ser exato" value="${esc(fImv.q)}" style="flex:1 1 260px;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit"></div>
   <div class="filtros">${b('fin','todas',`Todas (${GR.length})`)}${b('fin','A',`Locação anual (${n('A')})`)}${b('fin','V',`Venda (${n('V')})`)}${b('fin','T',`Temporada (${n('T')})`)}</div>
   <div id="imv-car">${carFiltrosHTML(fImv.c,'imvc',T.filter(x=>x.ativo).map(x=>x._id))}</div>
@@ -1229,7 +1266,9 @@ function nomeExibK(k){ k=String(k||''); if(!k||k.startsWith('nome:')) return '';
   const saiu=(c&&SAIU_COR.includes(c.situacao))||(f&&SAIU_COR.includes(f.situacao))||ci.saiu;
   if(!saiu||(c&&c.situacao==='parceiro')||ci.parceiro) return '';
   const nm=(c&&(c.nome_completo||c.nome))||(f&&(f.nome_completo||f.nome))||k; return 'Vivere ('+nomePadrao(nm)+')'; }
-function nomeCorretor(k){ if(!k) return '—'; const e=nomeExibK(k); if(e) return e; if(k.startsWith('nome:')) return k.slice(5); const c=(S.corretores||{})[k]; return c?c.nome:k; }
+function nomeCorretor(k){ if(!k) return '—'; const e=nomeExibK(k); if(e) return e; if(k.startsWith('nome:')) return k.slice(5); const c=(S.corretores||{})[k]; return c?c.nome:nomePainel(k); }
+function nomePainel(k){ k=String(k||''); if(!k) return '—'; const L=(((S.site_leads||{})._resumo||{}).corretores||[]).filter(x=>x.painel===k||x.id===k); const N=[...new Set(L.map(x=>x.nome).filter(Boolean))]; if(N.length) return N.join(' e ');
+  const p=((((S.controle||{}).paineis_app||{}).itens)||{})[k]; if(p&&p.nome) return p.nome; const e=nomeExibK(k); if(e) return e; return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(k)?k.split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' '):k; }
 const STL={vendido:['vendido','ok'],visita:['visita','ok'],em_contato:['em contato','info'],sem_retorno:['sem retorno','warn'],descartado:['descartado',''],outro:['outro',''],sem_registro:['sem registro','']};
 // leads que os módulos acrescentam à aba Leads (ex.: Portais = leads do CanalPro ainda fora das planilhas). Mesmo formato de leads_contatos.
 // Captação em dois lados (01/11/2026): módulos com o gancho imoveisCaptados() entregam o imóvel de quem TEM (proprietário que
@@ -1648,11 +1687,11 @@ function pCRMVisao(){
     temAba('inatividade-agenciamento')?{aba:'inatividade-agenciamento',rot:'Agenciamentos',num:nAg,sub:'avisos de 20 dias e divisões em aberto<br>regra vale com o app dos corretores no ar',alerta:false}:null,
     {aba:'pendencias',rot:'Pendências do CRM',num:P.length,sub:(n=>n?`${n} de prioridade alta`:'nenhuma alta')(P.filter(x=>x.prioridade==='alta').length),alerta:P.some(x=>x.prioridade==='alta')},
   ].filter(Boolean);
-  const co=S.controle.coletas||{}; const FONTES=[['leads','Leads','planilhas de campanhas'],['crm','CRM','planilhas dos corretores'],['drive','Drive','03 Negócios']];
+  const co=S.controle.coletas||{}; const FONTES=[['leads','Leads','planilhas de campanhas'],['drive','Drive','03 Negócios']];
   const velhas=FONTES.filter(([f])=>{ const x=co[f]||{}; const d=x.em?diasDesde(String(x.em).slice(0,10)):null; return x.status==='falhou'||d==null||d>3; });
   const fontes=FONTES.map(([f,n,o])=>{ const x=co[f]||{}; const d=x.em?diasDesde(String(x.em).slice(0,10)):null; const ruim=x.status==='falhou'||d==null||d>3;
     return `<span class="chip ${ruim?'falhou':'ok'}" title="${esc(o+(x.msg?' — '+x.msg:''))}"><i></i>${n} · ${x.em?dt(String(x.em).slice(0,10))+(d?` (${d} d)`:''):'sem coleta'}</span>`; }).join(' ');
-  const aviso=velhas.length?`<div class="aviso" style="margin:0 0 14px">Coleta parada ou com falha: <b>${velhas.map(v=>v[1]).join(', ')}</b>. ${velhas.some(v=>v[0]==='imobibrasil')?'Os anúncios só se atualizam com o login no Imobibrasil feito no navegador do app (a rotina nunca digita senha).':''}</div>`:'';
+  const aviso=velhas.length?`<div class="aviso" style="margin:0 0 14px">Coleta parada ou com falha: <b>${velhas.map(v=>v[1]).join(', ')}</b>. O funil dos corretores vem direto do app e não depende dessas coletas.</div>`:'';
   return `<h2>CRM — visão geral</h2><p class="nota">A parte comercial da Vivere num lugar só: anúncios e cadastros de imóveis, mapa, empreendimentos, agenciamentos, leads, funil dos corretores, portais e pessoas. É a base dos painéis dos corretores e do futuro site. Carteira, cobrança, vendas fechadas (contrato, comissão e a receber) e o financeiro ficam em Locação e Financeiro.</p>
   ${aviso}<div class="filtros datas" style="margin-bottom:14px"><span class="rot">Fontes do CRM:</span>${fontes}</div>
   <div class="kpis" style="margin-top:0">${k.map(x=>`<button class="kpi ${x.alerta?'alerta':''}" data-aba="${x.aba}"><span class="rot">${x.rot}</span><span class="num">${x.num}</span><span class="sub">${x.sub}</span></button>`).join('')}</div>
@@ -1792,7 +1831,7 @@ window.HUB={ versao:1, mais, menos, clsVal, S, lista, esc, dt, brl, brl0, hojeIS
   // abre a aba Imóveis mostrando só estes ids de `imoveis` (com um aviso e "Mostrar todos")
   // abre Cadastros › Pessoas no perfil da pessoa (id da ficha da equipe, ib-<id Imobibrasil>, n-<nome> ou id manual)
   abrirUnidade(id){ const m=MODS['cadastro-imoveis']; if(!m||!ABAS.some(a=>a[0]==='cadastro-imoveis')) return; aba='cadastro-imoveis'; try{localStorage.setItem('hubv.aba',aba)}catch(_){}; if(typeof m.foco==='function'){ try{ m.foco(id); }catch(_){} } render(); },
-  pastaDaVenda:v=>pastaDaVenda(v), pastaDoCodigo:c=>pastaDoCodigo(c), contratoAtivo:c=>ativo(c), taxaAdm:x=>taxaAdm(x), diaUtil:d=>diaUtil(d), diasAtrasISO:n=>diasAtrasISO(n), sensivel:o=>sensivel(o), mascaraSens:t=>mascaraSens(t),
+  pastaDaVenda:v=>pastaDaVenda(v), pastaDoCodigo:c=>pastaDoCodigo(c), contratoAtivo:c=>ativo(c), taxaAdm:x=>taxaAdm(x), diaUtil:d=>diaUtil(d), leituraAlude:()=>leituraAlude(), vendasAReceber:()=>vendasAReceber(), nomePainel:k=>nomePainel(k), reajusteContrato:cod=>{ const c=(S.contratos_locacao||{})[cod]; return c?reajusteUnico(Object.assign({_id:cod},c)):{data:'',indice:'',nota:''}; }, diasAtrasISO:n=>diasAtrasISO(n), sensivel:o=>sensivel(o), mascaraSens:t=>mascaraSens(t),
   abrirPessoa(id){ const m=MODS.pessoas; if(!m||!ABAS.some(a=>a[0]==='pessoas')) return; aba='pessoas'; try{localStorage.setItem('hubv.aba',aba)}catch(_){}; if(typeof m.foco==='function'){ try{ m.foco(id); }catch(_){} } render(); },
   rotAba, abaReal,
   // abre uma aba já realçando uma linha (carteira: car-<cód>; vendas: ven-<id>) ou o item de um módulo (alvo → foco)
@@ -2071,10 +2110,10 @@ document.addEventListener('keydown',e=>{ if(e.target.id==='ba-q'&&e.key==='Escap
 /* 13/11/2026 (pedido do Cleiton, tarefa hub-funil-nao-entregues-paginacao): toda tabela com mais de 50 linhas ganha paginação
    50 / 100 por página (a escolha fica guardada por aparelho). Só esconde linhas (atributo data-pg-ocul), nada muda no banco;
    respeita a busca da aba (linha escondida pela busca não conta) e a ordenação (linha de detalhe acompanha a de cima). */
-const PAG_PAG={};
-function pagTam(){ try{ return +localStorage.getItem('hubv.pagTam')===100?100:50; }catch(e){ return 50; } }
+const PAG_PAG={}; let PAG_CEL=20; // celular (23/12/2026, varredura): 20 por vez
+function pagTam(){ if(telaEstreita()) return PAG_CEL; try{ return +localStorage.getItem('hubv.pagTam')===100?100:50; }catch(e){ return 50; } }
 (function(){ if(document.getElementById('pag-css')) return; const st=document.createElement('style'); st.id='pag-css';
-  st.textContent='#conteudo tr[data-pg-ocul]{display:none!important}';
+  st.textContent='#conteudo tr[data-pg-ocul],#conteudo [data-vm-ocul]{display:none!important}';
   document.head.appendChild(st); })();
 function paginaTabelas(){
   const tam=pagTam();
@@ -2085,7 +2124,7 @@ function paginaTabelas(){
     const rows=[...tb.rows]; if(rows.some(r=>[...r.cells].some(c=>c.rowSpan>1))){ limpa(); return; }
     const grupos=[]; rows.forEach(r=>{ const solo=r.cells.length===1&&r.cells[0].colSpan>1; if(solo&&grupos.length) grupos[grupos.length-1].push(r); else grupos.push([r]); });
     const vis=grupos.filter(g=>!g[0].hidden);
-    if(vis.length<=50){ limpa(); return; }
+    if(vis.length<=(telaEstreita()?25:50)){ limpa(); return; }
     const k=chaveTab(t), tot=Math.ceil(vis.length/tam); let p=PAG_PAG[k]||0; if(p>=tot) p=tot-1; if(p<0) p=0; PAG_PAG[k]=p;
     const de=p*tam, ate=Math.min(vis.length,de+tam); const mostrar=new Set(vis.slice(de,ate));
     grupos.forEach(g=>{ const ok=mostrar.has(g)||g[0].hidden; g.forEach(r=>{ if(ok){ if(r.hasAttribute('data-pg-ocul')) r.removeAttribute('data-pg-ocul'); } else if(!r.hasAttribute('data-pg-ocul')) r.setAttribute('data-pg-ocul','1'); }); });
@@ -2102,7 +2141,15 @@ document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closes
 window.paginaTabelas=paginaTabelas;
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-pagsel]'); if(!b) return; try{ localStorage.setItem('hubv.pagTam',b.dataset.pagsel); }catch(_){} if(typeof fOp!=='undefined'){ fOp.pg=0; fOp.pgT=0; } if(typeof fLeads!=='undefined') fLeads.pg=0; Object.keys(PAG_PAG).forEach(x=>PAG_PAG[x]=0); render(); });
 
-let agBarras=false; const pedeBarras=()=>{ if(!agBarras){ agBarras=true; requestAnimationFrame(()=>{ agBarras=false; try{ aplicaBusca(); }catch(_){} try{ ordenaTabelas(); }catch(_){} try{ cartaoAuto(); }catch(_){} try{ paginaTabelas(); }catch(_){} barrasTopo(); }); } };
+// celular: lista de cartões comprida (pendências, pessoas, construções) abre com 20 e um "ver mais" (23/12/2026, varredura)
+const VM_LIM={};
+function verMaisCel(){ const cel=telaEstreita(), busca=!!qAba().trim(); const pais=new Map(); document.querySelectorAll('#conteudo .pend, #conteudo .org-item, #conteudo .pp-grade > *, #conteudo .opl > .opl-item').forEach(u=>{ if(u.closest('.modal')) return; const p=u.parentNode; if(!pais.has(p)) pais.set(p,[]); pais.get(p).push(u); });
+  let n=0; pais.forEach((L,p)=>{ const k=aba+'|'+(n++); const lim=VM_LIM[k]||20; const corta=cel&&!busca&&L.length>lim+5; const ult=L[L.length-1]; let bt=p.querySelector(':scope > .vm-mais');
+    L.forEach((u,i)=>{ const oc=corta&&i>=lim; if(oc!==u.hasAttribute('data-vm-ocul')){ if(oc) u.setAttribute('data-vm-ocul','1'); else u.removeAttribute('data-vm-ocul'); } });
+    if(!corta){ if(bt) bt.remove(); return; } const tx=`Ver mais ${Math.min(20,L.length-lim)} (faltam ${L.length-lim})`;
+    if(!bt){ bt=document.createElement('button'); bt.type='button'; bt.className='btn vm-mais'; bt.style.cssText='display:block;width:100%;margin:10px 0;min-height:44px'; } if(ult.nextSibling!==bt) p.insertBefore(bt,ult.nextSibling); if(bt.textContent!==tx) bt.textContent=tx; bt.dataset.vm=k; }); }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-vm]'); if(!b) return; VM_LIM[b.dataset.vm]=(VM_LIM[b.dataset.vm]||20)+20; verMaisCel(); });
+let agBarras=false; const pedeBarras=()=>{ if(!agBarras){ agBarras=true; requestAnimationFrame(()=>{ agBarras=false; try{ aplicaBusca(); }catch(_){} try{ ordenaTabelas(); }catch(_){} try{ cartaoAuto(); }catch(_){} try{ paginaTabelas(); }catch(_){} try{ verMaisCel(); }catch(_){} barrasTopo(); }); } };
 new MutationObserver(pedeBarras).observe(document.getElementById('conteudo'),{childList:true,subtree:true});
 window.addEventListener('resize',pedeBarras);
 
@@ -2111,10 +2158,69 @@ const tip=document.getElementById('tip');
 document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]'); if(!t){tip.hidden=true;return;} tip.textContent=t.dataset.tip; tip.hidden=false;
   const x=Math.min(window.innerWidth-tip.offsetWidth-8,e.clientX+12), y=Math.max(8,e.clientY-36); tip.style.left=x+'px'; tip.style.top=y+'px';});
 
+/* ---------- cobrança e repasse: uma fonte só, o espelho do Alude (23/12/2026) ----------
+   As coleções antigas (cobrancas, repasses, receita_mensal) pararam em 21/11 e as telas cobravam quem já tinha pago. Aqui o espelho
+   (alude_cobrancas e alude_repasses, gravado a cada operação no Alude) é traduzido para o formato antigo: régua, relatórios, resumo,
+   financeiro, jurídico, brief e o topo leem S.cobrancas, S.repasses e S.receita_mensal como antes e passam a dizer a mesma coisa.
+   Da base antiga só se aproveita o que o espelho não tem: a taxa do repasse feito fora do Alude e a receita que veio da planilha. */
+const ANTIGAS=['cobrancas','repasses','receita_mensal'], ESPELHO=['alude_cobrancas','alude_repasses'], ESP_BRUTO={}, ESP_ERRO={};
+const r2c=v=>Math.round((Number(v)||0)*100)/100;
+// Sobra: boleto ou repasse trocado no Alude continua gravado ao lado do novo. Vale o que apareceu na leitura mais nova do mesmo contrato e mês.
+function semSobras(m){ const novo={}; for(const id in m){ const x=m[id]||{}, k=x.cod+'_'+x.ref, t=Date.parse(x.lido_em)||0; if(t>(novo[k]||0)) novo[k]=t; }
+  const o={}; for(const id in m){ const x=m[id]||{}, t=Date.parse(x.lido_em)||0; if(novo[x.cod+'_'+x.ref]-t>3e5) continue; o[id]=x; } return o; }
+function vencCob(c){ return String(c.venc_boleto||c.venc||'').slice(0,10); }
+function cobDoEspelho(c,hoje){ const venc=vencCob(c), passou=!!venc&&diaUtil(venc)<hoje, s=c.situacao||''; let sit='aberta', semB=false;
+  if(s==='pago'||s==='pago_fora') sit='paga'; else if(s==='cancelado') sit='cancelada';
+  else if(s==='a_emitir'||s==='suspenso'||s==='nao_emitido_vencido'){ semB=passou; sit=passou?'atrasada':'a_emitir'; }
+  else sit=(passou||s==='atrasado')?'atrasada':'aberta';
+  const d=sit==='atrasada'?Math.max(1,dias(venc,hoje)):0, v=r2c(c.total), cb=fichaLoc(c.cod).cobranca||{};
+  const mul=cb.multa_pct!=null?+cb.multa_pct:10, jur=cb.juros_pct_mes!=null?+cb.juros_pct_mes:1;
+  return {cod:c.cod,competencia:c.ref,vencimento:venc,valor:v,situacao:sit,sem_boleto:semB,pago_em:sit==='paga'?(c.pago_em||null):null,valor_pago:sit==='paga'?(c.valor_pago!=null?c.valor_pago:v):null,
+    baixa_manual:s==='pago_fora',dias_atraso:d,multa_est:d?r2c(v*mul/100):0,juros_est:d?r2c(v*jur/100*d/30):0,itens:(c.itens||[]).map(x=>({d:[x.nome,x.descricao].filter(Boolean).join(' - ')+(x.parcela?` - parcela ${String(x.parcela).replace('/',' de ')}`:''),v:r2c(x.valor)})),fonte:'Alude (espelho)',alude_url:c.alude_url||'',lido_em:c.lido_em||''}; }
+function repDoEspelho(r,cob,velho){ const K=r.composicao||[], nm=x=>String(x.nome||''); const soma=f=>r2c(K.filter(f).reduce((t,x)=>t+(Number(x.valor)||0),0));
+  const feito=r.situacao==='pago'||r.situacao==='feito_fora', temK=K.length>0; const int=K.find(x=>/intermedia/i.test(nm(x)));
+  const o=Object.assign({},velho||{},{cod:r.cod,competencia:r.ref,vencimento:String(r.venc_cobranca||'').slice(0,10),fonte:'Alude (espelho)',status:feito?'pago':r.cobranca_paga_em?(r.situacao||'agendado'):'boleto_nao_pago',
+    pago_em:feito?(r.repassado_em||null):null,cobranca_paga_em:r.cobranca_paga_em||null,feito_fora:r.situacao==='feito_fora',alude_url:r.alude_url||'',lido_em:r.lido_em||''}); delete o.h;
+  if(temK){ const adm=soma(x=>/administra/i.test(nm(x))), prop=r2c(r.ao_proprietario), iv=int?Math.abs(Number(int.valor)||0):0, p=nm(int||{}).match(/(\d+)\s*\/\s*(\d+)/), vi=(velho||{}).intermediacao||{};
+    o.taxa_adm_alude=adm; o.intermediacao=int?{valor:r2c(iv),parcela:p?+p[1]:(vi.parcela||1),de:p?+p[2]:(vi.de||1),descricao:nm(int)}:null;
+    if(cob&&cob.pago_em){ const pg=Number(cob.valor_pago!=null?cob.valor_pago:cob.total)||0, tot=Number(cob.total)||0; const al=(cob.itens||[]).filter(x=>/^aluguel/i.test(nm(x))).reduce((t,x)=>t+(Number(x.valor)||0),0);
+      o.multa_juros=r2c(Math.max(0,pg-tot)); o.aluguel_pago=r2c(al-Math.max(0,tot-pg)); o.encargos_boleto=r2c(tot-al); // o desconto de pontualidade sai do aluguel
+      Object.keys(o).filter(k=>/^retid/.test(k)).forEach(k=>delete o[k]); o.retido_vivere=r2c(pg-prop-adm); }
+    o.liquido=r2c(prop-iv); }
+  else if(!feito){ o.aluguel_pago=null; o.multa_juros=null; o.intermediacao=(velho||{}).status==='pago'?null:(velho||{}).intermediacao||null; o.taxa_adm_alude=null; }
+  return o; }
+function receitaDoEspelho(R,V){ const M={}; const m=k=>M[k]=M[k]||{mes:k,adm:0,intermediacao:0,vendas:0,total:0,por_contrato:{}};
+  Object.values(R).forEach(r=>{ if(r.status!=='pago'||!r.pago_em) return; const x=m(r.pago_em.slice(0,7)), p=x.por_contrato[r.cod]=x.por_contrato[r.cod]||{adm:0,intermediacao:0}; const a=Number(r.taxa_adm_alude)||0, i=r.intermediacao?Number(r.intermediacao.valor)||0:0; x.adm+=a; x.intermediacao+=i; p.adm+=a; p.intermediacao+=i; });
+  m(hojeISO().slice(0,7)); const o={};
+  new Set([...Object.keys(M),...Object.keys(V)]).forEach(k=>{ const n=M[k]||{adm:0,intermediacao:0,por_contrato:{}}, v=V[k]||{}; const adm=r2c(Math.max(n.adm,Number(v.adm)||0)), int=r2c(Math.max(n.intermediacao,Number(v.intermediacao)||0));
+    // a venda do mês sem consolidação sai da lista de vendas, pela mesma regra (data do contrato, comissão total, só o que é venda)
+    const ven=V[k]?Number(v.vendas)||0:r2c(Object.values(S.vendas||{}).filter(x=>String(x.data||'').slice(0,7)===k&&!/sem comiss/i.test(String(x.status||''))).reduce((t,x)=>t+(Number(x.comissao_total)||0),0));
+    o[k]=Object.assign({},v,{mes:k,adm,intermediacao:int,vendas:ven,total:r2c(adm+int+ven),por_contrato:Object.assign({},v.por_contrato||{},n.por_contrato)}); });
+  return separaVendas(o); }
+// comissão de venda com situação "A receber" sai do recebido e vai para vendas_a_receber (23/12/2026, varredura)
+function vendasAReceber(){ return Object.entries(S.vendas||{}).filter(([,x])=>/^a receber/i.test(String(x.status||''))&&Number(x.comissao_total)>0).map(([id,x])=>({_id:id,data:x.data,objeto:x.objeto,valor:Number(x.comissao_total)})); }
+function separaVendas(M){ const o={}; const ar={}; vendasAReceber().forEach(x=>{ const k=String(x.data||'').slice(0,7); ar[k]=r2c((ar[k]||0)+x.valor); });
+  Object.entries(M||{}).forEach(([k,r])=>{ const a=Math.min(ar[k]||0,Number(r.vendas)||0); o[k]=a?Object.assign({},r,{vendas:r2c(r.vendas-a),vendas_a_receber:a,total:r2c((Number(r.total)||0)-a)}):r; }); return o; }
+function espelhoPronto(){ return ESPELHO.every(c=>ESP_BRUTO[c]||ESP_ERRO[c])&&ANTIGAS.every(c=>ESP_BRUTO[c]||ESP_ERRO[c]); }
+let ESP_DIA='';
+function montaEspelho(){ if(!espelhoPronto()) return; const b=c=>ESP_BRUTO[c]||{}, hoje=hojeISO(); ESP_DIA=hoje;
+  const C=S.alude_cobrancas=semSobras(b('alude_cobrancas')), R=S.alude_repasses=semSobras(b('alude_repasses'));
+  if(!Object.keys(C).length){ ANTIGAS.forEach(c=>{ S[c]=c==='receita_mensal'?separaVendas(b(c)):b(c); }); } // sem espelho (diretoria, que não vê aluguel): fica como veio
+  else { const cob={}, bruta={}; Object.values(C).sort((x,y)=>vencCob(x).localeCompare(vencCob(y))).forEach(c=>{ if(!c.cod||!c.ref) return; let k=c.cod+'_'+c.ref; if(cob[k]) { let n=2; while(cob[k+'_'+n]) n++; k+='_'+n; } cob[k]=cobDoEspelho(c,hoje); if(!bruta[c.cod+'_'+c.ref]||c.pago_em) bruta[c.cod+'_'+c.ref]=c; });
+    const rep={}; Object.values(R).forEach(r=>{ if(!r.cod||!r.ref) return; const k=r.cod+'_'+r.ref; if(rep[k]&&rep[k].status==='pago') return; rep[k]=repDoEspelho(r,bruta[k],b('repasses')[k]); });
+    S.cobrancas=cob; S.repasses=rep; S.receita_mensal=receitaDoEspelho(rep,b('receita_mensal')); }
+  [...ESPELHO,...ANTIGAS].forEach(c=>{ carregado[c]=true; }); }
+// leitura do Alude: quando foi e se já passou de 1 dia útil (aí a cobrança fica travada até ler de novo)
+function leituraAlude(){ const e=(S.alude_espelho_controle||{}).ultima_leitura||{}; const em=e.recebido_em||(((S.controle||{}).coletas||{}).alude||{}).em||''; if(!em) return {em:'',dia:'',velha:true};
+  const dia=new Date(Date.parse(em)-3*3600e3).toISOString().slice(0,10); return {em,dia,velha:diaUtil(new Date(Date.parse(dia+'T00:00:00Z')+864e5).toISOString().slice(0,10))<hojeISO()}; }
+
 const ASSINADAS={};
-function assina(c){ if(!S[c]) S[c]={}; if(!DB||ASSINADAS[c]) return; ASSINADAS[c]=true;
-  DB.collection(c).onSnapshot(snap=>{ const m={}; snap.docs.forEach(d=>{ if(d.exists) m[d.id]=d.data(); }); S[c]=m; carregado[c]=true; if(c==='construcoes') carregaModulos(); pede(); },
-    err=>{ if(err&&err.code==='revoked') document.getElementById('sem-banco').hidden=false; }); }
+function assina(c){ if(!S[c]) S[c]={}; if(!DB||ASSINADAS[c]) return; ASSINADAS[c]=true; const doEsp=ANTIGAS.includes(c)||ESPELHO.includes(c);
+  DB.collection(c).onSnapshot(snap=>{ const m={}; snap.docs.forEach(d=>{ if(d.exists) m[d.id]=d.data(); });
+      if(doEsp){ ESP_BRUTO[c]=m; montaEspelho(); } else { S[c]=m; carregado[c]=true; if(c==='fichas-locacao_dados'||c==='vendas') montaEspelho(); }
+      if(c==='construcoes') carregaModulos(); pede(); },
+    err=>{ if(doEsp){ ESP_ERRO[c]=true; montaEspelho(); pede(); } if(err&&err.code==='revoked') document.getElementById('sem-banco').hidden=false; }); }
+setInterval(()=>{ if(ESP_DIA&&ESP_DIA!==hojeISO()){ montaEspelho(); pede(); } },6e5); // virou o dia com a tela aberta: refaz os dias de atraso
 render();
 const espera=setTimeout(()=>{ if(!DB) document.getElementById('sem-banco').hidden=false; },10000);
 (window.claude&&window.claude.use?window.claude.use('db'):Promise.resolve(null)).then(db=>{

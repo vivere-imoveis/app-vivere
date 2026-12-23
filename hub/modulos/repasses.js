@@ -26,7 +26,8 @@
     const sub = base ? base + '\\' + A[0].sub : '';
     return `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px">${A.map((a) => `<a class="btn" href="https://drive.google.com/drive/search?q=${encodeURIComponent('"' + String(a.nome).replace(/\.pdf$/i, '') + '"')}" target="_blank" rel="noopener" title="${esc(a.nome)}">${esc(ROT_ARQ[a.tipo] || 'PDF')}</a>`).join('')}${sub ? `<a class="btn pasta" href="abrirpasta:${encodeURIComponent(sub)}" target="_blank" rel="noopener" data-abrir-pasta="${esc(sub)}" title="Abre a pasta no Explorador e copia o caminho">Pasta</a>` : ''}</div>`;
   };
-  const reps = () => H.lista(CR);
+  // 23/12/2026 (varredura): "agendado" sem o aluguel pago só espera o locatário; não conta como repasse a sair
+  const reps = () => H.lista(CR).map((r) => (r.situacao === 'agendado' && !r.cobranca_paga_em ? Object.assign({}, r, { situacao: 'aguarda_pagamento' }) : r));
   const mesDe = (r) => String(r.venc_cobranca || r.ref || '').slice(0, 7);
   const valorProp = (r) => ((+r.ao_proprietario || 0) === 0 && !['pago', 'feito_fora', 'agendado'].includes(r.situacao) ? null : +r.ao_proprietario || 0);
   const vivere = (r) => (r.composicao || []).filter((x) => /^Vivere/.test(x.nome || '')).reduce((t, x) => t + (+x.valor || 0), 0);
@@ -59,7 +60,7 @@
     const cards = `<div class="resumo-cob">
       <div class="card"><div class="s">Repassados</div><div class="num" style="color:var(--ok)">${feitos.length}</div><div class="s">${brl(soma(feitos, (r) => r.ao_proprietario))}</div></div>
       <div class="card"><div class="s">Agendados</div><div class="num">${agend.length}</div><div class="s">${brl(soma(agend, (r) => r.ao_proprietario))}</div></div>
-      <div class="card"><div class="s">Pendentes</div><div class="num" style="color:var(--${pend.length ? 'warn' : 'muted'})">${pend.length}</div><div class="s">não agendados ou sem pagamento</div></div>
+      <div class="card"><div class="s">Pendentes</div><div class="num" style="color:var(--${pend.length ? 'warn' : 'muted'})">${pend.length}</div><div class="s">esperam o aluguel ou não agendados</div></div>
       <div class="card"><div class="s">Taxa da Vivere</div><div class="num">${brl(soma(doMes, vivere))}</div><div class="s">no mês</div></div>
     </div>`;
     const linhas = doMes.map((r) => `<tr id="rep-${esc(r.cod)}-${esc(mesDe(r))}">

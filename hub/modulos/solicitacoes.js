@@ -208,13 +208,13 @@ div.kpis.sol-kpis.sol-kpis{grid-template-columns:repeat(4,minmax(0,1fr))!importa
     if (hist) {
       const dc = DEC[decStatus(x, s)] || ['—', ''];
       return `<div class="opl-item" id="sol-${esc(x._id)}"><div class="sol-lin"><button type="button" class="abre" data-sol-abre="${esc(x._id)}" aria-label="${esc(aria)}"></button>
-        <span class="c c-ref"><b>${esc(x.ref || '—')}</b></span><span class="c c-tipo">${esc(TIPO_CURTO[x.tipo] || x.tipo)}</span><span class="c c-cor">${esc(cor)}</span><span class="c c-env">${dtC(env)}</span>
+        <span class="c c-ref">${window.HUB_FICHA && window.HUB_FICHA.mini ? window.HUB_FICHA.mini(x.ref) : ''}<b>${esc(x.ref || '—')}</b></span><span class="c c-tipo">${esc(TIPO_CURTO[x.tipo] || x.tipo)}</span><span class="c c-cor">${esc(cor)}</span><span class="c c-env">${dtC(env)}</span>
         <span class="c c-dec">${pill(dc)}</span><span class="c c-em"><i class="rt">Decidido em </i>${dtH(decididoEm(x, s))}</span><span class="c c-por"><i class="rt">Por </i>${esc(porNome(x, s) || '—')}</span><span class="c c-seta" aria-hidden="true">▸</span>
         <span class="c c-meta">${esc(meta)}</span></div></div>`;
     }
     const ck = s.pode ? `<input type="checkbox" data-sol-ck="${esc(x._id)}" ${F.sel.has(x._id) ? 'checked' : ''} aria-label="Selecionar ${esc(x.ref || 'pedido')} para decidir em lote">` : '';
     return `<div class="opl-item" id="sol-${esc(x._id)}"><div class="sol-lin"><button type="button" class="abre" data-sol-abre="${esc(x._id)}" aria-label="${esc(aria)}"></button>
-      <span class="ck">${ck}</span><span class="c c-ref"><b>${esc(x.ref || '—')}</b></span><span class="c c-tipo">${esc(TIPO_CURTO[x.tipo] || x.tipo)}</span><span class="c c-cor">${esc(cor)}</span><span class="c c-env">${dtC(env)}</span>
+      <span class="ck">${ck}</span><span class="c c-ref">${window.HUB_FICHA && window.HUB_FICHA.mini ? window.HUB_FICHA.mini(x.ref) : ''}<b>${esc(x.ref || '—')}</b></span><span class="c c-tipo">${esc(TIPO_CURTO[x.tipo] || x.tipo)}</span><span class="c c-cor">${esc(cor)}</span><span class="c c-env">${dtC(env)}</span>
       <span class="c c-est">${pill(s.est === 'decidida_hub' ? [(DEC[s.d.status] || [''])[0] + ' no HUB', 'info'] : st)}</span>
       <span class="c c-falta n${fl ? ' tem' : ''}" title="Itens que faltam no cadastro"><i class="rt">Faltam </i>${x.tipo === 'novo_imovel' ? fl : '—'}</span>
       <span class="c c-sug" title="${esc(sg ? sg.motivo || '' : '')}">${x.tipo === 'captacao' ? 'Decidir na Captação' : sg ? `<i class="rt">Sugestão: </i><b>${esc(ACAO_ROT[sg.acao] || sg.acao)}</b>${sg.origem === 'regra' ? ' · regra' : ' · IA'}` : '—'}</span>

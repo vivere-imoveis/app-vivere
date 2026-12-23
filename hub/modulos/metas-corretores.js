@@ -27,7 +27,7 @@
   const quem = () => { try { return (H.usuario && (H.usuario.nome || H.usuario.email)) || 'Diretoria (HUB)'; } catch (_) { return 'Diretoria (HUB)'; } };
 
   function cel(k, meta, real, per) {
-    if (meta == null) return '<td class="n s">—</td>';
+    if (!meta) return `<td class="n s">${real ? fmt(k, real) + '<span class="s"> sem meta</span>' : '—'}</td>`;
     const esp = meta * fracao(per), p = meta > 0 ? real / meta : 1;
     const cor = real >= meta ? 'ok' : real + 1e-9 >= esp ? 'ok' : real >= esp * 0.6 ? 'warn' : 'bad';
     return `<td class="n" title="esperado hoje: ${esc(k === 'vgv' ? reais(esp) : Math.ceil(esp))}"><b style="color:var(--${cor === 'ok' ? 'ok' : cor === 'warn' ? 'warn' : 'bad'})">${fmt(k, real)}</b><span class="s"> / ${fmt(k, meta)} · ${Math.round(p * 100)}%</span></td>`;

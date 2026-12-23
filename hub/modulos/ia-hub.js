@@ -144,7 +144,7 @@
     + 'Use as ferramentas para ler os dados do HUB antes de responder; nunca invente número, nome ou data. Se o dado não estiver no HUB, diga isso em uma linha. '
     + 'CPF, CNPJ, telefone e e-mail chegam mascarados: não peça nem tente reconstruir. Seja econômico: peça só os campos de que precisa e use contar/somar para totais.\n'
     + 'Guia das coleções (confirme os campos com listar_colecoes): imoveis = anúncios do site (base do HUB, fonte única desde 28/11/2026); contratos_locacao = carteira de locação; cobrancas = cobranças e inadimplência; '
-    + 'repasses = repasses aos proprietários; receita_mensal = receita por mês; vendas = vendas fechadas; recebimentos_cleiton = recebimentos; leads, crm_leads e crm = leads e funil dos corretores; '
+    + 'repasses = repasses aos proprietários; receita_mensal = receita por mês (vendas_a_receber = comissão ainda não recebida); cobrancas, repasses e receita_mensal já vêm da leitura mais nova do Alude; vendas = vendas fechadas; recebimentos_cleiton = recebimentos; leads, crm_leads e crm = leads e funil dos corretores; '
     + 'oportunidades = ofertas de imóveis para leads; pendencias = pendências calculadas pela rotina diária; tarefas = tarefas; corretores = equipe; controle = estado das coletas e da rotina; '
     + 'construcoes = construções e módulos do HUB; documentos = documentos.\n'
     + 'Escreva em português do Brasil, direto, conclusão primeiro, sem rodeio, sem markdown (nada de **, # ou tabelas); listas com "- ". Valores em R$ no formato brasileiro.';

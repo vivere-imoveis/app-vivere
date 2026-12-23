@@ -31,6 +31,14 @@
     if (!CI || sig !== CI_SIG) { CI = {}; CI_SIG = sig; Object.values(C).forEach((doc) => { const i = (doc && doc.i) || {};
       Object.keys(i).forEach((k) => { const v = i[k]; if (typeof v !== 'string' || !v) return; if (/^https?:/i.test(v)) { if (!CI[k]) CI[k] = v; } else CI[k] = v; }); }); }
     const v = CI[anuId] || null; return v && /^https?:/i.test(v) ? null : v; }
+  // 23/12/2026 (vis-hub-fotos-imoveis): miniatura pronta para qualquer lista. Aceita id do anúncio, ref. ou lista deles; usa só as
+  // capas que já vêm do banco (nada é copiado de novo). Sem foto = vazio, ou o quadrinho "sem foto" quando vazio = true.
+  let PR = null, PR_DE = null;
+  function idsDe(q) { const I = H.S.imoveis || {}; if (PR_DE !== I || !PR) { PR_DE = I; PR = {}; Object.keys(I).forEach((id) => { const x = I[id] || {}; const r = String(x.ref || '').toUpperCase(); if (r) (PR[r] = PR[r] || []).push(id); });
+      Object.values(PR).forEach((L) => L.sort((a, b) => ((I[b] || {}).ativo ? 1 : 0) - ((I[a] || {}).ativo ? 1 : 0))); }
+    return (Array.isArray(q) ? q : [q]).flatMap((x) => { const s = String(x == null ? '' : x).trim(); return !s ? [] : I[s] ? [s] : PR[s.toUpperCase()] || []; }); }
+  function mini(q, vazio) { let u = null; try { for (const id of idsDe(q)) { u = capa(id); if (u) break; } } catch (e) { u = null; }
+    return u ? `<img class="hub-mini" src="${esc(u)}" alt="" loading="lazy">` : vazio ? '<span class="hub-mini sem">sem foto</span>' : ''; }
   let FI = null, FI_SIG = '';
   function guardadas(anuId) { const C = H.S[FT] || {}; const sig = Object.keys(C).map((k) => k + ':' + ((C[k] || {}).em || '')).join('|');
     if (!FI || sig !== FI_SIG) { FI = {}; FI_SIG = sig; Object.values(C).forEach((doc) => Object.assign(FI, (doc && doc.i) || {})); } return FI[anuId] || null; }
@@ -126,7 +134,7 @@
     if (e.target.closest('[data-fi-x]') || e.target.id === 'fi-vis') fecha();
   });
 
-  window.HUB_FICHA = { bloco, de, url, capa, quadros, versao: '2026-11-17.1' };
+  window.HUB_FICHA = { bloco, de, url, capa, mini, quadros, versao: '2026-12-23.1' };
   H.registrar({ id: ID, colecoes: [CF, FT] }); // GAL e CAP: pedeDados(), na 1ª tela que usa foto
 })();
 /* m2-privativa-20261107: R$/m² de área privativa (HUB.m2) */

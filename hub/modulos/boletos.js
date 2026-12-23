@@ -26,7 +26,7 @@
   const itensHtml = (it) => {
     it = it || [];
     if (!it.length) return '';
-    return `<details><summary class="s" style="cursor:pointer">${it.length} itens</summary><div style="margin-top:6px;display:grid;gap:2px">${
+    return `<details><summary class="s" style="cursor:pointer">${it.length} ${it.length === 1 ? 'item' : 'itens'}</summary><div style="margin-top:6px;display:grid;gap:2px">${
       it.map((i) => { const v = +i.valor || 0; const nm = (i.nome || '') + (i.parcela ? ' ' + i.parcela : '') + (i.descricao ? ' (' + i.descricao + ')' : '');
         return `<div class="vlin"><span>${esc(nm)}</span><span class="vr ${v < 0 ? 'vmenos' : ''}">${v < 0 ? H.menos(-v) : brl(v)}</span></div>`; }).join('')
     }</div></details>`;

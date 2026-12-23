@@ -73,12 +73,14 @@
   const encSeguro = (al) => (al.encargos_cobranca || []).find((e) => e.categoria === 'Seguro incêndio' || /seguro/i.test(e.nome || ''));
 
   // ------------------------------------------------------------ alertas da carteira (contrato + seguro), calculados na tela
+  // 23/12/2026: a mesma regra da Carteira e dos Relatórios (núcleo)
+  const rjDe = (cod) => (typeof H.reajusteContrato === 'function' ? H.reajusteContrato(cod) : { data: proxReajuste(cod), indice: vv(cod, 'indice') || '', nota: '' });
   function alertas() {
     const h = hoje(), A = [];
     fichas().filter((f) => ativo(f._id)).forEach((f) => {
-      const cod = f._id, fim = vv(cod, 'fim'), pr = proxReajuste(cod), gv = vv(cod, 'garantia_vencimento'), sf = (f.seguro || {}).vigencia_fim || (f.alude || {}).seguro_incendio_venc;
+      const cod = f._id, fim = vv(cod, 'fim'), gv = vv(cod, 'garantia_vencimento'), sf = (f.seguro || {}).vigencia_fim || (f.alude || {}).seguro_incendio_venc;
       if (isoOk(fim) && vv(cod, 'prazo_indeterminado') !== true) { const d = dias(h, fim); if (d <= 90 && d >= 0) A.push({ cod, tipo: 'fim', data: fim, dias: d, nivel: corDias(d, 30, 90) || 'warn', txt: `contrato termina ${emDias(d)} (${dt(fim)})` }); }
-      if (pr) { const d = dias(h, pr); if (d <= 30) A.push({ cod, tipo: 'reajuste', data: pr, dias: d, nivel: 'warn', txt: `reajuste ${emDias(d)} (${dt(pr)}${vv(cod, 'indice') ? ' · ' + vv(cod, 'indice') : ''})` }); }
+      const RJ = rjDe(cod); if (RJ.data) { const d = dias(h, RJ.data); if (d <= 30) A.push({ cod, tipo: 'reajuste', data: RJ.data, dias: d, nivel: 'warn', txt: `reajuste ${emDias(d)} (${dt(RJ.data)}${RJ.indice ? ' · ' + RJ.indice : ''})` }); }
       if (isoOk(gv)) { const d = dias(h, gv); if (d <= 60) A.push({ cod, tipo: 'garantia', data: gv, dias: d, nivel: corDias(d, 30, 60) || 'warn', txt: `garantia (${vv(cod, 'garantia') || '—'}) vence ${emDias(d)} (${dt(gv)})` }); }
       if (isoOk(sf)) { const d = dias(h, sf); if (d <= 30) A.push({ cod, tipo: 'seguro', data: sf, dias: d, nivel: 'bad', txt: `seguro incêndio vence ${emDias(d)} (${dt(sf)})` }); }
     });
@@ -92,14 +94,14 @@
   }
   const celContrato = (cod) => {
     if (!ct(cod)) return '<span class="s">contrato não lido</span>';
-    const fim = vv(cod, 'fim'), pr = proxReajuste(cod), gv = vv(cod, 'garantia_vencimento'), h = hoje();
+    const fim = vv(cod, 'fim'), RJ = rjDe(cod), gv = vv(cod, 'garantia_vencimento'), h = hoje();
     const dF = isoOk(fim) ? dias(h, fim) : null, cF = dF == null ? '' : corDias(dF, 30, 90), a = atual(cod), ds = indetDesde(cod);
     const alu = a && Number(a.aluguel) > 0 ? `<span class="s"><b style="color:var(--ink)">aluguel atual ${brl(a.aluguel)}</b>${vv(cod, 'aluguel') != null ? ` · contrato ${brl(vv(cod, 'aluguel'))}` : ''}</span>` : '';
     if (vv(cod, 'prazo_indeterminado') === true || ds) return `prazo indeterminado${ds ? `<span class="s">segue por prazo indeterminado desde ${dt(ds)}</span>` : isoOk(fim) ? `<span class="s">prazo original até ${dt(fim)}</span>` : ''}`
-      + (pr ? `<span class="s">reajuste ${dt(pr)}${vv(cod, 'indice') ? ' · ' + esc(vv(cod, 'indice')) : ''}</span>` : '')
+      + (RJ.data ? `<span class="s">reajuste ${dt(RJ.data)}${RJ.indice ? ' · ' + esc(RJ.indice) : ''}${RJ.nota ? ' · ' + esc(RJ.nota) : ''}</span>` : '')
       + (isoOk(gv) ? `<span class="s">garantia vence ${dt(gv)}</span>` : '') + alu;
     return `${isoOk(fim) ? `até ${dt(fim)}<span class="s"${cF ? ` style="color:var(--${cF})"` : ''}>${dF < 0 ? `venceu há ${-dF} dias` : `termina em ${dF} dias`}</span>` : '<span class="s">fim não encontrado</span>'}`
-      + (pr ? `<span class="s">reajuste ${dt(pr)}${vv(cod, 'indice') ? ' · ' + esc(vv(cod, 'indice')) : ''}</span>` : '')
+      + (RJ.data ? `<span class="s">reajuste ${dt(RJ.data)}${RJ.indice ? ' · ' + esc(RJ.indice) : ''}${RJ.nota ? ' · ' + esc(RJ.nota) : ''}</span>` : '')
       + (isoOk(gv) ? `<span class="s">garantia vence ${dt(gv)}</span>` : '') + alu;
   };
 
@@ -195,7 +197,7 @@
       ${linha('Desconto de pontualidade', esc(cb.desconto_pontualidade || '—'))}${linha('Boleto aprovado sozinho', sn(cb.gera_boleto_sozinho))}${linha('Gera a cobrança', cb.dias_antes_boleto != null ? cb.dias_antes_boleto + ' dias antes' : '—')}
       ${linha('Avisos por e-mail', sn(cb.aviso_email))}${linha('Avisos por WhatsApp/SMS', sn(cb.aviso_whatsapp_sms))}
       ${cb.obs_cobrancas ? linha('Obs. das cobranças', esc(cb.obs_cobrancas)) : ''}${cb.obs_locacao && cb.obs_locacao !== cb.obs_cobrancas ? linha('Obs. da locação', esc(cb.obs_locacao)) : ''}</div></div>`;
-    const rep = `<div class="card"><h2>Repasse, garantia e reajuste</h2><div style="margin-top:8px">
+    const rep = `<div class="card"><h2>Repasse, garantia e reajuste (como está no Alude)</h2><div style="margin-top:8px">
       ${linha('Repasse automático', sn(rp.automatico))}${linha('Relatório ao proprietário', sn(rp.aviso_proprietario))}${linha('Mostra valores da imobiliária', sn(rp.mostra_valores_imobiliaria))}
       ${linha('Garantia', esc(gr.tipo || '—') + (gr.valor ? ' · ' + brl(gr.valor) : ''))}${gr.renovacao ? linha('Renovação da garantia', dt(gr.renovacao)) : ''}
       ${linha('Índice de reajuste', esc(({ igpm: 'IGP-M', ipca: 'IPCA', ivar: 'IVAR', incc: 'INCC', fixed: 'percentual fixo' })[rj.indice] || rj.indice || '—'))}
@@ -226,7 +228,7 @@
           sub: [(f.seguro || {}).seguradora, (f.seguro || {}).apolice].filter(Boolean).join(' · '), ir: { aba: ID, alvo: f._id } }));
     },
   });
-  H.carteiraContratos = { alertas, proxReajuste, ficha: (cod) => ct(cod) };
+  H.carteiraContratos = { alertas, proxReajuste, indetDesde: (cod) => indetDesde(cod), ficha: (cod) => ct(cod) };
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-fichas-ver]'); if (b) { F.cod = b.dataset.fichasVer || null; H.pede(); window.scrollTo(0, 0); return; }
     const c = e.target.closest('[data-fichas-carteira]'); if (c) { H.irPara('carteira', 'car-' + c.dataset.fichasCarteira); }

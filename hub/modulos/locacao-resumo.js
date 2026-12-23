@@ -72,6 +72,8 @@
   }
   const separa = (bruto, d, liquido) => { const notaV = r2(bruto * d.nota); const corrV = liquido != null ? r2(bruto - notaV - liquido) : r2((bruto - notaV) * d.corr);
     return { notaV, corrV, liquido: liquido != null ? r2(liquido) : r2(bruto - notaV - corrV) }; };
+  // 23/12/2026: o Financeiro soma a mesma provisão no A receber
+  H.intermediacaoAReceber = () => { try { return H.lista('contratos_locacao').flatMap((c) => intermediacao(c).prov); } catch (e) { return []; } };
   function intermediacao(c) {
     const total = Number((pl(c).intermediacao || {}).valor_bruto) || 0; const f = fatorInt(c);
     const it = itensInt().filter((x) => x.cod === c._id);
@@ -119,7 +121,8 @@
         return;
       }
       H.lista('repasses').filter((r) => r.cod === cod && r.status !== 'pago' && r.vencimento).forEach((r) => {
-        const noMes = String(r.vencimento).slice(0, 7) === alvo, atraso = r.vencimento < hoje();
+        const noMes = String(r.vencimento).slice(0, 7) === alvo, atraso = r.vencimento < hoje() && !r.cobranca_paga_em; // aluguel já pago com repasse a sair não é atraso
+       
         if (!noMes && !atraso) return; achou = true;
         L.push({ c, cod, data: r.vencimento, como: 'boleto do Alude (retido no repasse)', ref: 'competência ' + mesTxt(r.competencia), bruto: ad || r2(r.taxa_adm_alude), alude: Math.abs((Number(r.taxa_adm_alude) || 0) - ad) > 1 ? Number(r.taxa_adm_alude) : null, atraso: atraso && !noMes });
       });
@@ -221,7 +224,7 @@
   .lr-card .meter{margin:6px 0}
   .lr-ordpor{display:none;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;font-size:12px;color:var(--muted)}
   .lr-ordpor .btn{padding:4px 9px;font-size:12px}
-  @media (max-width:700px){.lr-ordpor{display:flex}}
+  /* 23/12/2026: no celular quem ordena é a barra do núcleo; esta repetia os mesmos botões */
   h2.lr-sec{margin:30px 0 8px}
   .lr-tab td.n,.lr-tab th.n{text-align:right;white-space:nowrap}
   .lr-tab tfoot td{font-weight:600;border-top:2px solid var(--line)}
