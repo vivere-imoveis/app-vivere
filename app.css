@@ -310,3 +310,14 @@ html.embed main#conteudo{padding-top:14px}
 #acRaiz .linha-acoes a:not(.btn),#acRaiz td a.s,#acRaiz dl.campos a{display:inline-flex;align-items:center;min-height:40px}
 #acRaiz .ops-b label{min-height:40px}
 }
+/* 23/12/2026 — Outras imobiliárias: cada imobiliária e portal com o link do seu anúncio (igual no app-nativo.css) */
+#acRaiz .ou-fontes{display:grid;gap:4px}
+#acRaiz .ou-fontes div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+#acRaiz .ou-fontes b{font-weight:600}
+#acRaiz .ou-fontes span{display:flex;flex-wrap:wrap;gap:0 10px;font-size:13px}
+#acRaiz .ou-fontes a{white-space:nowrap}
+#acRaiz .ou-fontes i{font-style:normal;color:var(--muted)}
+@media (max-width:900px){#acRaiz td:has(.ou-fontes){grid-column:1/-1}
+#acRaiz .ou-fontes{gap:0}
+#acRaiz .ou-fontes div{align-items:center;min-height:40px}
+#acRaiz .ou-fontes a{display:inline-flex;align-items:center;min-height:40px}}
