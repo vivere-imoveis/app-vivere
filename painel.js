@@ -3981,7 +3981,7 @@ async function decidir(id, status) {
 }
 
 // ---------- Prazos da Vivere ----------
-const PRAZOS_PADRAO = { primeiro_contato_h: 1, info_cliente_dias: 1, proposta_retorno_dias: 3, lead_parado_dias: 7, recontato_dias: 15, agenc_aviso_dias: 30, agenc_limite_dias: 60, agenc_inicio: '2026-10-25' };
+const PRAZOS_PADRAO = { primeiro_contato_h: 1, info_cliente_dias: 1, proposta_retorno_dias: 3, lead_parado_dias: 7, recontato_dias: 15, agenc_aviso_dias: 30, agenc_limite_dias: 60, agenc_inicio: '2026-11-25' };   // 23/12/2026: início em 25/11, igual ao HUB (era 25/10)
 const PRAZOS_ROT = [
   ['primeiro_contato_h', 'Primeiro contato com lead novo', 'horas'],
   ['info_cliente_dias', 'Enviar informações pedidas pelo cliente', 'dias'],
@@ -3991,7 +3991,8 @@ const PRAZOS_ROT = [
   ['agenc_aviso_dias', 'Agenciamento sem atualização: aviso (falta atualizar)', 'dias'],
   ['agenc_limite_dias', 'Agenciamento sem atualização: anúncio considerado desatualizado', 'dias'],
 ];
-const PZ = () => ({ ...PRAZOS_PADRAO, ...(S.prazos || {}) });
+// a contagem do agenciamento nunca começa antes de 25/11/2026 (sem retroagir), mesmo com data antiga gravada em controle/prazos
+const PZ = () => { const p = { ...PRAZOS_PADRAO, ...(S.prazos || {}) }; if (!(p.agenc_inicio > PRAZOS_PADRAO.agenc_inicio)) p.agenc_inicio = PRAZOS_PADRAO.agenc_inicio; return p; };
 const somaDias = (iso, n) => { const d = new Date(iso.slice(0, 10) + 'T12:00'); d.setDate(d.getDate() + Number(n || 0)); return d.toISOString().slice(0, 10); };
 // trocas-agenc-60d (03/12/2026): regras do agenciamento (reunião de 23/11/2026, vigência dez/2026) — texto para o corretor
 function regrasAgencHTML(aberto) {
@@ -4069,7 +4070,8 @@ async function salvarPrazos() {
 const TIPOS_AGENC = ['Conversa com o proprietário', 'Visita ao imóvel', 'Fotos novas', 'Ajuste de valor', 'Proposta recebida', 'Atualização do anúncio', 'Outro'];
 function eventosDe(imovelId) { return Object.values(S.eventos).filter((e) => e.imovel_id === imovelId).sort((a, b) => String(b.em).localeCompare(String(a.em))); }
 function ultimoAgenc(imovelId) {
-  const p = PZ(), datas = [p.agenc_inicio];
+  const p = PZ(), datas = [p.agenc_inicio], cad = String((S.meus[imovelId] || {}).cad || '').slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(cad) && cad <= hojeISO()) datas.push(cad);   // imóvel novo conta desde o cadastro
   eventosDe(imovelId).forEach((e) => datas.push(e.em));
   Object.entries(S.sol).forEach(([sid, s]) => { if (s.imovel_id === imovelId && ['pendente', 'aprovada', 'aplicada', 'complemento'].includes(statusDe(sid, s))) datas.push(s.enviado_em || s.criado_em); });
   const ult = datas.filter(Boolean).sort().pop();

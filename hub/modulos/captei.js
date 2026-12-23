@@ -31,7 +31,7 @@
 
   function filtra(L) {
     const q = sem(F.q).trim(), qd = dig(F.q);
-    return L.filter((x) => (!F.sol || (x.solicitante || '') === F.sol) && (!F.mes || mesDe(x) === F.mes) &&
+    return L.filter((x) => (!F.sol || sol(x) === F.sol) && (!F.mes || mesDe(x) === F.mes) &&
       (!q || texto(x).includes(q) || (qd.length >= 6 && (prop(x).telefones || []).some((t) => dig(t).includes(qd)))));
   }
 
@@ -45,16 +45,19 @@
     return `<div class="kpis">${k(L.length, 'Consultas gravadas')}${k(gasto(noMes), 'Capcoins em ' + nomeMes(mesAtual))}${k(ult ? ult.capcoins_saldo_apos : '—', 'Saldo na última consulta')}${k(pend, 'Retornos pendentes')}</div>`;
   }
 
+  // 23/12/2026 (varredura): 'Fulano' e 'Fulano (corretor)' são a mesma pessoa no filtro
+  const base = (s) => String(s || '').replace(/\s*\(.*\)\s*$/, '').trim();
+  const sol = (x) => { const b = base(x.solicitante); if (!b || b.includes(' ')) return b; const L = H.lista(CL).map((y) => base(y.solicitante)).filter((n) => n.startsWith(b + ' ')); return L[0] || b; };
   function porSolicitante(L) {
     const m = new Map();
-    L.forEach((x) => { const s = x.solicitante || '—'; const a = m.get(s) || { n: 0, c: 0 }; a.n++; a.c += +x.capcoins_gastos || 0; m.set(s, a); });
+    L.forEach((x) => { const s = sol(x) || '—'; const a = m.get(s) || { n: 0, c: 0 }; a.n++; a.c += +x.capcoins_gastos || 0; m.set(s, a); });
     if (m.size < 2) return '';
     return `<details class="card" style="margin:0 0 12px"><summary class="s" style="cursor:pointer">Capcoins por solicitante</summary><div class="tabela"><table><thead><tr><th>Solicitante</th><th>Consultas</th><th>Capcoins</th></tr></thead><tbody>${
       [...m.entries()].sort((a, b) => b[1].c - a[1].c).map(([s, a]) => `<tr><td>${esc(s)}</td><td>${a.n}</td><td>${a.c}</td></tr>`).join('')}</tbody></table></div></details>`;
   }
 
   function filtros(L) {
-    const sols = [...new Set(L.map((x) => x.solicitante).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
+    const sols = [...new Set(L.map(sol).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt'));
     const meses = [...new Set(L.map(mesDe).filter(Boolean))].sort().reverse();
     const op = (v, t, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
     return `<div class="filtros" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px">

@@ -626,7 +626,8 @@ window.MultiSel = window.MultiSel || (function () {
     if (it.camada === 'anuncio' && ok('foto') && FOTO[it.imovel] === undefined) buscaFoto(it.imovel);
   }
   function fotoHtml(it) {
-    const f = FOTO[it.imovel];
+    let f = null; try { f = window.HUB_FICHA && window.HUB_FICHA.capa ? window.HUB_FICHA.capa(it.imovel) : null; } catch (_) { f = null; } // 23/12/2026: a capa do banco vale primeiro
+    if (!f) f = FOTO[it.imovel];
     if (f === undefined) return '<span class="s">Carregando a foto…</span>';
     if (!f) return '<span class="s">Sem foto coletada.</span>';
     return `<img src="${esc(f)}" alt="Foto do imóvel ${esc(it.ref)}" loading="lazy">`;
@@ -718,7 +719,7 @@ window.MultiSel = window.MultiSel || (function () {
     if (!SEMPONTO_ABERTO || !sem.length) { el.innerHTML = ''; return; }
     const MOT = { sem_endereco: 'sem endereço', so_bairro: 'só bairro', aproximado: 'endereço incompleto', sem_cep: 'sem CEP', completo: 'aguardando a rotina' };
     el.innerHTML = `<div class="card"><h3>Sem ponto no mapa (${sem.length})</h3><p class="nota">Sem endereço ou ainda não localizados pela rotina (o ponto é calculado na atualização diária do HUB). Endereço incompleto se corrige na seção <b>Links de mapa e localização</b>, no fim desta aba, onde também dá para colar o link do Google Maps.</p>
-      <div class="tabela"><table><thead><tr><th>Item</th><th>Camada</th><th>Bairro</th><th>Motivo</th></tr></thead><tbody>${sem.slice(0, 300).map((it) => `<tr><td>${esc(it.titulo)}</td><td>${esc(CAM[it.camada][0])}</td><td>${esc(it.bairro)}</td><td>${esc(!it.g ? 'sem endereço' : it.pq ? (it.pq.prec === 'cidade' ? 'só a cidade (' + (MOT[it.qual] || it.qual) + ')' : 'endereço não encontrado no mapa') : 'aguardando a rotina')}</td></tr>`).join('')}</tbody></table></div></div>`;
+      <div class="tabela"><table><thead><tr><th>Item</th><th>Camada</th><th>Bairro</th><th>Motivo</th></tr></thead><tbody>${sem.slice(0, 300).map((it) => `<tr><td>${it.camada === 'anuncio' && window.HUB_FICHA && window.HUB_FICHA.mini ? window.HUB_FICHA.mini(it.imovel) : ''}${esc(it.titulo)}</td><td>${esc(CAM[it.camada][0])}</td><td>${esc(it.bairro)}</td><td>${esc(!it.g ? 'sem endereço' : it.pq ? (it.pq.prec === 'cidade' ? 'só a cidade (' + (MOT[it.qual] || it.qual) + ')' : 'endereço não encontrado no mapa') : 'aguardando a rotina')}</td></tr>`).join('')}</tbody></table></div></div>`;
   }
 
   // ------------------------------------------------------------ vista 3D (23/11/2026, tarefa vis-mapa-3d-hub-painel)
@@ -931,7 +932,7 @@ window.MultiSel = window.MultiSel || (function () {
 #mp-raiz .mp-rot-bairro:before{display:none}
 #mp-raiz .mp-perto .mp-rot-bairro{display:block}
 #mp-raiz .leaflet-container{font:inherit;background:var(--mp-agua)}
-#mp-raiz .leaflet-control-attribution{font-size:10px}
+#mp-raiz .leaflet-control-attribution{font-size:10px;background:var(--panel)!important;color:var(--ink)!important}#mp-raiz .leaflet-control-attribution a{color:var(--accent)!important}#mp-raiz .leaflet-control-zoom a{background:var(--panel)!important;color:var(--ink)!important;border-color:var(--line)!important}
 #mp-raiz .mp-ponto.mp-p-link{outline:2px solid var(--c);outline-offset:1px}
 #mp-raiz .mp-rua{fill:none;stroke-linecap:round;stroke-linejoin:round}
 #mp-raiz .mp-rua-1{stroke:var(--mp-via1);stroke-width:3}#mp-raiz .mp-rua-2{stroke:var(--mp-via2);stroke-width:2.4}#mp-raiz .mp-rua-3{stroke:var(--mp-via3);stroke-width:1.6;stroke-opacity:.85}#mp-raiz .mp-rua-4{stroke:var(--mp-via3);stroke-width:1;stroke-dasharray:3 3;stroke-opacity:.8}

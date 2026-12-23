@@ -6,7 +6,7 @@
 // • Fica dentro de Locação › Cobrança (bloco "Régua do dia" no topo; o núcleo chama MODS['regua-cobranca'].bloco()).
 // • Atualização das cobranças por coleta SOB DEMANDA do Alude (sem agendada): o bloco mostra quando o Alude foi lido
 //   e, acima de 3 dias, pede "atualiza as cobranças".
-// Lê: cobrancas, contratos_locacao, repasses, controle (coletas). Não grava nada. Sem CPF/CNPJ, telefone, e-mail ou conta.
+// Lê: cobrancas e repasses (traduzidos do espelho do Alude pelo núcleo), contratos_locacao. Não grava nada. Sem CPF/CNPJ, telefone, e-mail ou conta.
 // Valor atualizado = o mesmo cálculo do Relatório de dívida (HUB.relDivida.calc: IGP-M, juros e multa do contrato, sem honorários).
 (function () {
   const H = window.HUB; if (!H) return;
@@ -116,18 +116,17 @@
     return { hoje, itens };
   }
 
+  // 23/12/2026: a leitura é a do espelho do Alude (núcleo); passou de 1 dia útil, os botões de cobrança travam
   function frescor(hoje) {
-    const co = ((H.S.controle || {}).coletas || {}).alude || {};
-    const em = co.em ? String(co.em) : '';
-    if (!em) return { txt: 'Alude ainda sem leitura registrada', velho: true };
-    const d = new Date(Date.parse(em) - 3 * 3600e3).toISOString().slice(0, 10);
-    const idade = dias(d, hoje);
-    return { txt: `Alude lido em ${dCurto(d)}${idade ? ` (há ${idade} dia${idade === 1 ? '' : 's'})` : ' (hoje)'}`, velho: idade > 3 };
+    const l = H.leituraAlude();
+    if (!l.em) return { txt: 'Alude ainda sem leitura registrada', velho: true };
+    const idade = dias(l.dia, hoje);
+    return { txt: `Alude lido em ${dCurto(l.dia)}${idade > 0 ? ` (há ${idade} dia${idade === 1 ? '' : 's'})` : ' (hoje)'}`, velho: l.velha };
   }
 
   function bloco() {
     const { hoje, itens } = montar(); const fr = frescor(hoje);
-    const aviso = fr.velho ? `<div class="card alerta" style="margin:10px 0"><b>Leitura do Alude desatualizada.</b> Antes de cobrar, peça no chat <b>"atualiza as cobranças"</b> — pagamentos feitos depois da última leitura ainda não aparecem.</div>` : '';
+    const aviso = fr.velho ? `<div class="card alerta" style="margin:10px 0"><b>Leitura do Alude desatualizada.</b> Antes de cobrar, peça no chat <b>"atualiza as cobranças"</b> — pagamentos feitos depois da última leitura ainda não aparecem. Os botões de cobrança voltam depois da leitura.</div>` : '';
     const cab = `<div class="card" style="margin:14px 0" id="regua-dia"><h2>Régua do dia</h2><p class="nota">${esc(fr.txt)} · degraus D-3, D+1, D+5 e D+10; D+15 propõe a notificação extrajudicial; D+30 sem acordo vai ao Jurídico. <b>Nada é enviado ao locatário</b>: copie a mensagem, se quiser. A9, A10 e T1 ficam fora do Alude.</p>${aviso}`;
     if (!itens.length) return `${cab}<p class="nota" style="margin:0">Nenhum aluguel em atraso nem vencendo nos próximos 3 dias.</p></div>`;
     for (const k in MSG) delete MSG[k];
@@ -138,9 +137,10 @@
       const valor = it.atrasos.length ? (it.ilegivel ? '<span style="color:var(--warn)">valor ilegível — conferir no Alude</span>' : `<b>${brl(it.total)}</b><span class="s">boletos ${brl(it.base)}</span>`) : esc(vtxt(it.L[0].valor));
       const pista = it.pistas.length ? `<div class="s" style="color:var(--warn)">Possivelmente pago — conferir (${esc(it.pistas[0])})</div>` : '';
       const marco = it.hojeMarco ? ' <span class="pill info" title="Hoje é o dia deste degrau">hoje</span>' : '';
-      const acoes = [`<button class="btn" data-regua-msg="${esc(it.cod)}">Copiar mensagem</button>`];
-      if (it.atrasos.length) acoes.push(`<button class="btn" data-rel="${esc(it.cod)}">Relatório de dívida</button>`);
-      if (it.deg.id === 'D+15' || it.deg.id === 'D+30') acoes.push(`<button class="btn" data-regua-ped="${esc(it.cod)}" title="Copia o pedido para colar no chat do Claude">${it.deg.id === 'D+15' ? 'Pedir a notificação' : 'Pedir análise jurídica'}</button>`);
+      const trava = fr.velho ? ' disabled' : '';
+      const acoes = [`<button class="btn" data-regua-msg="${esc(it.cod)}"${trava}>Copiar mensagem</button>`];
+      if (it.atrasos.length) acoes.push(`<button class="btn" data-rel="${esc(it.cod)}"${trava}>Relatório de dívida</button>`);
+      if (it.deg.id === 'D+15' || it.deg.id === 'D+30') acoes.push(`<button class="btn" data-regua-ped="${esc(it.cod)}"${trava} title="Copia o pedido para colar no chat do Claude">${it.deg.id === 'D+15' ? 'Pedir a notificação' : 'Pedir análise jurídica'}</button>`);
       if (it.deg.id === 'D+30') acoes.push(`<button class="btn" data-aba="juridico">Abrir Jurídico</button>`);
       MSG['ped:' + it.cod] = (it.deg.id === 'D+15' || it.deg.id === 'D+30') ? pedidoClaude(it) : '';
       return `<tr id="regua-${esc(it.cod)}"><td class="cod"><b>${esc(it.cod)}</b></td><td>${esc(it.loc || '—')}${pista}</td><td class="bols">${comps}</td><td class="n">${valor}</td><td><span class="pill ${it.deg.cls}">${esc(it.deg.id)}</span>${marco}<span class="s">${esc(it.deg.nome)}</span></td><td><span class="pill ${p[1]}">${esc(p[0])}</span><span class="s">${it.perfil.n} atraso${it.perfil.n === 1 ? '' : 's'} em 12 meses</span></td><td>${acoes.join(' ')}</td></tr>`;

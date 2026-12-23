@@ -93,7 +93,7 @@
     const dis = st.salvando ? ' disabled' : '';
     return `<li class="ds-it${ok ? '' : ' fora'}" draggable="true" data-ds-pos="${i}">
       <div class="ds-ft"><span class="ds-n" title="Posição na vitrine">${i + 1}</span>${i >= 8 ? '<span class="ds-larga" title="O 9º e o 10º só aparecem nas telas largas">telas largas</span>' : ''}
-        <img src="${FOTO + esc(String(ref).toLowerCase())}/01.jpg" alt="" loading="lazy" data-ds-falha="1"></div>
+        ${(window.HUB_FICHA && window.HUB_FICHA.mini ? window.HUB_FICHA.mini(ref) : '').replace('class="hub-mini" ', '') || `<img src="${FOTO + esc(String(ref).toLowerCase())}/01.jpg" alt="" loading="lazy" data-ds-falha="1">`}</div>
       <div class="ds-tx"><div class="t"><b>${x && x._id ? `<button class="ci-lk" data-ds-abre="${esc(x._id)}" title="Abrir o anúncio no HUB">${esc(ref)}</button>` : esc(ref)}</b>${x ? `<span class="p">${esc(preco(x.valor))}</span>` : ''}</div>
         <div class="s" title="${esc(sub)}">${esc(sub)}</div>${aviso}</div>
       <div class="ds-ac">

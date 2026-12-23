@@ -134,7 +134,7 @@
       <div class="card"><div class="s">Investido (Meta e Google)</div><div class="num vmenos" data-sens style="white-space:nowrap">${H.menos(tot, brl0)}</div><div class="s">${L.length} campanhas com gasto</div></div>
       <div class="card"><div class="s">Conversas no WhatsApp</div><div class="num">${n0(nc)}</div><div class="s">campanhas de mensagem</div></div>
       <div class="card"><div class="s">Custo médio por conversa</div><div class="num">${cpc(gc, nc)}</div><div class="s">todo o período</div></div>
-      <div class="card"><div class="s">Ativas agora</div><div class="num" style="color:var(--${ativas.length ? 'ok' : 'muted'})">${ativas.length}</div><div class="s">${ativas.length ? esc(ativas.map((c) => c.nome).join(' · ')) : 'nenhuma'}</div></div>
+      <div class="card"><div class="s">Ativas ${(() => { const m = String(((H.S.marketing_controle || {}).info || {}).periodo || '').match(/(\d{2}\/\d{2}\/\d{4})/); return m ? 'em ' + m[1] : 'na última leitura'; })()}</div><div class="num" style="color:var(--${ativas.length ? 'ok' : 'muted'})">${ativas.length}</div><div class="s">${ativas.length ? esc(ativas.map((c) => c.nome).join(' · ')) : 'nenhuma'}</div></div>
     </div>`;
     const anos = Object.keys(A).sort().map((a) => `<tr><td><b>${a}</b></td>${gastoCel(A[a].g)}<td class="n">${A[a].c.size}</td><td class="n">${n0(A[a].nc)}</td><td class="n">${cpc(A[a].gc, A[a].nc)}</td></tr>`).join('');
     const objs = Object.entries(O).sort((x, y) => y[1].g - x[1].g).map(([o, x]) => `<tr><td>${esc(OBJ[o] || o)}</td>${gastoCel(x.g)}<td class="n">${x.n}</td><td class="n">${o === '?' ? '—' : n0(x.r) + ' ' + esc(RES[o] || '')}</td><td class="n">${o === '?' || o === 'alcance' ? '—' : cpc(x.g, x.r)}</td></tr>`).join('');
