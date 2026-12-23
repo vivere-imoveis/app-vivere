@@ -260,7 +260,7 @@
       <li>A exclusividade só conta com o <b>termo assinado anexado</b> aqui no HUB (link do Drive) e dentro do prazo; vencida, volta a ${P.com_placa}%. O app, o cadastro novo e a Vivian só sugerem.</li>
       <li>O corretor mantém o agenciamento atualizado no <b>app, no CRM ou na Vivian</b>: conversa com o proprietário, visita, fotos, descrição, valor e afins. Cada registro zera a contagem.</li>
       <li><b>${c.dias_aviso} dias</b> sem registro: 1º aviso. <b>${c.dias_aviso2} dias</b>: 2º aviso, o último prazo para regularizar.</li>
-      <li><b>Mais de ${c.dias_divisao} dias</b> sem registro: o anúncio passa a ser considerado <b>desatualizado</b> (faixa vermelha do gráfico). Não há divisão do agenciamento: a divisão 50/50 saiu em 03/12/2026.</li>
+      <li><b>${c.dias_divisao} dias ou mais</b> sem registro: o anúncio passa a ser considerado <b>desatualizado</b> (faixa vermelha do gráfico). Não há divisão do agenciamento: a divisão 50/50 saiu em 03/12/2026.</li>
       <li>Não há sorteio a outro corretor.${c.excluir_diretoria ? ' A Diretoria fica fora da contagem.' : ''}</li></ol>
       <p class="nota" style="margin:8px 0 0">Decidida pelo Cleiton em 16/11/2026 e 17/11/2026; vale a partir de ${dt(c.vigencia_desde || '2026-11-25')}, sem retroagir. Desde 03/12/2026 as regras aparecem também no painel dos corretores (Prazos da Vivere e Meus imóveis). Substitui a regra de 24/10/2026 (20% fixo, aviso no 20º dia, divisão 10/10 no 30º).</p></div>`;
   }
@@ -301,10 +301,10 @@
     return '';
   }
 
-  // pizza da atualização (Cleiton, 18/11/2026): verde até 30 dias sem atualização, amarelo de 31 a 60, vermelho acima de 60
+  // pizza da atualização (Cleiton, 18/11/2026): verde até 30 dias sem atualização, amarelo de 31 a 59, vermelho a partir de 60 (23/12/2026)
   // (e o dividido). Mesma contagem da lista (registro do corretor; na prévia, a atualização do anúncio). Clique abre a lista.
-  const FX = { verde: ['Atualizados', 'até 30 dias', 'var(--ok)'], amarelo: ['Falta atualizar', '31 a 60 dias', 'var(--warn)'], vermelho: ['Desatualizados', 'mais de 60 dias', 'var(--bad)'] };
-  const faixaDe = (g) => g.s.st === 'dividido' ? 'vermelho' : g.s.dias == null ? '' : g.s.dias <= 30 ? 'verde' : g.s.dias <= 60 ? 'amarelo' : 'vermelho';
+  const FX = { verde: ['Atualizados', 'até 30 dias', 'var(--ok)'], amarelo: ['Falta atualizar', '31 a 59 dias', 'var(--warn)'], vermelho: ['Desatualizados', '60 dias ou mais', 'var(--bad)'] };
+  const faixaDe = (g) => g.s.st === 'dividido' ? 'vermelho' : g.s.dias == null ? '' : g.s.dias <= 30 ? 'verde' : g.s.dias < 60 ? 'amarelo' : 'vermelho';
   function pizzaSVG(cont, tam) {
     const tot = cont.verde + cont.amarelo + cont.vermelho, r = tam / 2, cx = r, cy = r;
     if (!tot) return `<svg width="${tam}" height="${tam}" viewBox="0 0 ${tam} ${tam}" role="img" aria-label="Sem agenciamentos"><circle cx="${cx}" cy="${cy}" r="${r - 1}" fill="none" stroke="var(--line)" stroke-width="2"/></svg>`;
