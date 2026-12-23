@@ -22,7 +22,7 @@
   const diasDesde = (s) => { const d = dia(s), h = hoje(); return d == null || h == null ? null : Math.max(0, Math.round((h - d) / 864e5)); };
   const dtc = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1].slice(2) : '—'; };
   const brlc = (v) => { v = +v; if (!v) return ''; if (v < 1e5) return 'R$ ' + Math.round(v).toLocaleString('pt-BR'); return v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi' : 'R$ ' + Math.round(v / 1e3) + ' mil'; };
-  const nomeCor = (c) => { try { return H.op.nomeCorretor(c) || c || '—'; } catch (_) { return c || '—'; } };
+  const nomeCor = (c) => { try { const n = H.op.nomeCorretor(c); return n && n !== c ? n : H.nomePainel(c); } catch (_) { return c || '—'; } };
   const prim = (n) => { const p = String(n || '').trim().split(/\s+/)[0] || ''; return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : ''; };
   const ABERTA = (e) => (e || 'Novo') !== 'Fechado' && (e || 'Novo') !== 'Perdido';
   const captacao = (l) => /^locador|^vendedor|proprietario/.test(sem(l.interesse)) || l.canal === 'captacao' || /^cap-/.test(l._id || '');
@@ -219,7 +219,7 @@
     const kpi = (sec, rot, num, sub, al) => `<button class="kpi ${al ? 'alerta' : ''}" data-icrm-sec="${sec}"><span class="rot">${rot}</span><span class="num">${num}</span><span class="sub">${sub}</span></button>`;
     const chipsCor = `<div class="icrm-cor"><button class="btn" data-icrm-cor="todos" aria-pressed="${E.cor === 'todos'}">Todos (${T.length})</button>${cors.map((c) => `<button class="btn" data-icrm-cor="${esc(c)}" aria-pressed="${E.cor === c}">${esc(nomeCor(c))} (${T.filter((x) => (x.cor || '(sem corretor)') === c).length})</button>`).join('')}</div>`;
     const secs = [['briefing', '🌅 Briefing do dia'], ['ligar', '📞 Ligar hoje'], ['reativar', '♻️ Reativar parados'], ['match', '🧩 Match com a carteira'], ['captar', '🏗 O que captar'], ['notas', '📊 Nota de todos']];
-    const corpo = E.sec === 'briefing' ? `<h3>🌅 Briefing do dia por corretor</h3><p class="nota">Resumo para cada corretor começar o dia: quem ligar, quem reativar e os imóveis que combinam. Copie e mande ao corretor (o aviso automático pela Vivian é outra construção, a vis-vivian-alertas-corretores-hub, que vai ler esta mesma conta).</p>${pBriefing(T)}`
+    const corpo = E.sec === 'briefing' ? `<h3>🌅 Briefing do dia por corretor</h3><p class="nota">Resumo para cada corretor começar o dia: quem ligar, quem reativar e os imóveis que combinam. Copie e mande ao corretor (o aviso automático pela Vivian ainda não está ligado).</p>${pBriefing(T)}`
       : E.sec === 'match' ? `<h3>🧩 Match: lead × carteira</h3><p class="nota">Aderência = quanto o imóvel atende ao perfil (tipo, bairro ou empreendimento, valor, dormitórios, vagas), pelo mesmo motor das Ofertas. Até 3 imóveis por lead; para ofertar, abra nas Ofertas.</p>${tabMatch(L)}`
       : E.sec === 'captar' ? `<h3>🏗 O que captar primeiro</h3><p class="nota">Perfis procurados pelos leads abertos e pelas demandas extras ativas sem imóvel com 50% de aderência ou mais na carteira, agrupados por finalidade, tipo e bairro. Ordem: clientes procurando (demanda extra vale 2) × nota média. Copie o pedido para o captador.</p>${tabCaptar(L)}`
       : E.sec === 'reativar' ? `<h3>♻️ Reativar: ${PARADO}+ dias sem contato</h3><p class="nota">Mensagem pronta com o imóvel mais novo do perfil. Copie e passe ao corretor: o envio é sempre dele.</p>${tabParados(L)}`

@@ -338,3 +338,7 @@ html.ph-on #conteudo td.ph-pil-td.lr-l b{color:inherit}
 #ph-link-aviso.ph-vis{opacity:1;transform:translate(-50%,0)}
 body.tc-on #ph-link-aviso{bottom:calc(92px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){#ph-link-aviso{transition:opacity .15s linear;transform:translate(-50%,0)}}
+
+/* 23/12/2026 (varredura): complemento dentro da pílula de valor não gruda no número */
+html.ph-on .ph-pil>.s{display:inline!important;margin-left:6px}
+@media (max-width:760px){html.ph-on .ph-pil:has(>.s){flex-direction:column;align-items:flex-end;border-radius:10px!important}html.ph-on .ph-pil>.s{margin-left:0;white-space:normal!important}}

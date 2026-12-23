@@ -119,6 +119,8 @@ details.car{border:1px solid var(--line);border-radius:8px;padding:6px 10px;marg
 .lnk{white-space:nowrap}
 .vlin{display:flex;flex-direction:column;gap:0;white-space:nowrap;text-align:left;margin-bottom:4px}
 /* Anúncios do site com foto (02/11/2026): miniatura na lista; capa no alto do cartão */
+/* miniatura do imóvel ao lado da ref. em qualquer lista (23/12/2026) */
+img.hub-mini,span.hub-mini{display:inline-flex;width:56px;height:42px;min-width:56px;max-width:none;object-fit:cover;border-radius:6px;border:1px solid var(--line);vertical-align:middle;margin:0 8px 0 0;align-items:center;justify-content:center;background:var(--soft);color:var(--muted);font-size:10px;line-height:1.1;text-align:center}
 td.ta-foto,th.ta-foto{width:72px;min-width:72px;padding-right:0}
 td.ta-foto img{width:64px;min-width:64px;max-width:none;height:48px;object-fit:cover;border-radius:6px;display:block;border:1px solid var(--line)}
 td.ta-foto .sem{display:flex;align-items:center;justify-content:center;width:64px;height:48px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:10px;text-align:center;line-height:1.1}
@@ -137,6 +139,10 @@ button.lk.imv.cod{font:inherit;letter-spacing:inherit}
 td.cod button.lk.imv{font-weight:inherit;letter-spacing:inherit}
 a.btn{text-decoration:none;color:var(--ink);display:inline-block}
 .btn.pasta{font-size:11px;padding:2px 8px;margin-top:4px;white-space:nowrap}
+.pend .acoes .btn.pasta,.filtros .btn.pasta{margin-top:0;font-size:inherit;padding:inherit}.pend .acoes .btn.pasta{font-size:12px;padding:5px 10px}
+@media (max-width:760px){.pag-nav .pp{display:none!important}}
+/* celular: alvo do dedo (23/12/2026, varredura) */
+@media (max-width:760px){#conteudo .btn,#conteudo select{min-height:38px}#conteudo a.btn{display:inline-flex;align-items:center;justify-content:center}#conteudo select{max-width:100%}}
 .btn.drive{margin-left:4px}
 #aviso-pasta{position:fixed;left:50%;bottom:18px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:10px 16px;border-radius:6px;transition:opacity .2s,transform .2s;z-index:60;max-width:calc(100% - 32px);text-align:center}
 #aviso-pasta.visivel{opacity:1;transform:translate(-50%,0)}
@@ -336,6 +342,7 @@ tr.foco td{background:var(--warn-bg);transition:background 1.2s}
 .aviso{background:var(--warn-bg);color:var(--warn);border-radius:6px;padding:10px 14px;margin-top:14px;font-size:13px}
 /* busca ampla de cada aba (26/10/2026): primeira coisa de toda aba */
 .barra-aba{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 0}
+.barra-aba[hidden]{display:none}
 .barra-aba input{flex:1 1 260px;min-width:0;box-sizing:border-box;font:inherit;padding:8px 12px;border:1px solid var(--line);border-left:3px solid var(--teal);border-radius:6px;background:var(--panel);color:var(--ink)}
 .barra-aba input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .barra-aba .ba-res{font-size:12px;color:var(--muted)}
@@ -425,11 +432,11 @@ html[data-privado="1"] .btn-privado .olho-fechado{display:block}
 <!-- reordena-abas:inicio -->
 <script src="modulos/funis-crm.js?v=044a4e9c"></script>
 <script src="modulos/relatorios-crm.js?v=fd0e6fa8"></script>
-<script src="modulos/base-supabase.js?v=fff24d6d"></script>
+<script src="modulos/base-supabase.js?v=ded4985d"></script>
 <script src="nucleo/nucleo-1.js?v=6bdf5597" charset="utf-8"></script>
 <!-- reordena-abas:fim -->
 <script src="nucleo/nucleo-2.js?v=9b652a30" charset="utf-8"></script>
-<script src="nucleo/nucleo-3.js?v=f273df8a" charset="utf-8"></script>
+<script src="nucleo/nucleo-3.js?v=03ac6bb3" charset="utf-8"></script>
 
 <script src="nucleo/nucleo-4.js?v=34912011" charset="utf-8"></script>
 
@@ -667,8 +674,8 @@ body.ml-on.ml-min #ml .ml-topo{justify-content:center}
 </style>
 <script id="icones-vivere" src="nucleo/nucleo-6.js?v=19bd0efa" charset="utf-8"></script>
 <script src="nucleo/nucleo-7.js?v=b72a2264" charset="utf-8"></script>
-<script src="modulos/topo-compacto.js?v=4f7cfb6b"></script>
+<script src="modulos/topo-compacto.js?v=e397ac87"></script>
 <script src="modulos/densidade.js?v=174e274d"></script>
 <script src="modulos/entrada.js?v=b45a7679"></script>
-<link rel="stylesheet" href="modulos/premium-hub.css?v=7abd073d"> <!-- repaginação premium (27/11/2026) -->
+<link rel="stylesheet" href="modulos/premium-hub.css?v=da0f1981"> <!-- repaginação premium (27/11/2026) -->
 <script src="modulos/premium-hub.js?v=0eb49b15" charset="utf-8"></script>

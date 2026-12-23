@@ -13,7 +13,7 @@
   const brl = (v) => { v = +v; if (!v) return ''; return v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi' : v >= 1e3 ? 'R$ ' + Math.round(v / 1e3).toLocaleString('pt-BR') + ' mil' : 'R$ ' + v.toLocaleString('pt-BR'); };
   const valor = (g) => g.vmin && g.vmax ? brl(g.vmin) + ' a ' + brl(g.vmax) : g.vmax ? 'até ' + brl(g.vmax) : g.vmin ? 'a partir de ' + brl(g.vmin) : '—';
   const comodos = (g) => [g.dorm ? g.dorm + '+ dorm.' : '', g.vagas ? g.vagas + '+ vaga' + (g.vagas > 1 ? 's' : '') : ''].filter(Boolean).join(' · ') || '—';
-  const nomeCor = (p) => { const c = ((((H.S.site_leads || {})._resumo || {}).corretores) || []).find((x) => x.id === p); return c ? String(c.nome || p).split(' ')[0] : p; };
+  const nomeCor = (p) => { const c = ((((H.S.site_leads || {})._resumo || {}).corretores) || []).find((x) => x.id === p); return c ? String(c.nome || p).split(' ')[0] : H.nomePainel(p); };
   const familia = (t) => { t = nrm(t); return /cobertura/.test(t) ? 'Cobertura' : /(apart|studio|loft|flat|kitnet|apto)/.test(t) ? 'Apartamento' : /(casa|house|sobrado|geminad)/.test(t) ? 'Casa' : /(terreno|lote|land|gleba)/.test(t) ? 'Terreno' : /(comerc|sala|loja|galp|ponto)/.test(t) ? 'Sala/comercial' : ''; };
   const bairroBate = (bs, b) => { const x = nrm(b); if (!x) return false; if (bs.some((y) => { y = nrm(y); return y && (x === y || x.startsWith(y + ' ') || y.startsWith(x + ' ')); })) return true; const R = window.VIVERE_REGIOES; return !!(R && R.pronto && R.bate(bs, b)); };   // 171: região ou bairro-mãe abrange as sub-regiões
   function grupos() {

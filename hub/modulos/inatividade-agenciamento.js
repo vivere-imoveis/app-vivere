@@ -71,6 +71,8 @@
     const FX = H.S['cadastro-corretores_fichas'] || {}, n0 = semAc(nome).trim();
     // sem o módulo Pessoas, acha a ficha pelo nome ("Deivis Vieira" casa com "Deivis Vieira Gomes")
     if (!id && n0) { const k = Object.keys(FX).find((f) => [FX[f].nome, FX[f].nome_completo].some((v) => v && (semAc(v).trim() === n0 || semAc(v).trim().startsWith(n0 + ' ')))); if (k) id = k; }
+    // nome escrito de outro jeito ('Evandro' e 'Evandro Faria'): junta pela ficha que tem o mesmo nome de exibição (23/12/2026)
+    if (!id && n0) { const k = [...new Set(Object.keys(FX).concat(Object.keys(H.S.corretores || {})))].find((f) => { const alvo = semAc(txt).trim(), o = (H.S.corretores || {})[f] || {}, x = FX[f] || {}; return [x.nome, o.nome].filter(Boolean).some((n) => { let e = n; try { e = H.op.nomeCorretor(n) || n; } catch (_) {} return semAc(e).trim() === alvo; }); }); if (k) id = k; }
     const ficha = id ? (FX[id] || null) : null;
     return { id, chave: id || 'n:' + semAc(nome).trim(), nome: txt || '—', diretoria: !!(ficha && ficha.vinculo === 'diretoria') };
   }
@@ -283,7 +285,7 @@
       .sort((a, b) => String(b.em || '').localeCompare(String(a.em || '')));
     const dicas = L.filter((g) => g.k.dica).length;
     const tab = X.length ? `<div class="tabela"><table><thead><tr><th>Ref.</th><th>Situação</th><th>Assinada</th><th>Vence</th><th>Termo</th><th>Registro</th><th></th></tr></thead><tbody>${X.map((x) => { const e = exclusividade(x._ref), s = EXC_ST[e.st] || ['—', ''];
-      return `<tr><td>${esc(x._ref)}</td><td><span class="pill ${s[1]}">${esc(s[0])}</span></td><td>${x.assinada_em ? dt(x.assinada_em) : '—'}</td><td>${x.vence_em ? dt(x.vence_em) : '—'}</td><td>${DRIVE.test(String(x.documento || '')) ? `<a href="${esc(x.documento)}" target="_blank" rel="noopener">abrir</a>` : '—'}</td><td>${esc(x.por || '—')}<span class="s">${esc(String(x.em || '').slice(0, 16))}</span></td><td><button class="btn" data-agc-exc="${esc(x._ref)}">Editar</button></td></tr>`; }).join('')}</tbody></table></div>`
+      return `<tr><td>${window.HUB_FICHA && window.HUB_FICHA.mini ? window.HUB_FICHA.mini(x._ref) : ''}${esc(x._ref)}</td><td><span class="pill ${s[1]}">${esc(s[0])}</span></td><td>${x.assinada_em ? dt(x.assinada_em) : '—'}</td><td>${x.vence_em ? dt(x.vence_em) : '—'}</td><td>${DRIVE.test(String(x.documento || '')) ? `<a href="${esc(x.documento)}" target="_blank" rel="noopener">abrir</a>` : '—'}</td><td>${esc(x.por || '—')}<span class="s">${esc(String(x.em || '').slice(0, 16))}</span></td><td><button class="btn" data-agc-exc="${esc(x._ref)}">Editar</button></td></tr>`; }).join('')}</tbody></table></div>`
       : `<p class="nota" style="margin:6px 0">Nenhuma exclusividade registrada ainda.</p>`;
     return `<h2 id="agc-exc" style="margin-top:24px">Exclusividade por ref.</h2><p class="nota">Só conta para os ${cfg().pct_por_situacao.com_placa_e_exclusividade}% com o termo assinado pelo proprietário anexado (link do Drive), as datas e dentro do prazo. Nada se apaga: para tirar, salve "Sem exclusividade".${dicas ? ` <b>${dicas}</b> agenciamento${dicas === 1 ? '' : 's'} com exclusividade informada pela Vivian e ainda sem termo registrado.` : ''}</p>
       ${E ? '' : '<button class="btn" data-agc-exc="">Registrar exclusividade</button>'}${form}${tab}`;
@@ -391,7 +393,7 @@
       .sort((a, b) => (b.s.dias ?? -1) - (a.s.dias ?? -1) || a.ref.localeCompare(b.ref, 'pt-BR', { numeric: true }));
     const MAX = 150;
     const fxAviso = F.fx ? `<p class="nota" style="margin:6px 0">Mostrando só: <b>${FX[F.fx][0]}</b> (${FX[F.fx][1]}). <button class="lk" data-agc-fx="">mostrar todos</button></p>` : '';
-    const tab = V.length ? `<p class="nota" style="margin:6px 0">${V.length} agenciamento${V.length === 1 ? '' : 's'}${V.length > MAX ? ` · mostrando os ${MAX} mais parados` : ''}</p><div class="tabela"><table><thead><tr><th>Ref.</th><th>Agenciador</th><th>Comissão</th><th>Situação</th><th>Contagem</th><th>Imóvel</th></tr></thead><tbody>${V.slice(0, MAX).map((g) => `<tr id="agc-${esc(g.ref)}"${F.foco === g.ref ? ' class="foco"' : ''}><td>${imvLk(g)}</td><td>${corLk(g.cor)}</td><td>${comissaoCel(g)}</td><td>${pill(g.s.st, g.s.vig)}</td><td>${quando(g, c)}</td><td>${esc(g.tipo || '—')}<span class="s">${esc(g.bairro || '')}</span></td></tr>`).join('')}</tbody></table></div>`
+    const tab = V.length ? `<p class="nota" style="margin:6px 0">${V.length} agenciamento${V.length === 1 ? '' : 's'}${V.length > MAX ? ` · mostrando os ${MAX} mais parados` : ''}</p><div class="tabela"><table><thead><tr><th>Ref.</th><th>Agenciador</th><th>Comissão</th><th>Situação</th><th>Contagem</th><th>Imóvel</th></tr></thead><tbody>${V.slice(0, MAX).map((g) => `<tr id="agc-${esc(g.ref)}"${F.foco === g.ref ? ' class="foco"' : ''}><td>${window.HUB_FICHA && window.HUB_FICHA.mini ? window.HUB_FICHA.mini(g.ref) : ''}${imvLk(g)}</td><td>${corLk(g.cor)}</td><td>${comissaoCel(g)}</td><td>${pill(g.s.st, g.s.vig)}</td><td>${quando(g, c)}</td><td>${esc(g.tipo || '—')}<span class="s">${esc(g.bairro || '')}</span></td></tr>`).join('')}</tbody></table></div>`
       : H.vazio(H.carregado.imoveis ? 'Nenhum agenciamento neste filtro.' : 'Carregando os imóveis…');
     return fxAviso + tab;
   }

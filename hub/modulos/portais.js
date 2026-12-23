@@ -28,7 +28,7 @@
       const det = Object.entries(TIPO).filter(([k]) => c[k]).map(([k, t]) => `${t} ${c[k]}`).join(' · ');
       const dif = a.preco_dif_pct != null && Math.abs(a.preco_dif_pct) > pct;
       const foco = F.foco === a._id;
-      return `<tr id="pt-an-${esc(a._id)}" style="${a.status === 'REMOVIDO' ? 'opacity:.55;' : ''}${foco ? 'outline:2px solid var(--accent);outline-offset:-2px;background:var(--soft)' : ''}"><td>${a.imovel_id && H.abrirImovel ? `<button class="btn" data-portais-imv="${esc(a.imovel_id)}" data-portais-txt="${esc((a.ref || '') + ' ' + (a.finalidade || '') + ' — anúncio no CanalPro')}" title="Abrir este imóvel na aba Imóveis"><b>${esc(a.ref || '—')}</b></button>` : `<b>${esc(a.ref || '—')}</b>`} ${esc(a.finalidade || '')}<span class="s">${esc(a.bairro || '')}${a.link_site ? ` · <a href="${escUrl(a.link_site)}" target="_blank" rel="noopener">site</a>` : ''}</span></td>
+      return `<tr id="pt-an-${esc(a._id)}" style="${a.status === 'REMOVIDO' ? 'opacity:.55;' : ''}${foco ? 'outline:2px solid var(--accent);outline-offset:-2px;background:var(--soft)' : ''}"><td>${window.HUB_FICHA && window.HUB_FICHA.mini ? window.HUB_FICHA.mini([a.imovel_id, a.ref]) : ''}${a.imovel_id && H.abrirImovel ? `<button class="btn" data-portais-imv="${esc(a.imovel_id)}" data-portais-txt="${esc((a.ref || '') + ' ' + (a.finalidade || '') + ' — anúncio no CanalPro')}" title="Abrir este imóvel na aba Imóveis"><b>${esc(a.ref || '—')}</b></button>` : `<b>${esc(a.ref || '—')}</b>`} ${esc(a.finalidade || '')}<span class="s">${esc(a.bairro || '')}${a.link_site ? ` · <a href="${escUrl(a.link_site)}" target="_blank" rel="noopener">site</a>` : ''}</span></td>
         <td>${a.status === 'REMOVIDO' ? `<span class="pill">retirado ${dt(a.removido_em)}</span>` : a.destaque ? `<span class="pill ${parado ? 'warn' : 'info'}">destaque</span>` : '<span class="pill">simples</span>'}</td>
         <td class="n">${brl0(a.preco)}${dif ? `<span class="s" style="color:var(--bad)">site ${brl0(a.preco_site)}</span>` : ''}</td>
         <td class="n"><span class="pill ${a.qualidade == null ? '' : a.qualidade < qmin ? 'warn' : 'ok'}">${a.qualidade == null ? '—' : String(a.qualidade).replace('.', ',')}</span></td>
@@ -62,7 +62,7 @@
     const noPortal = new Set(H.lista('portais_anuncios').filter((a) => a.status === 'ACTIVE').map((a) => a.imobibrasil_id));
     const linhas = L.slice(F.pg * por, F.pg * por + por).map((l) => `<tr><td>${dt(l.data)}<span class="s">${esc((l.criado || '').slice(11, 16))}</span></td>
       <td>${esc(l.nome || '—')}</td><td>${esc(l.interesse || '—')}</td>
-      <td>${(l.imoveis || []).map((i) => `${esc(i.ref || i.imobibrasil_id)}${noPortal.has(i.imobibrasil_id) ? '' : ' <span class="s" style="display:inline">(fora do portal)</span>'}`).join(', ') || '—'}</td>
+      <td>${(l.imoveis || []).map((i) => `${window.HUB_FICHA && window.HUB_FICHA.mini ? window.HUB_FICHA.mini(i.ref) : ''}${esc(i.ref || i.imobibrasil_id)}${noPortal.has(i.imobibrasil_id) ? '' : ' <span class="s" style="display:inline">(fora do portal)</span>'}`).join(', ') || '—'}</td>
       <td>${(l.tipos || []).map((t) => esc(TIPO[t] || t)).join(', ') || '—'}</td>
       <td>${esc(l.corretor_imovel || '—')}</td>
       <td>${repTxt(l.repasse)}</td></tr>`).join('');
@@ -105,7 +105,7 @@
       const imvs = [...new Set(LV.flatMap((l) => (l.imoveis || []).map((i) => i.ref || i.imobibrasil_id)))].sort();
       const contPor = Object.entries(R.leads_por_tipo || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${TIPO[k] || k} ${v}`).join(' · ');
       return `<h2>Portais — CanalPro</h2>
-      <p class="nota">ZAP, Viva Real e OLX pelo CanalPro, coletado em ${dt(R.coletado_em)} às ${esc(String(R.coletado_em || '').slice(11, 16))} (só leitura; login sempre seu)${expira && !isNaN(expira) ? ` · o login no navegador do app vale até ${expira.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}. Os imóveis vão ao portal pelo Imobibrasil (seleção); o código do anúncio traz o id do Imobibrasil, por isso a ligação com a aba Imóveis é exata.</p>
+      <p class="nota">ZAP, Viva Real e OLX pelo CanalPro, coletado em ${dt(R.coletado_em)} às ${esc(String(R.coletado_em || '').slice(11, 16))} (só leitura; login sempre seu)${expira && !isNaN(expira) ? ` · o login no navegador do app vale até ${expira.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}. A seleção dos imóveis que vão ao portal sai da base do HUB; o código do anúncio liga cada um à aba Imóveis.</p>
       <div class="grade" style="margin-bottom:18px">
         ${kp('Anúncios no plano', `${esc(R.anuncios_usados ?? '—')} de ${esc(R.anuncios_contratados ?? '—')}`, `${esc(R.simples_usados)} simples · ${esc(R.destaques_usados)} de ${esc(R.destaques_contratados)} destaques${cheia ? ' · <b>cota cheia</b>' : ''}`, cheia ? 'warn' : '')}
         ${kp('Leads (30 dias)', esc(R.leads_30d), `${esc(R.leads_total)} desde ${mesTxt(meses[0])} · último ${dt(R.ultimo_lead)}`)}

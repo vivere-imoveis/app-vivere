@@ -277,7 +277,8 @@
   }
   function emiteCrm(){
     if(!CRM_ART) return; var docs=CRM_ART.docs.map(function(d){ return {id:d.id,dados:d.exists?d.data():null}; });
-    if(LEADS){ docs=docs.map(function(d){ if(d.id==='base'&&d.dados) return {id:d.id,dados:LEADS.base}; if(d.id==='resumo'&&d.dados) return {id:d.id,dados:LEADS.resumo}; return d; }); }
+    if(LEADS){ docs=docs.map(function(d){ if(d.id==='base'&&d.dados) return {id:d.id,dados:LEADS.base}; if(d.id==='resumo'&&d.dados) return {id:d.id,dados:LEADS.resumo}; return d; });
+      ['base','resumo'].forEach(function(k){ if(!docs.some(function(d){ return d.id===k&&d.dados; })) docs.push({id:k,dados:LEADS[k]}); }); } // 23/12/2026: sem o registro antigo, o quadro nasce dos painéis
     var s=snapFalso(docs.filter(function(d){ return d.dados; }).map(function(d){ return {doc_id:d.id,dados:d.dados}; }));
     CRM_OUV.forEach(function(f){ try{ f(s); }catch(e){} });
   }

@@ -46,7 +46,7 @@
       ${lst('O que ele contou', p.quem_e)}${lst('Motivações', p.motivacoes)}${lst('Objeções', p.objecoes)}
       ${lst('Perguntas para completar o perfil', p.perguntas)}
       ${p.amplitude ? `<p><b>Além do imóvel que ele viu:</b> ${esc(p.amplitude)}</p>` : ''}
-      ${ims.length ? `<div class="pl-sec"><b>Imóveis da carteira que combinam</b><ul>${ims.map((x) => `<li><b>${esc(x.ref)}</b> · ${esc(x.porque || '')}</li>`).join('')}</ul></div>` : ''}
+      ${ims.length ? `<div class="pl-sec"><b>Imóveis da carteira que combinam</b><ul>${ims.map((x) => `<li>${window.HUB_FICHA && window.HUB_FICHA.mini ? window.HUB_FICHA.mini(x.ref) : ''}<b>${esc(x.ref)}</b> · ${esc(x.porque || '')}</li>`).join('')}</ul></div>` : ''}
       ${lst('Falta saber', p.lacunas)}
       <p class="pl-mut">Sugestão da IA${p.confianca ? ' (' + esc(CONF[p.confianca] || p.confianca) + ')' : ''}, só com o que o cliente informou nos canais da Vivere${fontes.length ? ': ' + esc(fontes.join(', ')) : ''}. Gerado em ${esc(quando(d.gerado_em_local || d.gerado_em) || '—')}. Confira antes de usar.</p></div>`;
   }

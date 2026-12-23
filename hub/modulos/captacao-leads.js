@@ -149,7 +149,7 @@
     const ab = L.filter(x => !FECHADOS.includes(statusDe(x, B))), tem = ab.filter(x => ladoDe(x) === 'tem'), comInt = tem.filter(x => x._n > 0).length;
     const k = [
       ['Novos', c('novo'), `${novosSem} coletados em 7 dias`, 'novo'],
-      ['Distribuídos', c('distribuido'), 'aguardando abordagem', 'distribuido'],
+      ['Com corretor, sem abordagem', c('distribuido'), 'só os leads desta captação', 'distribuido'],
       ['Abordados', c('abordado') + c('follow_up'), `${c('follow_up')} em follow-up`, 'abordado'],
       ['Fora da ilha', ilhaFora, 'proprietário com DDD de fora — prioridade', ''],
       ['🏠 Têm imóvel', tem.length, `${comInt} com clientes interessados`, 'lado:tem'],

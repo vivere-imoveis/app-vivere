@@ -27,42 +27,45 @@
   const dias = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
   const ordCod = (a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true });
 
-  // meses com repasse ou boleto, do mais novo ao mais antigo; padrão = último mês com repasse pago
+  // 23/12/2026: situações do Alude em português (antes saía o código)
+  const SITREP = { pago: 'pago', agendado: 'aluguel pago, repasse agendado', nao_agendado: 'aluguel pago, repasse a agendar', previsto: 'aluguel pago, repasse a agendar', falhou: 'a transferência falhou: conferir no Alude', approved: 'repasse aprovado' };
+  const SITBOL = { aberta: 'em aberto', atrasada: 'em atraso', a_emitir: 'ainda não emitido', paga: 'pago', cancelada: 'cancelado' };
+  const sit = (m, s) => m[s] || (s ? 'situação a conferir no Alude' : '');
+
+  // meses com repasse ou boleto, do mais novo ao mais antigo; padrão = mês corrente
   function meses() {
     const s = new Set(); L('repasses').forEach((r) => r.competencia && s.add(r.competencia)); L('cobrancas').forEach((b) => b.competencia && s.add(b.competencia));
-    return [...s].filter((m) => /^\d{4}-\d{2}$/.test(m)).sort().reverse();
+    return [...s].filter((m) => /^\d{4}-\d{2}$/.test(m) && m <= H.hojeISO().slice(0, 7)).sort().reverse();
   }
-  function mesPadrao() {
-    const pagos = L('repasses').filter((r) => r.status === 'pago' && r.competencia).map((r) => r.competencia).sort();
-    return pagos.length ? pagos[pagos.length - 1] : (meses()[0] || H.hojeISO().slice(0, 7));
-  }
+  function mesPadrao() { const m = H.hojeISO().slice(0, 7), M = meses(); return !M.length || M.includes(m) ? m : M[0]; }
   const contratos = () => L('contratos_locacao').filter((c) => { try { return H.contratoAtivo(c); } catch (e) { return true; } }).sort((a, b) => ordCod(a._id, b._id));
   const proprietarios = () => [...new Set(contratos().map(locador))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
   function blocoImovel(c, mes) {
     const cod = c._id, hoje = H.hojeISO();
-    const r = L('repasses').find((x) => x.cod === cod && x.competencia === mes) || null;
-    const b = L('cobrancas').find((x) => x.cod === cod && x.competencia === mes) || null;
-    let rep = null;
-    if (r) {
-      const alug = num(r.aluguel_pago), mj = num(r.multa_juros), adm = num(r.taxa_adm_alude), int = r.intermediacao ? num(r.intermediacao.valor) : 0;
+    const doCod = L('repasses').filter((x) => x.cod === cod);
+    const b = L('cobrancas').filter((x) => x.cod === cod && x.competencia === mes).sort((x, y) => (y.pago_em ? 1 : 0) - (x.pago_em ? 1 : 0))[0] || null;
+    const calc = (r) => {
+      const alug = num(r.aluguel_pago), mj = num(r.multa_juros), adm = num(r.taxa_adm_alude), int = r.intermediacao ? num(r.intermediacao.valor) : 0, enc = num(r.encargos_boleto);
       const ret = Object.keys(r).filter((k) => /^retid/.test(k)).reduce((t, k) => t + num(r[k]), 0);
-      const liq = r.liquido != null ? num(r.liquido) : (r.status === 'pago' || alug > 0) ? r2(alug + mj - adm - int - ret) : 0;
-      const pago = r.status === 'pago' || alug > 0;
-      rep = { pago, status: r.status, pago_em: r.pago_em, venc: r.vencimento, alug, mj, adm, int, intTxt: r.intermediacao ? `${r.intermediacao.parcela || 1}/${r.intermediacao.de || 1}` : '', ret, liq, estimado: r.liquido == null };
-    }
+      const pago = r.status === 'pago' || !!r.cobranca_paga_em;
+      const liq = r.liquido != null ? num(r.liquido) : pago ? r2(alug + mj + enc - adm - int - ret) : 0;
+      return { pago, status: r.status, pago_em: r.pago_em, venc: r.vencimento, comp: r.competencia, alug, mj, adm, int, enc, intTxt: r.intermediacao ? `${r.intermediacao.parcela || 1}/${r.intermediacao.de || 1}` : '', ret, liq, valores: alug > 0 || liq > 0, estimado: r.liquido == null };
+    };
+    const rm = doCod.find((x) => x.competencia === mes); const rep = rm ? calc(rm) : null;
+    // o repasse que caiu na conta neste mês costuma ser do aluguel do mês anterior: entra também, com o mês a que se refere
+    const antes = doCod.filter((x) => x.competencia !== mes && x.status === 'pago' && String(x.pago_em || '').slice(0, 7) === mes).sort((x, y) => String(x.competencia).localeCompare(String(y.competencia))).map(calc);
     const alugContrato = num(campo(c, 'aluguel') || pl(c).aluguel_contrato);
     const alugRef = rep && rep.pago && rep.alug > 0 ? rep.alug : alugContrato; // aluguel do mês (repasse) antes do do contrato, que pode já estar reajustado
     const bol = b ? { valor: num(b.valor), pago: num(b.valor_pago), pago_em: b.pago_em, venc: b.vencimento, situacao: b.situacao, enc: alugRef && num(b.valor) > alugRef ? r2(num(b.valor) - alugRef) : 0, alugContrato: alugRef } : null;
     const aberto = L('cobrancas').filter((x) => x.cod === cod && x.situacao !== 'paga' && !x.pago_em && ymd(x.vencimento) && ymd(x.vencimento) < hoje)
       .sort((x, y) => String(x.competencia).localeCompare(String(y.competencia)))
       .map((x) => ({ comp: x.competencia, venc: x.vencimento, valor: num(x.valor), dias: dias(ymd(x.vencimento), hoje) })); // sempre calculado: o dias_atraso da coleta fica defasado
-    const rj = al(c).reajuste || {};
-    const prox = rj.proximo || pl(c).primeiro_reajuste || '';
-    const reaj = prox ? { data: prox, indice: String(rj.indice || pl(c).indice || 'igpm').toUpperCase().replace('IGPM', 'IGP-M').replace('IPCA', 'IPCA'), falta: dias(hoje, ymd(prox)) } : null;
+    const rj = H.reajusteContrato(cod); // 23/12/2026: contrato assinado primeiro, a mesma data da Carteira e das Fichas
+    const reaj = rj.data ? { data: rj.data, indice: rj.indice, falta: dias(hoje, ymd(rj.data)) } : null;
     const ch = L('chamados').filter((x) => x._id !== '_leia' && x.cod === cod && (String(x.aberto_em || '').slice(0, 7) === mes || (x.status !== 'concluido' && String(x.aberto_em || '').slice(0, 7) <= mes)))
       .sort((x, y) => String(x.aberto_em || '').localeCompare(String(y.aberto_em || '')));
-    return { cod, end: endereco(c), locatario: String(campo(c, 'locatario') || ''), rep, bol, aberto, reaj, ch };
+    return { cod, end: endereco(c), locatario: String(campo(c, 'locatario') || ''), rep, antes, bol, aberto, reaj, ch };
   }
 
   function dados() {
@@ -77,16 +80,16 @@
     const p = [];
     p.push(`<h4 style="margin:0 0 4px">${esc(x.cod)} · ${esc(x.end || 'endereço não informado')}</h4>${x.locatario ? `<p class="nota" style="margin:0 0 8px">Locatário: ${esc(x.locatario)}</p>` : ''}`);
     // 1) repasse e encargos
-    if (x.rep && !x.rep.pago) p.push(`<p class="rl-tit">Repasse do mês <span class="pill info">aguardando o pagamento do boleto</span></p><p class="nota">Vencimento ${esc(dt(x.rep.venc))}. O repasse sai depois que o inquilino paga.</p>`);
-    else if (x.rep) {
-      const R = x.rep;
-      p.push(`<p class="rl-tit">Repasse do mês ${R.status === 'pago' ? `<span class="pill ok">pago em ${esc(dt(R.pago_em))}</span>` : `<span class="pill info">${esc(R.status || 'a pagar')}</span>`}</p>
-        <div class="rl-lista">${linha('Aluguel pago', brl(R.alug))}${R.mj ? linha('Multa e juros', brl(R.mj)) : ''}${linha('− Taxa de administração', '− ' + brl(R.adm))}${R.int ? linha(`− Intermediação (parcela ${esc(R.intTxt)})`, '− ' + brl(R.int)) : ''}${R.ret ? linha('− Retido', '− ' + brl(R.ret)) : ''}
-${linha(`Líquido ao proprietário${R.estimado ? ' <span class="s">(calculado)</span>' : ''}`, brl(R.liq), 'rl-tot')}</div>`);
-    } else p.push(`<p class="rl-tit">Repasse do mês</p><p class="nota">Sem repasse lançado neste mês.</p>`);
+    const repHtml = (R, tit) => `<p class="rl-tit">${tit} ${R.status === 'pago' ? `<span class="pill ok">pago em ${esc(dt(R.pago_em))}</span>` : `<span class="pill info">${esc(sit(SITREP, R.status) || 'a pagar')}</span>`}</p>
+        ${R.valores ? `<div class="rl-lista">${linha('Aluguel pago', brl(R.alug))}${R.mj ? linha('Multa e juros', brl(R.mj)) : ''}${R.enc ? linha(R.enc < 0 ? '− Abatimentos do boleto' : 'Encargos do boleto', (R.enc < 0 ? '− ' : '') + brl(Math.abs(R.enc))) : ''}${linha('− Taxa de administração', '− ' + brl(R.adm))}${R.int ? linha(`− Intermediação (parcela ${esc(R.intTxt)})`, '− ' + brl(R.int)) : ''}${R.ret ? linha('− Seguro e taxa do boleto', '− ' + brl(R.ret)) : ''}
+${linha(`Líquido ao proprietário${R.estimado ? ' <span class="s">(calculado)</span>' : ''}`, brl(R.liq), 'rl-tot')}</div>` : ''}`;
+    x.antes.forEach((R) => p.push(repHtml(R, `Repasse recebido no mês <span class="s">aluguel de ${esc(mesTxt(R.comp))}</span>`)));
+    if (x.rep && !x.rep.pago) p.push(`<p class="rl-tit">Repasse do aluguel do mês <span class="pill info">aguardando o pagamento do boleto</span></p><p class="nota">Vencimento ${esc(dt(x.rep.venc))}. O repasse sai depois que o inquilino paga.</p>`);
+    else if (x.rep) p.push(repHtml(x.rep, 'Repasse do aluguel do mês'));
+    else p.push(`<p class="rl-tit">Repasse do aluguel do mês</p><p class="nota">Sem repasse lançado neste mês.</p>`);
     if (x.bol) {
       const B = x.bol;
-      p.push(`<p class="nota" style="margin:6px 0 0;white-space:normal">Boleto do mês: <b>${brl(B.valor)}</b>${B.enc ? ` (aluguel ${brl(B.alugContrato)} + encargos ${brl(B.enc)})` : ''} · vencimento ${esc(dt(B.venc))} · ${B.pago_em ? `pago em ${esc(dt(B.pago_em))}` : esc(B.situacao || 'em aberto')}</p>`);
+      p.push(`<p class="nota" style="margin:6px 0 0;white-space:normal">Boleto do mês: <b>${brl(B.valor)}</b>${B.enc ? ` (aluguel ${brl(B.alugContrato)} + encargos ${brl(B.enc)})` : ''} · vencimento ${esc(dt(B.venc))} · ${B.pago_em ? `pago em ${esc(dt(B.pago_em))}` : esc(sit(SITBOL, B.situacao) || 'em aberto')}</p>`);
     }
     // 2) cobrança em aberto
     p.push(`<p class="rl-tit">Cobrança em aberto</p>` + (x.aberto.length
@@ -106,18 +109,18 @@ ${linha(`Líquido ao proprietário${R.estimado ? ' <span class="s">(calculado)</
     const D = dados(), M = meses(), P = proprietarios();
     if (E.prop && !P.includes(E.prop)) E.prop = '';
     const nomes = Object.keys(D.grupos).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    const tot = nomes.reduce((t, n) => t + D.grupos[n].reduce((s, x) => s + (x.rep && x.rep.status === 'pago' ? x.rep.liq : 0), 0), 0);
+    const tot = nomes.reduce((t, n) => t + D.grupos[n].reduce((s, x) => s + x.antes.concat(x.rep || []).filter((k) => k.status === 'pago' && String(k.pago_em || '').slice(0, 7) === D.mes).reduce((q, k) => q + k.liq, 0), 0), 0);
     const cab = `<h2>Relatórios</h2>
       <p class="nota" style="white-space:normal">Mensal ao proprietário: repasse e encargos do mês, cobrança em aberto, próximo reajuste e chamados, por imóvel. Só leitura; nada é enviado a ninguém. O PDF fica salvo no aparelho para você mandar, se quiser.</p>
       <div class="filtros rl-sel" style="align-items:center">
         <label>Mês <select data-rl-mes aria-label="Mês">${(M.length ? M : [D.mes]).map((m) => `<option value="${esc(m)}"${m === D.mes ? ' selected' : ''}>${esc(mesTxt(m))}</option>`).join('')}</select></label>
-        <label>Proprietário <select data-rl-prop aria-label="Proprietário"><option value="">Todos (${P.length})</option>${P.map((n) => `<option value="${esc(n)}"${n === E.prop ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        <label style="max-width:100%">Proprietário <select style="max-width:100%" data-rl-prop aria-label="Proprietário"><option value="">Todos (${P.length})</option>${P.map((n) => `<option value="${esc(n)}"${n === E.prop ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
         <button class="btn" data-rl-pdf="1"${E.gerando ? ' disabled' : ''}>${E.gerando ? 'Gerando…' : 'Baixar PDF'}</button>
       </div>${E.msg ? `<p class="nota" id="rl-msg">${esc(E.msg)}</p>` : ''}
-      <p class="nota">${esc(mesTxt(D.mes))} · ${nomes.length} proprietário${nomes.length === 1 ? '' : 's'} · ${nomes.reduce((t, n) => t + D.grupos[n].length, 0)} imóveis · líquido já repassado ${brl(r2(tot))}</p>`;
+      <p class="nota">${esc(mesTxt(D.mes))} · ${nomes.length} proprietário${nomes.length === 1 ? '' : 's'} · ${nomes.reduce((t, n) => t + D.grupos[n].length, 0)} imóveis · líquido repassado no mês ${brl(r2(tot))}</p>`;
     if (!nomes.length) return cab + H.vazio('Nenhum contrato ativo para este filtro.');
     const corpo = nomes.map((n) => `<section class="rl-prop"><h3 style="margin:18px 0 8px">${esc(n)}</h3><div class="rl-grade">${D.grupos[n].map(htmlImovel).join('')}</div></section>`).join('');
-    return cab + corpo + `<p class="nota" style="margin-top:14px;white-space:normal">Fontes: Alude (repasses e boletos, pela coleta do HUB), carteira de contratos e chamados do HUB. Encargos = boleto − aluguel do contrato (o Alude não separa condomínio e IPTU). Líquido "calculado" = aluguel + multa e juros − administração − intermediação − retidos.</p>`;
+    return cab + corpo + `<p class="nota" style="margin-top:14px;white-space:normal">Fontes: Alude (repasses e boletos, leitura de ${esc(dt(H.leituraAlude().dia))}), carteira de contratos e chamados do HUB. Encargos do boleto: IPTU, condomínio e outros itens além do aluguel. Líquido "calculado": repasse feito fora do Alude, conta pelo contrato.</p>`;
   }
 
   // ------------------------------------------------------------ PDF (mesmo motor e rodapé do relatório de dívida do HUB)
@@ -147,16 +150,20 @@ ${linha(`Líquido ao proprietário${R.estimado ? ' <span class="s">(calculado)</
       let y = 34;
       D.grupos[n].forEach((x) => {
         const body = [];
-        if (x.rep && !x.rep.pago) body.push(['Repasse do mês', `aguardando o pagamento do boleto (venc. ${dBR(x.rep.venc)})`, '']);
-        else if (x.rep) {
-          const R = x.rep;
-          body.push(['Repasse do mês', R.status === 'pago' ? `pago em ${dBR(R.pago_em)}` : (R.status || 'a pagar'), '']);
+        const repPdf = (R, tit) => {
+          body.push([tit, R.status === 'pago' ? `pago em ${dBR(R.pago_em)}` : (sit(SITREP, R.status) || 'a pagar'), '']);
+          if (!R.valores) return;
           body.push(['  Aluguel pago', '', nBR(R.alug)]); if (R.mj) body.push(['  Multa e juros', '', nBR(R.mj)]);
+          if (R.enc) body.push([R.enc < 0 ? '  (-) Abatimentos do boleto' : '  Encargos do boleto', '', (R.enc < 0 ? '- ' : '') + nBR(Math.abs(R.enc))]);
           body.push(['  (-) Taxa de administração', '', '- ' + nBR(R.adm)]); if (R.int) body.push([`  (-) Intermediação (parcela ${R.intTxt})`, '', '- ' + nBR(R.int)]);
-          if (R.ret) body.push(['  (-) Retido', '', '- ' + nBR(R.ret)]);
+          if (R.ret) body.push(['  (-) Seguro e taxa do boleto', '', '- ' + nBR(R.ret)]);
           body.push([{ content: '  Líquido ao proprietário', styles: { fontStyle: 'bold' } }, '', { content: nBR(R.liq), styles: { fontStyle: 'bold' } }]);
-        } else body.push(['Repasse do mês', 'sem repasse lançado', '']);
-        if (x.bol) body.push(['Boleto do mês', `venc. ${dBR(x.bol.venc)} · ${x.bol.pago_em ? 'pago em ' + dBR(x.bol.pago_em) : (x.bol.situacao || 'em aberto')}${x.bol.enc ? ` · aluguel ${nBR(x.bol.alugContrato)} + encargos ${nBR(x.bol.enc)}` : ''}`, nBR(x.bol.valor)]);
+        };
+        x.antes.forEach((R) => repPdf(R, `Repasse recebido no mês (aluguel de ${mesTxt(R.comp)})`));
+        if (x.rep && !x.rep.pago) body.push(['Repasse do aluguel do mês', `aguardando o pagamento do boleto (venc. ${dBR(x.rep.venc)})`, '']);
+        else if (x.rep) repPdf(x.rep, 'Repasse do aluguel do mês');
+        else body.push(['Repasse do aluguel do mês', 'sem repasse lançado', '']);
+        if (x.bol) body.push(['Boleto do mês', `venc. ${dBR(x.bol.venc)} · ${x.bol.pago_em ? 'pago em ' + dBR(x.bol.pago_em) : (sit(SITBOL, x.bol.situacao) || 'em aberto')}${x.bol.enc ? ` · aluguel ${nBR(x.bol.alugContrato)} + encargos ${nBR(x.bol.enc)}` : ''}`, nBR(x.bol.valor)]);
         if (x.aberto.length) x.aberto.forEach((a, k) => body.push([k ? '' : 'Cobrança em aberto', `${mesTxt(a.comp)} · venc. ${dBR(a.venc)} · ${a.dias} dias`, nBR(a.valor)]));
         else body.push(['Cobrança em aberto', 'nenhum boleto atrasado', '']);
         body.push(['Próximo reajuste', x.reaj ? `${dBR(x.reaj.data)} · ${x.reaj.indice}${x.reaj.falta >= 0 && x.reaj.falta <= 60 ? ` · faltam ${x.reaj.falta} dias` : x.reaj.falta < 0 ? ' · data já passou' : ''}` : 'sem data no contrato', '']);
