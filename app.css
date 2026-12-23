@@ -270,3 +270,43 @@ html.embed main#conteudo{padding-top:14px}
 /* 23/11/2026 — captcha da Cloudflare no login (captcha.js) */
 .captcha:empty{display:none}
 .captcha{margin:2px 0;max-width:100%;overflow:hidden}
+
+/* 23/12/2026 — acabamento do A CAPTAR (a mesma lista vale no app.css e, com o prefixo da janela, no app-nativo.css) */
+#acRaiz .msg.aviso{display:block;padding:10px 12px;border-top:0;line-height:1.45}
+#acRaiz .pill{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+#acRaiz a:not(.btn){color:var(--brass);text-underline-offset:2px}
+#acRaiz .msg a:not(.btn){color:inherit;font-weight:600}
+#acRaiz .ac-foto.sem{color:var(--ink)}
+#acRaiz .desc-ac summary{cursor:pointer;list-style:none}
+#acRaiz .desc-ac summary::-webkit-details-marker{display:none}
+#acRaiz .desc-ac .vm,#acRaiz .desc-ac .vn{color:var(--brass);font-weight:600;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+#acRaiz .desc-ac .vn,#acRaiz .desc-ac[open] .previa,#acRaiz .desc-ac[open] .vm{display:none}
+#acRaiz .desc-ac[open] .vn{display:inline-block;margin-bottom:4px}
+#acRaiz .ord-sel,#acRaiz .ord-dir{display:none}
+#acRaiz .cod-ac label{display:block;flex:none}
+#acRaiz .ordenar,#acRaiz .ac-pag{scroll-margin-top:72px}
+@container (min-width:601px) and (max-width:1080px){#acRaiz table.ac-disp tr{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media (max-width:700px){
+#acRaiz input:not([type=checkbox]),#acRaiz select,#acRaiz textarea{font-size:16px}
+#acRaiz .subabas{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -12px 10px;padding:2px 12px}
+#acRaiz .subabas::-webkit-scrollbar{display:none}
+#acRaiz .subabas button{flex:none;min-height:40px;padding:8px 14px}
+#acRaiz .so-pc{display:none}
+#acRaiz .cod-ac{flex-wrap:nowrap;margin-bottom:8px}
+#acRaiz .ac-pag:not(.baixo){display:none}
+#acRaiz .cod-ac input{flex:1 1 auto;width:auto;min-width:0;min-height:40px;padding:8px 12px}
+#acRaiz .filtros-ac>select:last-child:nth-child(3),#acRaiz .ou-mais .filtros-ac>select:last-child:nth-child(odd){grid-column:1/-1}
+#acRaiz .ordenar{flex-wrap:nowrap}
+#acRaiz .ordenar>span,#acRaiz .ordenar>button:not(.ord-dir){display:none}
+#acRaiz .ord-sel{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;white-space:nowrap}
+#acRaiz .ord-sel select{flex:1 1 auto;min-width:0;width:auto;min-height:40px;padding:8px 10px;text-overflow:ellipsis}
+#acRaiz .ord-dir{display:grid;place-items:center;flex:none;width:44px;min-height:40px;border-radius:8px}
+#acRaiz .copiar{min-height:40px;padding:4px 12px;font-size:13px}
+#acRaiz .chip-ac,#acRaiz .ac-pag .btn,#acRaiz .ac-pp select,#acRaiz td .btn,#acRaiz .linha-acoes .btn,#acRaiz .filtros-ac .btn,#acRaiz .filtros-ac select,#acRaiz .filtros-ac input{min-height:40px}
+#acRaiz summary{min-height:40px;align-content:center}
+#acRaiz .desc-ac summary{min-height:0;padding:4px 0}
+#acRaiz .ajuda-busca{margin:0 0 4px}
+#acRaiz .filtros-ac select{padding-left:9px;padding-right:4px}
+#acRaiz .linha-acoes a:not(.btn),#acRaiz td a.s,#acRaiz dl.campos a{display:inline-flex;align-items:center;min-height:40px}
+#acRaiz .ops-b label{min-height:40px}
+}
