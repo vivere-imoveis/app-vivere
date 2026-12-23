@@ -2209,6 +2209,88 @@ function gResumo(slug) {
   } finally { G_ALVOS.forEach((a) => { S[a] = salvo[a]; }); S.leadsArq = salvoArq; }
 }
 const usoApp = (p) => p.uso_dias == null ? '—' : p.uso_dias ? `<b>${p.uso_dias}</b> <span class="mut peq">de 7 dias · ${dt(p.uso_ultima)}</span>` : '<span class="mut peq">sem uso em 7 dias</span>'; /* trocas-f5l: uso do app (ponte) */
+// ---------- Leads parados (Cleiton, 23/12/2026): nasce DESLIGADO ----------
+// Só o gestor vê, e só com a chave ligada: _comum/chaves/leads_parados = {listas: true} (no artefato, a mesma coleção no banco dele).
+// Sem o documento, nada aparece. Ligada ou não, daqui não sai mensagem, tarefa nem aviso: é lista na aba Gestor.
+// 1) lead do site ou de portal na primeira etapa, sem contato há 2 dias (48 h da chegada): a diretoria decide para quem passar; nada muda sozinho.
+// 2) lead há 7 dias em "Novo", por corretor, sem os contatos antigos do grupo de WhatsApp.
+const LP = { contato_dias: 2, novo_dias: 7 };
+const lpLigado = () => !!(S.gestor && S.chLeads && S.chLeads.listas === true);
+const lpDoGrupo = (l) => l.origem === 'grupo_whatsapp' || /^Grupo WhatsApp \(hist/i.test(String(l.campanha || ''));
+const lpDoSite = (l) => !l.captacao && !/^(captacao|acaptar)$/.test(l.origem || '') && (/^(site|portal)$/.test(l.origem || '') || /^(site|portal)/i.test(String(l.origem_lead || '')) || /\b(site|portal|portais|canal ?pro|leads canalpro|viva ?real|zap|olx)\b/i.test(String(l.campanha || '')));
+// contato = registro de gente depois da chegada (ou da última redistribuição); carga, automação e o aviso do site ou do portal não contam
+const LP_SISTEMA = /^(automação|etapa:|repassado pel|importado d|mesclado|redistribuído|lead redistribuído|lead arquivado|lead repassado|lead de .*(registrad|distribuíd)|contato pelo portal|contato corrigido)/i;
+const lpContato = (l) => histDe(l).some((h) => !/^(automacao|ia|site|portal)$/.test(h.origem || '') && h.tipo !== 'Arquivado' && !LP_SISTEMA.test(String(h.texto || '').trim())
+  && !(l.redistribuido_em && String(h.em || '') < String(l.redistribuido_em)));
+const lpVale = (l) => !!l && !l.arquivado && l._dono !== 'treinamento' && !lpDoGrupo(l);
+const lpInicio = (l) => /^(Novo|A captar)$/.test(etapaDe(l));   // 1ª etapa: o proprietário que chega pelo site entra em "A captar"
+function lpListas() {
+  const agoraMs = Date.now(), hoje = hojeISO(), site = [], novo = [];
+  Object.entries(S.leads).forEach(([id, l]) => {
+    if (!lpVale(l) || !lpInicio(l)) return;
+    const base = { id, l, nome: l.nome || '(sem nome)', dono: l._dono || '', origem: l.campanha || l.origem || '—', prox: l.data_prox || '' };
+    const ent = String(l.entrada || ''), red = String(l.redistribuido_em || '');
+    if (lpDoSite(l) && !lpContato(l) && ent) {
+      const d = Math.floor((agoraMs - Math.max(chegadaLead(l).getTime(), red ? new Date(red).getTime() || 0 : 0)) / 864e5);
+      if (d >= LP.contato_dias) site.push({ ...base, em: ent, d });
+    }
+    const desde = String(l.etapa_em || ent).slice(0, 10);
+    if (desde && etapaDe(l) === 'Novo') { const d = dias(desde, hoje); if (d >= LP.novo_dias) novo.push({ ...base, em: desde, d }); }
+  });
+  return { site, novo };
+}
+function lpPassar(r) {
+  if (S.lpConf !== r.id) return `<button class="b" type="button" data-lp-passar="${esc(r.id)}">Passar</button>`;
+  const cors = ((S.bl && S.bl.corretores) || []).filter((c) => c.painel !== r.dono);
+  if (!S.bl) return `<span class="mut peq">${S.blErro ? esc(S.blErro) : 'Carregando os corretores…'}</span> <button class="b" type="button" data-lp-passar="">Cancelar</button>`;
+  return `<span class="linha" style="gap:6px"><select id="lpCor" aria-label="Passar para"><option value="">Escolha o corretor</option>${cors.map((c) => `<option value="${esc(c.id)}"${S.lpCor === c.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select><button class="b p" type="button" data-lp-ok="${esc(r.id)}"${S.lpOcup ? ' disabled' : ''}>Confirmar</button><button class="b" type="button" data-lp-passar="">Cancelar</button><span class="erro" id="eLp"></span></span>`;
+}
+function blocoLeadsParados() {
+  if (!lpLigado()) return '';
+  const X = lpListas(), noApp = !!(window.VIVERE_PONTE && VIVERE_PONTE.baseLeads);
+  const acoes = (r, passa) => `<span class="linha" style="gap:6px"><button class="b" type="button" data-lead="${esc(r.id)}">Abrir</button>${passa && noApp ? lpPassar(r) : ''}</span>`;
+  const cols = (passa, rotDias) => [
+    { k: 'nome', l: 'Cliente', h: (r) => `<b>${esc(r.nome)}</b>` },
+    { k: 'dono', l: 'Corretor', v: (r) => gExib(r.dono), h: (r) => esc(gExib(r.dono)) },
+    { k: 'origem', l: 'Origem', h: (r) => `<span class="peq">${esc(r.origem)}</span>` },
+    { k: 'em', l: 'Desde', h: (r) => dt(r.em) },
+    { k: 'd', l: rotDias, n: 1 },
+    { k: 'prox', l: 'Próxima ação', h: (r) => r.prox ? dt(r.prox) : '<span class="mut">—</span>' },
+    { k: '_ac', l: 'Ações', ord: false, h: (r) => acoes(r, passa) },
+  ];
+  const porCor = {}; X.novo.forEach((r) => { const c = porCor[r.dono] = porCor[r.dono] || { dono: r.dono, n: 0, d: 0 }; c.n++; c.d = Math.max(c.d, r.d); });
+  const G = Object.values(porCor), aberto = porCor[S.lpDono] ? S.lpDono : '';
+  const colsG = [
+    { k: 'dono', l: 'Corretor', v: (c) => gExib(c.dono), h: (c) => `<b>${esc(gExib(c.dono))}</b>` },
+    { k: 'n', l: 'Leads parados em Novo', n: 1 },
+    { k: 'd', l: 'O mais antigo (dias)', n: 1 },
+    { k: '_ac', l: 'Ações', ord: false, h: (c) => `<button class="b" type="button" data-lp-dono="${aberto === c.dono ? '' : esc(c.dono)}" aria-expanded="${aberto === c.dono}">${aberto === c.dono ? 'Fechar' : 'Ver os leads'}</button>` },
+  ];
+  return `<div class="painel" id="lpSite"><h2 style="margin:0">Site e portais sem contato há ${LP.contato_dias} dias (${X.site.length})</h2>
+    <p class="mut peq" style="margin:4px 0 10px">Leads na primeira etapa, sem nenhum contato registrado. Nada muda de corretor sozinho: ${noApp ? 'a diretoria escolhe para quem passar.' : 'para passar a outro corretor, use o app.'}</p>
+    ${tabela('lp_site', cols(true, 'Dias sem contato'), X.site, { padrao: { c: 'd', d: -1 }, vazio: 'Nenhum lead do site ou de portal sem contato.' })}</div>
+  <div class="painel" id="lpNovo"><h2 style="margin:0">Há ${LP.novo_dias} dias ou mais em Novo, por corretor (${X.novo.length})</h2>
+    <p class="mut peq" style="margin:4px 0 10px">Conta da entrada na etapa ou, sem essa data, da chegada do lead. Os contatos antigos do grupo de WhatsApp ficam de fora.</p>
+    ${tabela('lp_novo', colsG, G, { padrao: { c: 'n', d: -1 }, vazio: 'Nenhum lead parado em Novo.' })}
+    ${aberto ? `<h3 style="margin:14px 0 6px">${esc(gExib(aberto))}</h3>${tabela('lp_novo_cor', cols(false, 'Dias em Novo').filter((c) => c.k !== 'dono'), X.novo.filter((r) => r.dono === aberto), { padrao: { c: 'd', d: -1 } })}` : ''}</div>`;
+}
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest && e.target.closest('[data-lp-passar],[data-lp-ok],[data-lp-dono]'); if (!t || !lpLigado()) return;
+  const d = t.dataset;
+  if (d.lpDono !== undefined) { S.lpDono = d.lpDono; return render(); }
+  if (d.lpPassar !== undefined) { S.lpConf = d.lpPassar; S.lpCor = ''; if (S.lpConf && !S.bl) blCarregar(); return render(); }
+  const diz = (m) => { const el = document.getElementById('eLp'); if (el) el.textContent = m; else toast(m); };
+  const l = S.leads[d.lpOk], cor = (document.getElementById('lpCor') || {}).value || ''; if (!l || S.lpOcup) return;
+  if (!cor) return diz('Escolha o corretor.');
+  const doc = l._id || d.lpOk, p = ((S.bl && S.bl.pessoas) || []).find((x) => (x.ld || []).some((y) => y.painel === l._dono && y.doc_id === doc));
+  if (!p) { S.bl = null; blCarregar(); render(); return toast('Este lead ainda não estava na base de leads. Recarregando: tente de novo em instantes.'); }
+  S.lpOcup = true; t.disabled = true;
+  try { await window.VIVERE_PONTE.baseLeads('acao', p.id, { acao: { tipo: 'redistribuir', painel: l._dono, doc_id: doc, corretor: cor, obs: 'Sem contato há mais de ' + LP.contato_dias + ' dias' } });
+    S.lpConf = ''; S.bl = null; S.lpOcup = false; toast('Lead passado: entrou como Novo no painel escolhido.'); render(); }
+  catch (er) { S.lpOcup = false; render(); diz('Não foi possível: ' + ((er && er.message) || er)); }
+});
+document.addEventListener('change', (e) => { if (e.target && e.target.id === 'lpCor') S.lpCor = e.target.value; });   // redesenho não perde a escolha
+
 function vGestor() {
   if (!S.gProntos.has('paineis')) return '<div class="vazio">Carregando a foto dos painéis…</div>';
   const P0 = gPaineis().filter((p) => S.verComo === 'todos' || p.slug === S.verComo).map((p) => ({ ...p, ...gResumo(p.slug) }));   // 08/11/2026: o Ver como também filtra a aba Gestor
@@ -2247,6 +2329,7 @@ function vGestor() {
     <div class="cartao"><div class="r">🎯 A captar</div><div class="v">${soma('acap')}</div><div class="s">em captação no A CAPTAR${S.acap ? ' · ' + linkAcap('abrir', 'copiar') : ''}</div></div>
     <div class="cartao"><div class="r">Solicitações</div><div class="v">${soma('pend')}</div><div class="s">aguardando aprovação</div></div>
   </div>
+  ${blocoLeadsParados()}
   ${tabela('gestor', cols, P, { padrao: { c: 'nome', d: 1 }, cartao, vazio: 'Nenhum painel na foto ainda.' })}</section>`;
 }
 
@@ -3188,8 +3271,8 @@ function seloDivulg(m) {
   return out.join('');
 }
 // ---------- Pizza da atualização dos agenciamentos (18/11/2026) ----------
-const PZA = { verde: ['Atualizados', 'até 30 dias', 'var(--ok)'], amarelo: ['Falta atualizar', '31 a 60 dias', 'var(--warn)'], vermelho: ['Desatualizados', 'mais de 60 dias', 'var(--bad)'] };
-const fxAgenc = (m) => !m.ativo || m._dag == null ? '' : m._dag <= 30 ? 'verde' : m._dag <= 60 ? 'amarelo' : 'vermelho';
+const PZA = { verde: ['Atualizados', 'até 30 dias', 'var(--ok)'], amarelo: ['Falta atualizar', '31 a 59 dias', 'var(--warn)'], vermelho: ['Desatualizados', '60 dias ou mais', 'var(--bad)'] };
+const fxAgenc = (m) => !m.ativo || m._dag == null ? '' : m._dag <= 30 ? 'verde' : m._dag < 60 ? 'amarelo' : 'vermelho';   // 23/12/2026 (Cleiton): desatualizado no 60º dia, igual ao aviso e ao HUB
 function pizzaAgenc(todos, sel) {
   const ks = ['verde', 'amarelo', 'vermelho'], c = { verde: 0, amarelo: 0, vermelho: 0 };
   todos.forEach((m) => { const f = fxAgenc(m); if (f) c[f]++; });
@@ -4047,7 +4130,7 @@ function regrasAgencHTML(aberto) {
       <li>Imóvel com dois agenciadores: o ganho é dividido meio a meio e o imóvel conta na meta dos dois. O lead do site vai para quem cadastrou.</li>
       <li>Fotos boas: a Vivian e a diretoria avaliam pelo padrão de qualidade das fotos do site; na dúvida, a diretoria decide.</li>
       <li>Atualize cada agenciamento (conversa com o proprietário, visita, fotos, valor) pelo app, pelo CRM ou pela Vivian: cada registro zera a contagem.</li>
-      <li>Gráfico da atualização: <b>até 30 dias</b> atualizado · <b>31 a ${p.agenc_limite_dias} dias</b> falta atualizar · <b>mais de ${p.agenc_limite_dias} dias</b> o anúncio é considerado <b>desatualizado</b>.</li>
+      <li>Gráfico da atualização: <b>até 30 dias</b> atualizado · <b>31 a ${p.agenc_limite_dias - 1} dias</b> falta atualizar · <b>${p.agenc_limite_dias} dias ou mais</b> o anúncio é considerado <b>desatualizado</b>.</li>
       <li>Imóveis bem precificados e com pouca concorrência recebem investimento da Vivere em divulgação, e os clientes desses imóveis vão para o agenciador. No site novo, cada imóvel mostra o contato do agenciador, e a diretoria acompanha a qualidade do atendimento.</li>
     </ul></details>`;
 }
@@ -5644,6 +5727,7 @@ render();
   col('lead_resposta', 'leadResp');   // 1ª resposta pronta (lead-resposta, F2 18/11/2026): só o servidor grava   // perfil do lead pela IA (lead-perfil, F2 17/11/2026): só o servidor grava
   col('leads', 'leads'); col('meus_imoveis', 'meus'); col('catalogo', 'catalogo'); col('solicitacoes', 'sol'); col('decisoes', 'decisoes'); col('cadastro_drive', 'cadDrive'); col('eventos_agenciamento', 'eventos'); col('empreendimentos', 'empDocs'); col('fotos', 'fotosDocs'); col('demandas', 'dem'); col('demandas_pedidos', 'demPed'); col('equipe_cartoes', 'eqc'); col('captados', 'capt'); col('tarefas', 'tarefas'); col('atribuicoes', 'atrib');
   db.doc('controle/prazos').onSnapshot((d) => { S.prazos = d.exists ? d.data() : {}; renderLogo(); }, erro);
+  db.doc('chaves/leads_parados').onSnapshot((d) => { const antes = lpLigado(); S.chLeads = d.exists ? d.data() : null; if (antes || lpLigado()) renderLogo(); }, () => {});   // chave das listas de leads parados: sem o documento, desligado
   db.doc('ajustes/crm').onSnapshot((d) => { S.ajCrm = d.exists ? d.data() : {}; renderLogo(); }, () => {});   // trocas-bloco4-crm (166)
   db.doc('acaptar/estado').onSnapshot((d) => { S.acapProprio = d.exists ? d.data() : null; S.acap = S.acapProprio || acapDaFoto(); renderLogo(); }, () => {});
   (async () => { let u = null; try { u = await window.claude.use('user'); S.ehDono = u ? await u.isOwner() : false; S.uid = u ? await u.id() : null; } catch (e) { S.ehDono = !!S.ehDono; } render();
