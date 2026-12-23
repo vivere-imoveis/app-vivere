@@ -412,7 +412,7 @@
     if (A.ouCarregando) return; A.ouCarregando = true; A.ouErro = '';
     var minha = A.ouGer, todos = [], POR = 1000;
     try {
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 12; i++) {
         var r = await C.sb.from('ac_outras').select('ref,imobiliarias,anuncios,negocio,tipo,tipo_txt,bairro,praca,rua,numero,unidade,cep,preco,quartos,vagas,area,link,fontes,foto_id,endereco_nivel,base_ref,base_nivel,captei_unidades,anunciado_em,visto_primeiro,visto_ultimo')
           .eq('ativo', true).order('anunciado_em', { ascending: false, nullsFirst: false }).order('ref').range(i * POR, i * POR + POR - 1);
         if (r.error) throw r.error;
