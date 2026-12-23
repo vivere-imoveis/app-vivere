@@ -2212,21 +2212,22 @@ const usoApp = (p) => p.uso_dias == null ? '—' : p.uso_dias ? `<b>${p.uso_dias
 // ---------- Leads parados (Cleiton, 23/12/2026): nasce DESLIGADO ----------
 // Só o gestor vê, e só com a chave ligada: _comum/chaves/leads_parados = {listas: true} (no artefato, a mesma coleção no banco dele).
 // Sem o documento, nada aparece. Ligada ou não, daqui não sai mensagem, tarefa nem aviso: é lista na aba Gestor.
-// 1) lead do site ou de portal em "Novo", sem contato há 2 dias (48 h da chegada): a diretoria decide para quem passar; nada muda sozinho.
+// 1) lead do site ou de portal na primeira etapa, sem contato há 2 dias (48 h da chegada): a diretoria decide para quem passar; nada muda sozinho.
 // 2) lead há 7 dias em "Novo", por corretor, sem os contatos antigos do grupo de WhatsApp.
 const LP = { contato_dias: 2, novo_dias: 7 };
 const lpLigado = () => !!(S.gestor && S.chLeads && S.chLeads.listas === true);
 const lpDoGrupo = (l) => l.origem === 'grupo_whatsapp' || /^Grupo WhatsApp \(hist/i.test(String(l.campanha || ''));
-const lpDoSite = (l) => l.origem !== 'captacao' && (/^(site|portal)$/.test(l.origem || '') || /\b(site|portal|portais|canal ?pro|leads canalpro|viva ?real|zap|olx)\b/i.test(String(l.campanha || '')));
+const lpDoSite = (l) => !l.captacao && !/^(captacao|acaptar)$/.test(l.origem || '') && (/^(site|portal)$/.test(l.origem || '') || /^(site|portal)/i.test(String(l.origem_lead || '')) || /\b(site|portal|portais|canal ?pro|leads canalpro|viva ?real|zap|olx)\b/i.test(String(l.campanha || '')));
 // contato = registro de gente depois da chegada (ou da última redistribuição); carga, automação e o aviso do site ou do portal não contam
-const LP_SISTEMA = /^(automação|etapa:|repassado pel|importado d|mesclado|redistribuído|lead redistribuído|lead arquivado|lead repassado|lead de .*(registrad|distribuíd)|contato pelo portal)/i;
-const lpContato = (l) => histDe(l).some((h) => !/^(automacao|site|portal)$/.test(h.origem || '') && h.tipo !== 'Arquivado' && !LP_SISTEMA.test(String(h.texto || '').trim())
+const LP_SISTEMA = /^(automação|etapa:|repassado pel|importado d|mesclado|redistribuído|lead redistribuído|lead arquivado|lead repassado|lead de .*(registrad|distribuíd)|contato pelo portal|contato corrigido)/i;
+const lpContato = (l) => histDe(l).some((h) => !/^(automacao|ia|site|portal)$/.test(h.origem || '') && h.tipo !== 'Arquivado' && !LP_SISTEMA.test(String(h.texto || '').trim())
   && !(l.redistribuido_em && String(h.em || '') < String(l.redistribuido_em)));
-const lpNovo = (l) => !!l && !l.arquivado && l._dono !== 'treinamento' && etapaDe(l) === 'Novo' && !lpDoGrupo(l);
+const lpVale = (l) => !!l && !l.arquivado && l._dono !== 'treinamento' && !lpDoGrupo(l);
+const lpInicio = (l) => /^(Novo|A captar)$/.test(etapaDe(l));   // 1ª etapa: o proprietário que chega pelo site entra em "A captar"
 function lpListas() {
   const agoraMs = Date.now(), hoje = hojeISO(), site = [], novo = [];
   Object.entries(S.leads).forEach(([id, l]) => {
-    if (!lpNovo(l)) return;
+    if (!lpVale(l) || !lpInicio(l)) return;
     const base = { id, l, nome: l.nome || '(sem nome)', dono: l._dono || '', origem: l.campanha || l.origem || '—', prox: l.data_prox || '' };
     const ent = String(l.entrada || ''), red = String(l.redistribuido_em || '');
     if (lpDoSite(l) && !lpContato(l) && ent) {
@@ -2234,7 +2235,7 @@ function lpListas() {
       if (d >= LP.contato_dias) site.push({ ...base, em: ent, d });
     }
     const desde = String(l.etapa_em || ent).slice(0, 10);
-    if (desde) { const d = dias(desde, hoje); if (d >= LP.novo_dias) novo.push({ ...base, em: desde, d }); }
+    if (desde && etapaDe(l) === 'Novo') { const d = dias(desde, hoje); if (d >= LP.novo_dias) novo.push({ ...base, em: desde, d }); }
   });
   return { site, novo };
 }
@@ -2242,7 +2243,7 @@ function lpPassar(r) {
   if (S.lpConf !== r.id) return `<button class="b" type="button" data-lp-passar="${esc(r.id)}">Passar</button>`;
   const cors = ((S.bl && S.bl.corretores) || []).filter((c) => c.painel !== r.dono);
   if (!S.bl) return `<span class="mut peq">${S.blErro ? esc(S.blErro) : 'Carregando os corretores…'}</span> <button class="b" type="button" data-lp-passar="">Cancelar</button>`;
-  return `<span class="linha" style="gap:6px"><select id="lpCor" aria-label="Passar para"><option value="">Escolha o corretor</option>${cors.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('')}</select><button class="b p" type="button" data-lp-ok="${esc(r.id)}"${S.lpOcup ? ' disabled' : ''}>Confirmar</button><button class="b" type="button" data-lp-passar="">Cancelar</button><span class="erro" id="eLp"></span></span>`;
+  return `<span class="linha" style="gap:6px"><select id="lpCor" aria-label="Passar para"><option value="">Escolha o corretor</option>${cors.map((c) => `<option value="${esc(c.id)}"${S.lpCor === c.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select><button class="b p" type="button" data-lp-ok="${esc(r.id)}"${S.lpOcup ? ' disabled' : ''}>Confirmar</button><button class="b" type="button" data-lp-passar="">Cancelar</button><span class="erro" id="eLp"></span></span>`;
 }
 function blocoLeadsParados() {
   if (!lpLigado()) return '';
@@ -2266,7 +2267,7 @@ function blocoLeadsParados() {
     { k: '_ac', l: 'Ações', ord: false, h: (c) => `<button class="b" type="button" data-lp-dono="${aberto === c.dono ? '' : esc(c.dono)}" aria-expanded="${aberto === c.dono}">${aberto === c.dono ? 'Fechar' : 'Ver os leads'}</button>` },
   ];
   return `<div class="painel" id="lpSite"><h2 style="margin:0">Site e portais sem contato há ${LP.contato_dias} dias (${X.site.length})</h2>
-    <p class="mut peq" style="margin:4px 0 10px">Leads em Novo sem nenhum contato registrado. Nada muda de corretor sozinho: ${noApp ? 'a diretoria escolhe para quem passar.' : 'para passar a outro corretor, use o app.'}</p>
+    <p class="mut peq" style="margin:4px 0 10px">Leads na primeira etapa, sem nenhum contato registrado. Nada muda de corretor sozinho: ${noApp ? 'a diretoria escolhe para quem passar.' : 'para passar a outro corretor, use o app.'}</p>
     ${tabela('lp_site', cols(true, 'Dias sem contato'), X.site, { padrao: { c: 'd', d: -1 }, vazio: 'Nenhum lead do site ou de portal sem contato.' })}</div>
   <div class="painel" id="lpNovo"><h2 style="margin:0">Há ${LP.novo_dias} dias ou mais em Novo, por corretor (${X.novo.length})</h2>
     <p class="mut peq" style="margin:4px 0 10px">Conta da entrada na etapa ou, sem essa data, da chegada do lead. Os contatos antigos do grupo de WhatsApp ficam de fora.</p>
@@ -2277,17 +2278,18 @@ document.addEventListener('click', async (e) => {
   const t = e.target.closest && e.target.closest('[data-lp-passar],[data-lp-ok],[data-lp-dono]'); if (!t || !lpLigado()) return;
   const d = t.dataset;
   if (d.lpDono !== undefined) { S.lpDono = d.lpDono; return render(); }
-  if (d.lpPassar !== undefined) { S.lpConf = d.lpPassar; if (S.lpConf && !S.bl) blCarregar(); return render(); }
+  if (d.lpPassar !== undefined) { S.lpConf = d.lpPassar; S.lpCor = ''; if (S.lpConf && !S.bl) blCarregar(); return render(); }
   const diz = (m) => { const el = document.getElementById('eLp'); if (el) el.textContent = m; else toast(m); };
   const l = S.leads[d.lpOk], cor = (document.getElementById('lpCor') || {}).value || ''; if (!l || S.lpOcup) return;
   if (!cor) return diz('Escolha o corretor.');
   const doc = l._id || d.lpOk, p = ((S.bl && S.bl.pessoas) || []).find((x) => (x.ld || []).some((y) => y.painel === l._dono && y.doc_id === doc));
-  if (!p) return diz('Este lead ainda não está na base de leads. Tente de novo em instantes.');
+  if (!p) { S.bl = null; blCarregar(); render(); return toast('Este lead ainda não estava na base de leads. Recarregando: tente de novo em instantes.'); }
   S.lpOcup = true; t.disabled = true;
   try { await window.VIVERE_PONTE.baseLeads('acao', p.id, { acao: { tipo: 'redistribuir', painel: l._dono, doc_id: doc, corretor: cor, obs: 'Sem contato há mais de ' + LP.contato_dias + ' dias' } });
     S.lpConf = ''; S.bl = null; S.lpOcup = false; toast('Lead passado: entrou como Novo no painel escolhido.'); render(); }
-  catch (er) { S.lpOcup = false; t.disabled = false; diz('Não foi possível: ' + ((er && er.message) || er)); }
+  catch (er) { S.lpOcup = false; render(); diz('Não foi possível: ' + ((er && er.message) || er)); }
 });
+document.addEventListener('change', (e) => { if (e.target && e.target.id === 'lpCor') S.lpCor = e.target.value; });   // redesenho não perde a escolha
 
 function vGestor() {
   if (!S.gProntos.has('paineis')) return '<div class="vazio">Carregando a foto dos painéis…</div>';
