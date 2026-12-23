@@ -152,7 +152,7 @@
   function cartaoImovel(x) {
     var por = {}; (x.faltam || []).forEach(function (f) { (por[f.grupo] = por[f.grupo] || []).push(f); });
     // 19/11/2026 (melhoria 74, Hugo): foto de capa do site, edifício/empreendimento e unidade, para saber qual é o imóvel sem abrir o código.
-    var foto = /^https:\/\/www\.viverenapraia\.com\.br\/imagens\//.test(x.capa || '') ? '<img class="pend-foto" src="' + esc(x.capa) + '" alt="Foto do imóvel ' + esc(x.ref || '') + '" loading="lazy">' : '<span class="pend-foto sem" aria-hidden="true">⌂</span>';
+    var foto = /^https:\/\/(www\.viverenapraia\.com\.br\/imagens|jucnlzznbwjthlqqgdlz\.supabase\.co\/storage\/v1\/object\/public\/imoveis)\//.test(x.capa || '') ? '<img class="pend-foto" src="' + esc(x.capa) + '" alt="Foto do imóvel ' + esc(x.ref || '') + '" loading="lazy">' : '<span class="pend-foto sem" aria-hidden="true">⌂</span>';
     var ident = [x.edificio, x.unidade].filter(Boolean).join(' · ');
     var h = '<article class="cartao pend-im" data-id="' + esc(x.id) + '"><div class="pend-im-topo">' + foto + '<div class="pend-im-id"><b class="pend-ref">' + esc(x.ref || x.id) + '</b> <span class="mut">' + esc([x.tipo, x.bairro].filter(Boolean).join(' · ')) + '</span>' +
       (ident ? '<div class="pend-ed">' + esc(ident) + '</div>' : '') + (x.titulo ? '<div class="mut pend-tit">' + esc(x.titulo) + '</div>' : '') +

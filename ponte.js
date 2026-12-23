@@ -886,5 +886,17 @@
     espelharGestor(String(painel), 'tarefas', String(doc), v, JSON.parse(JSON.stringify(completo || limpo)));
     return v;
   }
-  window.VIVERE_PONTE = { versao: VERSAO, gravarSolEm: gravarSolEm, gravarTarefaEm: gravarTarefaEm, ia: ia, perfil: perfil, acaptarLivres: acaptarLivres, demandasAuto: demandasAuto, baseLeads: baseLeads, baseLeadsSegmento: baseLeadsSegmento, baseLeadsRemarketing: baseLeadsRemarketing, pendencias: pendencias, corrigir: corrigir, divulgacao: divulgacao, arquivo: arquivoMaterial, miniatura: miniaturaMaterial, enviarArquivo: enviarArquivo, carteiraVistoria: carteiraVistoria, sair: function () { return sb.auth.signOut(); }, contextoApp: function () { return { sb: sb, eu: ctx.eu, sessaoUid: ctx.uid }; }, reler: ressincronizar, estado: function () { return { eu_corretor: ctx.eu ? ctx.eu.corretor_id || null : null, eu_nome: ctx.eu ? ctx.eu.nome || null : null, papel: ctx.eu ? ctx.eu.papel : null, hub: !!(ctx.eu && (ctx.eu.hub || ctx.eu.papel === 'gestor')), painel: ctx.painel, ver: ctx.ver, gestor: ctx.gestor, tempoReal: ctx.tempoReal, tempoRealGestor: ctx.tempoRealG, pronto: Object.keys(pronto) }; } };
+  // varredura-r2 (C13, 23/12/2026): tarefa nova da diretoria entra na hora no painel do corretor (documento novo, sem mescla)
+  async function criarTarefaEm(painel, doc, dados) {
+    await entrou;
+    if (!ctx.gestor) throw erro('Só a diretoria, no próprio painel, atribui tarefa a um corretor.');
+    if (!painelReal(painel)) throw erro('Escolha o corretor.');
+    var limpo = JSON.parse(JSON.stringify(dados || {})), r;
+    try { r = await sb.rpc('painel_gravar', { p_painel: String(painel), p_colecao: 'tarefas', p_doc: String(doc), p_dados: limpo, p_mesclar: false }); } catch (e) { r = { error: e }; }
+    if (r.error) throw erroDoBanco(r.error);
+    var v = typeof r.data === 'number' ? r.data : 1;
+    espelharGestor(String(painel), 'tarefas', String(doc), v, limpo);
+    return v;
+  }
+  window.VIVERE_PONTE = { versao: VERSAO, gravarSolEm: gravarSolEm, criarTarefaEm: criarTarefaEm, gravarTarefaEm: gravarTarefaEm, ia: ia, perfil: perfil, acaptarLivres: acaptarLivres, demandasAuto: demandasAuto, baseLeads: baseLeads, baseLeadsSegmento: baseLeadsSegmento, baseLeadsRemarketing: baseLeadsRemarketing, pendencias: pendencias, corrigir: corrigir, divulgacao: divulgacao, arquivo: arquivoMaterial, miniatura: miniaturaMaterial, enviarArquivo: enviarArquivo, carteiraVistoria: carteiraVistoria, sair: function () { return sb.auth.signOut(); }, contextoApp: function () { return { sb: sb, eu: ctx.eu, sessaoUid: ctx.uid }; }, reler: ressincronizar, estado: function () { return { eu_corretor: ctx.eu ? ctx.eu.corretor_id || null : null, eu_nome: ctx.eu ? ctx.eu.nome || null : null, papel: ctx.eu ? ctx.eu.papel : null, hub: !!(ctx.eu && (ctx.eu.hub || ctx.eu.papel === 'gestor')), painel: ctx.painel, ver: ctx.ver, gestor: ctx.gestor, tempoReal: ctx.tempoReal, tempoRealGestor: ctx.tempoRealG, pronto: Object.keys(pronto) }; } };
 })();
