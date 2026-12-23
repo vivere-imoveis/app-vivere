@@ -413,7 +413,7 @@
     var minha = A.ouGer, todos = [], POR = 1000;
     try {
       for (var i = 0; i < 6; i++) {
-        var r = await C.sb.from('ac_outras').select('ref,imobiliarias,anuncios,negocio,tipo,tipo_txt,bairro,praca,rua,numero,unidade,cep,preco,quartos,vagas,area,link,foto_id,endereco_nivel,base_ref,base_nivel,captei_unidades,anunciado_em,visto_primeiro,visto_ultimo')
+        var r = await C.sb.from('ac_outras').select('ref,imobiliarias,anuncios,negocio,tipo,tipo_txt,bairro,praca,rua,numero,unidade,cep,preco,quartos,vagas,area,link,fontes,foto_id,endereco_nivel,base_ref,base_nivel,captei_unidades,anunciado_em,visto_primeiro,visto_ultimo')
           .eq('ativo', true).order('anunciado_em', { ascending: false, nullsFirst: false }).order('ref').range(i * POR, i * POR + POR - 1);
         if (r.error) throw r.error;
         todos = todos.concat(r.data || []); if ((r.data || []).length < POR) break;
@@ -453,7 +453,24 @@
     }
     return true;
   }
-  function linkOk(v) { return /^https:\/\/[a-z0-9.-]+\//i.test(v.link || '') ? v.link : ''; }
+  function urlOk(l) { return /^https:\/\/[a-z0-9.-]+\//i.test(l || ''); }
+  function fontesDe(v) { return (Array.isArray(v.fontes) ? v.fontes : []).filter(function (f) { return f && urlOk(f.l); }); }
+  function linkOk(v) { var f = fontesDe(v)[0]; return f ? f.l : urlOk(v.link) ? v.link : ''; }
+  // 23/12/2026 (Cleiton): um imóvel, uma linha, com todas as imobiliárias e portais e o link de cada anúncio
+  var PORTAL = { zap: 'Zap', chaves: 'Chaves na Mão', site: 'Site próprio' };
+  function celFontes(v) {
+    var fs = fontesDe(v), ims = v.imobiliarias || [];
+    if (!fs.length) return esc(ims.join(' · ') || '—') + (v.anuncios > 1 ? '<span class="s">' + v.anuncios + ' anúncios</span>' : '') + celLink(v);
+    function links(l) {
+      var tot = {}, n = {}; l.forEach(function (f) { tot[f.p] = (tot[f.p] || 0) + 1; });
+      return l.map(function (f) { n[f.p] = (n[f.p] || 0) + 1; return '<a href="' + esc(f.l) + '" target="_blank" rel="noopener noreferrer">' + esc(PORTAL[f.p] || 'Anúncio') + (tot[f.p] > 1 ? ' ' + n[f.p] : '') + ' ↗</a>'; }).join('');
+    }
+    var soltos = fs.filter(function (f) { return ims.indexOf(f.i) < 0; });
+    return '<div class="ou-fontes">' + ims.map(function (im) {
+      var l = fs.filter(function (f) { return f.i === im; });
+      return '<div><b>' + esc(im) + '</b><span>' + (l.length ? links(l) : '<i>sem link</i>') + '</span></div>';
+    }).join('') + (soltos.length ? '<div><b>Outro anúncio</b><span>' + links(soltos) + '</span></div>' : '') + '</div>';
+  }
   function celLink(v) {
     var l = linkOk(v), im = (v.imobiliarias || [])[0] || '';
     if (l) return '<a class="s" href="' + esc(l) + '" target="_blank" rel="noopener noreferrer">' + 'Ver anúncio ↗' + '</a>';
@@ -508,7 +525,7 @@
         '<td data-r="Negócio e tipo">' + esc(NEG[v.negocio] || '—') + '<span class="s">' + esc(v.tipo_txt || 'Tipo não informado') + '</span></td>' +
         '<td data-r="Valor" class="num" data-sens>' + brl(v.preco) + '</td>' +
         '<td data-r="Quartos · área" class="num">' + quartosTxt(v) + '<span class="s">' + (v.area ? Math.round(v.area) + ' m²' : 'área —') + (v.vagas ? ' · ' + v.vagas + (v.vagas === 1 ? ' vaga' : ' vagas') : '') + '</span></td>' +
-        '<td data-r="Imobiliária">' + esc((v.imobiliarias || []).join(' · ') || '—') + (v.anuncios > 1 ? '<span class="s">' + v.anuncios + ' anúncios</span>' : '') + celLink(v) + '</td>' +
+        '<td data-r="Imobiliária">' + celFontes(v) + '</td>' +
         '<td data-r="Anunciado">' + dataBR(v.anunciado_em) + (v.visto_ultimo && v.visto_ultimo < ult ? '<span class="s">visto em ' + dataBR(v.visto_ultimo) + '</span>' : '') + '</td>' +
         '<td class="c-acoes c-sit"><div class="linha-acoes"><span class="pill ' + nv[0] + '">' + nv[1] + '</span>' + (en ? '<span><button type="button" class="copiar" data-copiar="' + esc([en, v.bairro, 'Florianópolis - SC'].filter(Boolean).join(', ')) + '">Copiar</button> <a href="' + esc(mapa) + '" target="_blank" rel="noopener noreferrer">Mapa ↗</a></span>' : '') + '</div>' + nota + '</td></tr>';
     }).join('');

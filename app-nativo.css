@@ -222,3 +222,15 @@ html[data-privado="1"] #app-nativo [data-sens]{filter:blur(6px);user-select:none
 #app-nativo #acRaiz .linha-acoes a:not(.btn),#app-nativo #acRaiz td a.s,#app-nativo #acRaiz dl.campos a{display:inline-flex;align-items:center;min-height:40px}
 #app-nativo #acRaiz .ops-b label{min-height:40px}
 }
+}
+/* 23/12/2026 — Outras imobiliárias: cada imobiliária e portal com o link do seu anúncio (igual no app-nativo.css) */
+#app-nativo #acRaiz .ou-fontes{display:grid;gap:4px}
+#app-nativo #acRaiz .ou-fontes div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+#app-nativo #acRaiz .ou-fontes b{font-weight:600}
+#app-nativo #acRaiz .ou-fontes span{display:flex;flex-wrap:wrap;gap:0 10px;font-size:13px}
+#app-nativo #acRaiz .ou-fontes a{white-space:nowrap}
+#app-nativo #acRaiz .ou-fontes i{font-style:normal;color:var(--muted)}
+@media (max-width:900px){#app-nativo #acRaiz td:has(.ou-fontes){grid-column:1/-1}
+#app-nativo #acRaiz .ou-fontes{gap:0}
+#app-nativo #acRaiz .ou-fontes div{align-items:center;min-height:40px}
+#app-nativo #acRaiz .ou-fontes a{display:inline-flex;align-items:center;min-height:40px}}
