@@ -3553,7 +3553,7 @@ const temConjuge = (d) => /Casad|União/.test(d.p_estado_civil || '');
 const temMatricula = (d) => /matrícula/.test(d.escritura || '');
 // trocas-f3b: placa e áreas de lazer (16/11/2026)
 const temPlaca = (d) => /^Sim/.test(d.placa || ''), semPlaca = (d) => /^Não é permitido/.test(d.placa || ''), lazerSim = (d) => /^Sim/.test(d.lazer || '');
-const pareceCond = (d) => /Apartamento|Cobertura|condomínio|Sala|Terreno/.test(d.tipo || '') || !!String(d.condominio_nome || '').trim();
+const pareceCond = (d) => /Apartamento|Cobertura|Studio|condomínio|Sala|Terreno/.test(d.tipo || '') || !!String(d.condominio_nome || '').trim();
 const SECOES = [
   ['Proprietário', [
     { k: 'p_nome', l: 'Nome completo', obr: 1 },
@@ -3573,14 +3573,14 @@ const SECOES = [
   ['Imóvel', [
     { k: 'finalidade', l: 'Finalidade', obr: 1, t: 'sel', op: ['Venda', 'Locação anual', 'Temporada'] },
     { k: 'uso', l: 'Uso', obr: 1, t: 'sel', op: ['Residencial', 'Comercial'] },
-    { k: 'tipo', l: 'Tipo', obr: 1, t: 'sel', op: ['Apartamento', 'Cobertura', 'Casa', 'Casa em condomínio', 'Geminado/Duplex', 'Terreno', 'Sala comercial', 'Loja', 'Galpão', 'Outro'] },
+    { k: 'tipo', l: 'Tipo', obr: 1, t: 'sel', op: ['Apartamento', 'Cobertura', 'Studio', 'Casa', 'Casa em condomínio', 'Geminado/Duplex', 'Terreno', 'Sala comercial', 'Loja', 'Galpão', 'Outro'] },
     { k: 'cep', l: 'CEP', obr: 1, inp: 'numeric' },
     { k: 'logradouro', l: 'Rua ou avenida', obr: 1 },
     { k: 'numero', l: 'Número', obr: 1 },
-    { k: 'complemento', l: 'Unidade, bloco ou casa', obr: (d) => /Apartamento|Cobertura|Sala|condomínio|Geminado/.test(d.tipo || '') },
+    { k: 'complemento', l: 'Unidade, bloco ou casa', obr: (d) => /Apartamento|Cobertura|Studio|Sala|condomínio|Geminado/.test(d.tipo || '') },
     { k: 'bairro', l: 'Bairro', obr: 1 },
     { k: 'cidade', l: 'Cidade', obr: 1, ph: 'Florianópolis' },
-    { k: 'condominio_nome', l: 'Nome do condomínio, loteamento ou edifício', obr: (d) => /Apartamento|Cobertura|condomínio|Sala/.test(d.tipo || '') },
+    { k: 'condominio_nome', l: 'Nome do condomínio, loteamento ou edifício', obr: (d) => /Apartamento|Cobertura|Studio|condomínio|Sala/.test(d.tipo || '') },
     // 2026-12-03 (Cleiton, caso NV-025: Bali Eco Residence, da EcoBuilding, dentro do Loteamento Pamplona): o empreendimento de casas
     // que fica DENTRO de um loteamento ou condomínio vai aqui; no site ele é o nome do empreendimento e o loteamento vai junto do endereço
     { k: 'empreendimento', l: 'Empreendimento das casas, quando fica dentro de um loteamento ou condomínio (ex.: Bali Eco Residence)' },
