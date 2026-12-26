@@ -8,7 +8,7 @@
    proprietário passa por aqui. O site, a Vivian, os painéis e o HUB se atualizam sozinhos pela base (5 a 10 minutos no site). */
 (function () {
   'use strict';
-  var VERSAO = 'gestao-site 2026-12-23.2'; // .2: as fotos da pasta do Drive do cadastro entram sozinhas em Aprovar e publicar // // .12-21.2: Bairro no site (ocultar o bairro a pedido do agenciador; o site mostra só a região) // .12-21.1: Aprovar e publicar cadastro de imóvel novo sem a Vivian (completar bairro/condomínio/unidade, aprovar, fotos com capa e marca, publicar; função site_gestao_publicar) // .12-08.1: Portais · Canal Pro (lista com nota, situação, no ar desde, visitas por dia e contatos; tirar, trocar e pôr com motivo; destaque com trava de 15/2; CEP obrigatório e só a rua; candidatos do site; tudo pela diretoria, sem o OK do Cleiton) // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
+  var VERSAO = 'gestao-site 2026-12-26.1'; // valor e proprietário também se completam em Aprovar e publicar // 23.2 .2: as fotos da pasta do Drive do cadastro entram sozinhas em Aprovar e publicar // // .12-21.2: Bairro no site (ocultar o bairro a pedido do agenciador; o site mostra só a região) // .12-21.1: Aprovar e publicar cadastro de imóvel novo sem a Vivian (completar bairro/condomínio/unidade, aprovar, fotos com capa e marca, publicar; função site_gestao_publicar) // .12-08.1: Portais · Canal Pro (lista com nota, situação, no ar desde, visitas por dia e contatos; tirar, trocar e pôr com motivo; destaque com trava de 15/2; CEP obrigatório e só a rua; candidatos do site; tudo pela diretoria, sem o OK do Cleiton) // .12-02.1: Renomear código (só o gestor; função imovel-renomear: confere, move as fotos, troca em tudo e o código antigo continua abrindo no site) // .30.2: resumo dos cadastros dos corretores na tela principal (abrir cadastros e pedidos em destaque) e guia Como fazer com o passo a passo manual de tudo o que o Claude e a Vivian fazem no site (pedido do Cleiton: o William não tem Claude) // .30.1: aba Cadastros e pedidos dos corretores (ficha, fotos, Drive, estúdio, pedidos do site; cobrar o corretor e pedir ao Claude) // .9: miniatura do tamanho pronto (_tam 480), sem a cota de transformação // .8: coluna Cadastro (data original do Imobibrasil) // .7: miniaturas leves da lista vindas do Storage (também fora do site) // .5: estúdio pelo app (pranchas, aprovar, ajuste; fotos pelo estúdio) e cadastro de imóvel novo // .3: fotos do anúncio (enviar, ordenar, capa, tirar) · .2: aviso de mudança de valor acima de 30%
   var G = { itens: [], corretores: [], carregado: false, erro: '', q: '', sit: '', fin: '', pg: 0, por: 50,
     ordem: { k: '', d: 1 }, aberto: '', det: null, detErro: '', ocupado: '', conf: null };
   var C = null; // { sb, eu, esc, toast, titulo }
@@ -1140,7 +1140,7 @@
     anuncio_nao_criado: 'O anúncio não foi criado; tente de novo em 1 minuto.', aprove_primeiro: 'Aprove o cadastro primeiro.',
     foto_nao_encontrada: 'Foto não encontrada no cadastro.', limite_de_fotos: 'O anúncio já tem 40 fotos, o máximo.', ja_no_site: 'Este imóvel já está no site com o próprio código; publicar de novo criaria um anúncio repetido.', caminho_invalido: 'A foto não chegou ao servidor; envie de novo.', posicao_invalida: 'Posição de foto inválida.',
     sem_fotos: 'Suba as fotos antes de publicar.', precisa_ok_corretor: 'Marque que o corretor conferiu e deu o OK.', ja_publicado: 'O anúncio já está no ar.',
-    nada_a_completar: 'Preencha ao menos um campo.', ja_no_imobibrasil: 'Este imóvel parece já estar no site com outro código. Peça ao Claude para conferir.' };
+    nada_a_completar: 'Preencha ao menos um campo.', valor_invalido: 'Confira o valor: só números, ex.: 850.000,00.', celular_invalido: 'Confira o celular do proprietário: DDD e número.', ja_no_imobibrasil: 'Este imóvel parece já estar no site com outro código. Peça ao Claude para conferir.' };
   async function rpcPB(acao, dados) {
     var r = await C.sb.rpc('site_gestao_publicar', { p_painel: PB.painel, p_sol: PB.sol, p_acao: acao, p_dados: dados || {} });
     if (r.error) throw new Error(r.error.message || 'o banco recusou');
@@ -1247,15 +1247,19 @@
 
     // 1. essencial
     var vazios = [['bairro', 'Bairro', 'Ex.: Ingleses'], ['condominio_nome', 'Condomínio ou edifício (se houver)', 'Ex.: Residencial Atlântico'], ['complemento', 'Unidade, bloco ou casa (fica interno, não vai ao site)', 'Ex.: Apto 203, bloco B']]
+      // 26/12/2026 (caso AP439): valor e proprietário a diretoria também completa; o banco antigo não manda estas chaves
+      .concat([['valor', /tempor/i.test(r.finalidade || '') ? 'Valor da diária (R$)' : /loca|alug|anual/i.test(r.finalidade || '') ? 'Valor do aluguel (R$)' : 'Valor de venda (R$)', 'Ex.: 850.000,00'],
+        ['p_nome', 'Nome do proprietário (fica interno)', 'Nome completo'], ['p_celular', 'Celular do proprietário (fica interno)', 'Ex.: 48 99999-0000']].filter(function (c) { return c[0] in cp; }))
       .filter(function (c) { return !String(cp[c[0]] || '').trim(); });
-    var outrosEss = ess.filter(function (x) { return x !== 'bairro'; });
+    var daqui = { bairro: 1 }; if ('valor' in cp) daqui.valor = 1; if ('p_nome' in cp) daqui['proprietário (nome e celular)'] = 1;
+    var outrosEss = ess.filter(function (x) { return !daqui[x]; }), faltaAqui = ess.some(function (x) { return daqui[x]; });
     var c1 = publicado ? '<p class="s">Anúncio no ar.</p>' :
-      (ess.indexOf('bairro') < 0 && !outrosEss.length ? '<p class="s">O essencial do site está completo' + (vazios.length ? '. Se quiser, complete também:' : '.') + '</p>'
+      (!ess.length ? '<p class="s">O essencial do site está completo' + (vazios.length ? '. Se quiser, complete também:' : '.') + '</p>'
         : '<p class="gs-falta" style="margin:6px 0">Falta o essencial do site: <b>' + esc(ess.join(', ')) + '</b>.</p>') +
       (outrosEss.length ? '<p class="s">' + esc(outrosEss.join(', ')) + ': só o corretor completa, no app (use <b>Cobrar o corretor</b> na lista).</p>' : '') +
       (vazios.length ? '<div class="gs-campos" style="margin-top:8px">' + vazios.map(function (c) {
-        return '<label>' + esc(c[1]) + '<input data-pb-campo="' + c[0] + '" maxlength="' + (c[0] === 'condominio_nome' ? 120 : 80) + '" placeholder="' + esc(c[2]) + '" value="' + esc(PB.form[c[0]] || '') + '"' + dis + '></label>'; }).join('') + '</div>' +
-        '<div class="linha-acoes" style="margin-top:10px"><button class="btn' + (ess.indexOf('bairro') >= 0 ? ' pri' : '') + '" data-pb-salvar' + dis + '>Salvar no cadastro</button></div>' : '');
+        return '<label>' + esc(c[1]) + '<input data-pb-campo="' + c[0] + '" maxlength="' + (c[0] === 'condominio_nome' || c[0] === 'p_nome' ? 120 : 80) + '" placeholder="' + esc(c[2]) + '"' + (c[0] === 'valor' ? ' inputmode="decimal"' : c[0] === 'p_celular' ? ' inputmode="tel"' : '') + ' value="' + esc(PB.form[c[0]] || '') + '"' + dis + '></label>'; }).join('') + '</div>' +
+        '<div class="linha-acoes" style="margin-top:10px"><button class="btn' + (faltaAqui ? ' pri' : '') + '" data-pb-salvar' + dis + '>Salvar no cadastro</button></div>' : '');
     var h = passoPB(1, 'Completar o essencial', !ess.length || publicado, c1);
 
     // 2. aprovar
@@ -1386,7 +1390,7 @@
     ['publicar', 'Aprovar e publicar um cadastro de imóvel novo', [
       'Na Gestão do site, toque em <b>Abrir cadastros e pedidos</b> e fique na aba <b>Cadastros de imóvel novo</b>.',
       'No cartão do cadastro enviado (ex.: NV-066), toque em <b>Aprovar e publicar</b> (ou <b>Publicar no site</b>, se já foi aprovado).',
-      '<b>1. Completar o essencial:</b> se faltar o bairro, escreva e toque em <b>Salvar no cadastro</b>. Dá para pôr também o condomínio e a unidade (a unidade fica interna).',
+      '<b>1. Completar o essencial:</b> se faltar o bairro, o valor ou o proprietário, escreva e toque em <b>Salvar no cadastro</b>. Dá para pôr também o condomínio e a unidade (a unidade fica interna).',
       '<b>2. Aprovar o cadastro:</b> toque em <b>Aprovar o cadastro</b>. Nasce o anúncio com o próximo código (ex.: AP442), ainda fora do site. O que falta vai ao corretor com prazo de 48 h.',
       '<b>3. Fotos do anúncio:</b> as fotos que estão na pasta do Drive do cadastro entram sozinhas; espere terminar. Desmarque as fotos que não devem ir, marque a <b>Capa</b> (a mais impactante) e toque em <b>Subir as fotos ao site</b>. Espere a mensagem de pronto (cerca de 10 segundos por foto).',
       '<b>4. Publicar no site:</b> se o imóvel é de outro corretor, marque que ele conferiu e deu o OK; toque em <b>Publicar no site</b>. O site mostra em 5 a 10 minutos.'],
