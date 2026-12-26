@@ -3383,14 +3383,25 @@ function camposAlterar(m) {
   return `<fieldset class="inteiro prop-alt"><legend>Dados do proprietário${faltaProp(m.proprietario).length ? ` · faltam: ${esc(faltaProp(m.proprietario).join(', '))}` : ''}</legend>${CAMPOS_PROP.map(([k, l, t]) => `<label class="c">${l}<input id="ap_${k}" type="${t}" ${t === 'tel' ? 'inputmode="tel"' : ''} autocomplete="off" value="${esc((m.proprietario || {})[k] || '')}"></label>`).join('')}</fieldset>
       ${CAMPOS_ALT.map(([k, l, t]) => t === 'texto' ? `<label class="c inteiro">${l}<textarea id="a_${k}" rows="8">${esc(v(k))}</textarea></label><div class="inteiro linha"><button class="b" type="button" data-ia="a_descricao">${iaDesc() ? '✦ Reescrever a descrição com IA' : 'Pedir nova descrição à Vivere'}</button></div>` : t === 'sel' ? `<label class="c">${l}<select id="a_${k}">${['Ativo', 'Inativo'].map((o) => `<option ${o === v(k) ? 'selected' : ''}>${o}</option>`).join('')}</select></label>${m.ativo ? `<label class="c">Motivo da retirada (obrigatório se Inativo)<select id="a_motivo_ret"><option value="">—</option>${MOTIVOS_RET.map((o) => `<option>${o}</option>`).join('')}</select></label><label class="c">Detalhe do motivo<input id="a_motivo_det" autocomplete="off" placeholder="Vendido: por quem e por quanto"></label>` : ''}` : `<label class="c">${l}<input id="a_${k}" ${VLR_ALT.has(k) ? `${VLR} value="${esc(fmtVlr(v(k)))}"` : `type="number" step="any" inputmode="decimal" value="${esc(v(k))}"`}></label>`).join('')}`;
 }
-// RETIRADA-MOTIVO (04/12/2026, decisão do Cleiton, caso Hugo): tirar do site exige o motivo de cada imóvel; quem autoriza é o William
+// RETIRADA-MOTIVO (04/12/2026, decisão do Cleiton, caso Hugo): tirar do site exige o motivo de cada imóvel; desde 26/12/2026 basta um OK: do agenciador, do William ou do Nícollas
 const MOTIVOS_RET = ['Vendido', 'Alugado', 'Proprietário desistiu', 'Exclusividade com outra imobiliária', 'Sem contato com o proprietário', 'Outro'];
-function motivoRetirada(alt, err) {
+function motivoRetirada(alt, err, pre) {
   if (!(alt.situacao && alt.situacao.para === 'Inativo')) return '';
-  const mot = val('a_motivo_ret'), det = val('a_motivo_det');
+  const mot = val((pre || 'a') + '_motivo_ret'), det = val((pre || 'a') + '_motivo_det');
   if (!mot) { err.textContent = 'Para tirar do site, escolha o motivo da retirada.'; return null; }
   if ((mot === 'Vendido' || mot === 'Outro') && !det) { err.textContent = mot === 'Vendido' ? 'Vendido: informe por quem e por quanto no detalhe.' : 'Explique o motivo no detalhe.'; return null; }
   return 'Motivo da retirada: ' + mot + (det ? ' (' + det + ')' : '') + '.';
+}
+// UM-OK (Cleiton, 26/12/2026): alterar ou tirar do site basta o OK do corretor agenciador, do William ou do Nícollas. O banco aplica na hora o
+// pedido do próprio agenciador e grava a decisão junto; aqui a tela lê a decisão e diz o que aconteceu de verdade.
+const TXT_UM_OK = 'No seu imóvel, a mudança entra no site na hora, inclusive tirar do site (com o motivo). Esperam o William ou o Nícollas: baixa de preço acima de 20%, voltar ao site e dados do proprietário.';
+async function pedirAlteracao(doc) {
+  const sid = 's-' + Date.now().toString(36);
+  if (!await gravar(() => db.collection('solicitacoes').doc(sid).set(doc), '')) return null;
+  let dc = null; try { const f = await db.collection('decisoes').doc(sid).get(); dc = f.exists ? f.data() : null; } catch (e) {}
+  const feito = !!(dc && dc.aplicado_em), saiu = !!(dc && dc.saiu_do_site_em), prop = Object.keys(doc.alteracoes || {}).some((k) => /^proprietario_/.test(k));
+  return { feito, saiu, msg: saiu ? 'Feito: o imóvel saiu do site. A página some em 5 a 10 minutos.' : feito ? 'Feito: a mudança entra no site em 5 a 10 minutos.' + (prop ? ' Os dados do proprietário foram para a diretoria.' : '') : 'Enviado para aprovação: o William ou o Nícollas confere.',
+    hist: saiu ? 'Tirado do site pelo agenciador' : feito ? 'Alteração feita pelo agenciador' : 'Pedido de alteração enviado à diretoria' };
 }
 // compara o formulário com o imóvel: { campo: {de, para} } (mesma regra do envio antigo)
 function lerAlteracoes(m) {
@@ -3411,12 +3422,12 @@ const fmtAlt = (k, x) => x == null || x === '' ? '—' : VLR_ALT.has(k) ? brl(x)
 function gavetaAlterar(id) {
   const m = S.meus[id]; if (!m) return '';
   return `<div class="gaveta" role="dialog" aria-modal="true" aria-label="Solicitar alteração">
-    <div class="cab"><div><p class="mut peq" style="margin:0">Solicitar alteração · vai para aprovação</p><h3>${esc(m.ref)} · ${esc(m.bairro || '')}</h3></div><button class="b" type="button" data-fechar>Fechar</button></div>
-    <p class="peq mut" style="margin:0">Mude só o que precisa ser corrigido. A diretoria aprova e a alteração é aplicada no site.</p>
+    <div class="cab"><div><p class="mut peq" style="margin:0">Alterar ou tirar do site</p><h3>${esc(m.ref)} · ${esc(m.bairro || '')}</h3></div><button class="b" type="button" data-fechar>Fechar</button></div>
+    <p class="peq mut" style="margin:0">Mude só o que precisa ser corrigido. ${TXT_UM_OK}</p>
     <form id="fAlt" class="form" data-id="${esc(id)}">
       ${camposAlterar(m)}
-      <label class="c inteiro">Observação para a diretoria<textarea id="a_obs" placeholder="Ex.: proprietário baixou o preço em 20/10"></textarea></label>
-      <div class="inteiro linha"><button class="b p" type="submit">Enviar para aprovação</button><span class="erro" id="eAlt"></span></div>
+      <label class="c inteiro">Observação<textarea id="a_obs" placeholder="Ex.: proprietário baixou o preço em 20/10"></textarea></label>
+      <div class="inteiro linha"><button class="b p" type="submit">Salvar alteração</button><span class="erro" id="eAlt"></span></div>
     </form></div>`;
 }
 
@@ -3579,10 +3590,10 @@ function gavetaMeu(id) {
       <form id="fMeu" class="form" data-id="${esc(id)}">
         <label class="c inteiro">O que foi feito<select id="agTipo">${TIPOS_AGENC.map((t) => `<option>${t}</option>`).join('')}</select></label>
         <label class="c inteiro">Resumo<textarea id="agTexto" placeholder="Digite ou toque no microfone do teclado para ditar. Ex.: falei com o proprietário, mantém o valor e libera visitas aos sábados"></textarea></label>
-        <details class="inteiro" id="detAlt"><summary><b>Mudou algum dado?</b> <span class="mut peq">valor, condomínio, IPTU, áreas, quartos, situação, descrição ou proprietário · vai para aprovação da diretoria</span></summary>
+        <details class="inteiro" id="detAlt"><summary><b>Mudou algum dado?</b> <span class="mut peq">valor, condomínio, IPTU, áreas, quartos, situação, descrição ou proprietário</span></summary>
           <div class="form" style="margin-top:10px">${camposAlterar(m)}</div></details>
         <div class="inteiro linha"><button class="b p" type="submit">Salvar</button><button class="b" type="button" data-conversa="imv:${esc(id)}">✦ Registrar por conversa</button><span class="erro" id="eMeu"></span></div>
-        <p class="inteiro peq mut" style="margin:0">Só conversa: vai para o histórico e conta para o prazo de ${PZ().agenc_limite_dias} dias. Mudou dado: também vira solicitação para a diretoria aprovar; nada muda no site antes disso.</p>
+        <p class="inteiro peq mut" style="margin:0">Só conversa: vai para o histórico e conta para o prazo de ${PZ().agenc_limite_dias} dias. Mudou dado: ${TXT_UM_OK}</p>
       </form></div>
     <div class="painel"><h2>Histórico do agenciamento</h2><div class="hist" style="margin-top:10px">${ev.length ? ev.map((e) => `<div class="i"><div class="q">${dt(e.em)} · ${esc(e.tipo)}${e.origem === 'ia' ? ' · organizado com IA' : ''}${autorTxt(e) ? ' · ' + esc(autorTxt(e)) : ''}</div>${esc(e.texto)}</div>`).join('') : '<p class="mut">Nenhum registro ainda.</p>'}</div></div>`;
   return h.slice(0, k) + card + h.slice(k);
@@ -3595,13 +3606,14 @@ async function salvarCardImovel(form) {
   if (!texto && !nAlt) { err.textContent = 'Escreva o resumo ou mude algum dado.'; return; }
   const motRet = motivoRetirada(alt, err); if (motRet === null) return;
   const em = agora().slice(0, 16), resumoAlt = Object.entries(alt).map(([k, x]) => `${ROT_ALT[k] || k}: ${k === 'descricao' ? 'nova descrição' : fmtAlt(k, x.de) + ' → ' + fmtAlt(k, x.para)}`).join('; ');
-  const textoEv = [texto, nAlt ? 'Pedido de alteração enviado à diretoria (' + resumoAlt + ').' : ''].filter(Boolean).join(' ');
+  let ped = null;
   if (nAlt) {
-    const ok = await gravar(() => db.collection('solicitacoes').doc('s-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref, alteracoes: alt, obs: [motRet, texto].filter(Boolean).join(' '), motivo_retirada: motRet || null, status: 'pendente', criado_em: agora(), corretor: S.info.slug || '', origem: 'card' }), 'Enviado para aprovação.');
-    if (!ok) return;
+    ped = await pedirAlteracao({ imovel_id: id, ref: m.ref, alteracoes: alt, obs: [motRet, texto].filter(Boolean).join(' '), motivo_retirada: motRet || null, status: 'pendente', criado_em: agora(), corretor: S.info.slug || '', origem: 'card' });
+    if (!ped) return;
   }
-  const ok2 = await gravar(() => db.collection('eventos_agenciamento').doc('e-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref || '', tipo, texto: textoEv, em, corretor: S.info.slug || '', origem: 'painel' }), nAlt ? 'Atualização registrada e alteração enviada para aprovação (veja em Solicitações).' : 'Atualização registrada.');
-  if (nAlt && !ok2) toast('Pedido enviado à diretoria, mas o histórico não foi gravado: registre a atualização de novo.');
+  const textoEv = [texto, ped ? ped.hist + ' (' + resumoAlt + ').' : ''].filter(Boolean).join(' ');
+  const ok2 = await gravar(() => db.collection('eventos_agenciamento').doc('e-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref || '', tipo, texto: textoEv, em, corretor: S.info.slug || '', origem: 'painel' }), ped ? ped.msg : 'Atualização registrada.');
+  if (ped && !ok2) toast((ped.feito ? 'A alteração foi feita' : 'Pedido enviado à diretoria') + ', mas o histórico não foi gravado: registre a atualização de novo.');
   if (ok2 || nAlt) fechar();
 }
 
@@ -3627,7 +3639,7 @@ function vSolic() {
     ${tabela('sol', cols, L, { padrao: { c: '_em', d: -1 }, abre: (r) => 'sol:' + r.id, vazio: 'Nenhuma solicitação. Use "Cadastrar imóvel", "Solicitar alteração" ou "Adicionar fotos" em Meus imóveis.', cartao: (r) => `
       <div class="cm-l1"><span class="cm-nome">${esc(TIPO[r.tipo || 'alteracao'])} · <span class="ref">${esc(r.ref || '—')}</span></span><span class="cm-v">${pillSit(r._st)}</span></div>
       <div class="cm-lin">${S.gestor && S.verComo === 'todos' && r._dono ? `<b>${esc(gExib(r._dono))}</b> · ` : ''}${esc(resumo(r))} · ${dt(r._em)}</div>${autorLin(r, 'cm-lin mut peq')}` })}
-    <p class="status">Nada vai ao site sem a aprovação da diretoria.</p></section>`;
+    <p class="status">Imóvel novo só vai ao site com o OK do William ou do Nícollas. Para alterar ou tirar do site, basta o OK do corretor agenciador ou o de um dos dois.</p></section>`;
 }
 
 // ---------- Cadastro de imóvel novo, fotos e aprovação ----------
@@ -3764,7 +3776,7 @@ const rotulo = (c, d) => typeof c.l === 'function' ? c.l(d) : c.l;
 const vazio_ = (v) => v == null || v === '' || (Array.isArray(v) && !v.length);
 const SITUACOES = { rascunho: 'Rascunho', complemento: 'Complementar', pendente: 'Aguardando aprovação', aprovada: 'Aprovada', aplicada: 'Aplicada no site', recusada: 'Recusada', cancelada: 'Cancelada' };
 // Status vem da decisão da diretoria (coleção que só a diretoria grava); o corretor só põe rascunho, pendente ou cancelada.
-// retirada do site (23/12/2026, rodada 3): só Cleiton, William ou Nícollas aprovam, e o anúncio sai na hora (o banco aplica)
+// retirada do site: o próprio agenciador tira na hora (26/12/2026); pedido que ficou pendente, Cleiton, William ou Nícollas aprovam e o banco aplica
 const ehRetirada = (s) => !!s && !s.tipo && ((s.alteracoes || {}).situacao || {}).para === 'Inativo';
 function statusDe(id, s) {
   const dc = S.decisoes[id];
@@ -4058,7 +4070,7 @@ function gavetaSol(id) {
   }
   if ((s.fotos || []).length) corpo += `<div class="painel"><h2>Fotos (${s.fotos.length})</h2><div style="margin-top:10px">${htmlFotos(s.fotos, false)}</div></div>`;
   const falta = tipo === 'novo_imovel' ? faltantes(s) : [];
-  const aprova = S.gestor && st === 'pendente' && tipo !== 'corretor_anunciante' ? decNoPainel(s) : S.ehDono && st === 'pendente' && tipo === 'corretor_anunciante' ? '<div class="painel peq faixa-dono">Registro automático: a entrega diária marca o telefone no cadastro de corretores anunciantes do HUB (Captação), onde a diretoria pode liberar.</div>' : S.ehDono && st === 'pendente' && tipo === 'captacao' ? decCapt(id, s) : S.ehDono && st === 'pendente' && ehRetirada(s) && !podeDecidirCad() ? '<div class="painel peq faixa-dono">Retirada do site: quem decide é o Cleiton, o William ou o Nícollas.</div>' : S.ehDono && st === 'pendente' && tipo === 'novo_imovel' && !podeDecidirCad() ? '<div class="painel peq faixa-dono">Cadastro de imóvel novo: quem decide é o Cleiton, o William ou o Nicollas (aqui ou pela Vivian).</div>' : S.ehDono && st === 'pendente' ? `<div class="painel"><h2>Decisão da diretoria</h2>${tipo === 'novo_imovel' && travaLazer(s) ? `<p class="falta" style="margin:8px 0 0">Aprovar travado: ${esc(travaLazer(s))}. Peça o complemento.</p>` : ''}
+  const aprova = S.gestor && st === 'pendente' && tipo !== 'corretor_anunciante' ? decNoPainel(s) : S.ehDono && st === 'pendente' && tipo === 'corretor_anunciante' ? '<div class="painel peq faixa-dono">Registro automático: a entrega diária marca o telefone no cadastro de corretores anunciantes do HUB (Captação), onde a diretoria pode liberar.</div>' : S.ehDono && st === 'pendente' && tipo === 'captacao' ? decCapt(id, s) : S.ehDono && st === 'pendente' && ehRetirada(s) && !podeDecidirCad() ? '<div class="painel peq faixa-dono">Retirada do site que ficou esperando: quem decide é o Cleiton, o William ou o Nícollas.</div>' : S.ehDono && st === 'pendente' && tipo === 'novo_imovel' && !podeDecidirCad() ? '<div class="painel peq faixa-dono">Cadastro de imóvel novo: quem decide é o Cleiton, o William ou o Nicollas (aqui ou pela Vivian).</div>' : S.ehDono && st === 'pendente' ? `<div class="painel"><h2>Decisão da diretoria</h2>${tipo === 'novo_imovel' && travaLazer(s) ? `<p class="falta" style="margin:8px 0 0">Aprovar travado: ${esc(travaLazer(s))}. Peça o complemento.</p>` : ''}
     <label class="c" style="margin-top:10px">Mensagem ao corretor (obrigatória para pedir complemento ou recusar)<textarea id="respDec" placeholder="Ex.: insira mais 10 fotos, com a fachada e a área de lazer"></textarea></label>
     ${falta.length ? `<button class="copiar" type="button" data-inserirfalta="${esc(id)}" style="justify-self:start">Inserir na mensagem o que falta (${falta.length})</button>` : ''}
     <div class="linha" style="margin-top:10px"><button class="b p" type="button" data-decidir="${esc(id)}|aprovada"${tipo === 'novo_imovel' && travaAprovar(s) ? ' disabled' : ''}>Aprovar</button><button class="b" type="button" data-decidir="${esc(id)}|complemento">Pedir complemento</button><button class="b" type="button" data-decidir="${esc(id)}|recusada">Recusar</button><span class="erro" id="eDec"></span></div></div>` : '';
@@ -4067,8 +4079,8 @@ function gavetaSol(id) {
   const cancelar = !S.ehDono && st === 'pendente' ? `<button class="b" type="button" data-cancelar="${esc(id)}">Cancelar pedido</button>` : '';
   return `<div class="gaveta larga" role="dialog" aria-modal="true" aria-label="Solicitação">
     <div class="cab"><div><p class="mut peq" style="margin:0">${esc({ novo_imovel: 'Cadastro de imóvel', fotos: 'Fotos novas', alteracao: 'Alteração de imóvel', captacao: 'Pedido de captação', corretor_anunciante: 'Aviso de corretor anunciante' }[tipo] || tipo)} · enviada em ${dt(s.enviado_em || s.criado_em)}</p><h3>${esc(s.ref || 'Imóvel')}</h3><p style="margin:6px 0 0">${pillSit(st)}${S.gestor && s._dono ? ` <span class="peq" style="margin-left:6px">Pedido por <b>${esc(gNome(s._dono))}</b></span>` : ''}</p>${autorLin(s, 'mut peq', 1)}</div><button class="b" type="button" data-fechar>Fechar</button></div>
-    ${dc.resposta ? `<div class="painel peq ${st === 'complemento' ? 'faixa-dono' : ''}"><b>${st === 'complemento' ? 'A diretoria pediu complemento:' : 'Resposta da diretoria:'}</b> ${esc(dc.resposta)}</div>` : ''}
-    ${dc.por_nome && dc.status ? `<p class="peq mut" style="margin:0">Decidido por ${esc(dc.por_nome)}${dc.origem === 'vivian' ? ' pela Vivian' : ''}${dc.em ? ' em ' + esc(dt(dc.em)) : ''}${dc.auto ? ' (pedido da diretoria)' : ''}${dc.saiu_do_site_em ? ' · <b>saiu do site em ' + esc(dt(dc.saiu_do_site_em)) + '</b>' : ''}</p>` : ''}
+    ${dc.resposta ? `<div class="painel peq ${st === 'complemento' ? 'faixa-dono' : ''}"><b>${st === 'complemento' ? 'A diretoria pediu complemento:' : dc.por === 'agenciador' ? 'Resultado:' : 'Resposta da diretoria:'}</b> ${esc(dc.resposta)}</div>` : ''}
+    ${dc.por_nome && dc.status ? `<p class="peq mut" style="margin:0">Decidido por ${esc(dc.por_nome)}${dc.origem === 'vivian' ? ' pela Vivian' : ''}${dc.em ? ' em ' + esc(dt(dc.em)) : ''}${dc.auto ? ' (pedido da diretoria)' : ''}${dc.por === 'agenciador' ? ' (o próprio corretor agenciador)' : ''}${dc.aplicado_em && !dc.saiu_do_site_em ? ' · <b>mudou no site em ' + esc(dt(dc.aplicado_em)) + '</b>' : ''}${dc.saiu_do_site_em ? ' · <b>saiu do site em ' + esc(dt(dc.saiu_do_site_em)) + '</b>' : ''}</p>` : ''}
     ${corpo}${aprova}<div class="linha">${editar}${cancelar}</div></div>`;
 }
 // decisão do pedido de captação pelo dono (05/11/2026): recusar vale na hora; aprovar fica marcado e a entrega das 7h43
@@ -4103,7 +4115,7 @@ async function decidir(id, status) {
     doc.origem = 'painel';
     if (status === 'aprovada') { doc.entrega = 'pendente'; doc.resposta = (resp ? resp + ' · ' : '') + 'Captação aprovada: o proprietário chega em Meus leads, com telefone e roteiro, na entrega das 7h43.'; }
   }
-  const ok = await gravar(() => db.collection('decisoes').doc(id).set(doc), capt && status === 'aprovada' ? 'Aprovado. O lead chega ao corretor na entrega das 7h43.' : status === 'aprovada' ? (ehRetirada(sol0) ? `Aprovado. ${sol0.ref || 'O imóvel'} saiu do site; a página some em 5 a 10 minutos.` : sol0.tipo ? 'Aprovado.' : 'Aprovado. Falta mudar o dado no site: Gestão do site, botão Editar.') : status === 'complemento' ? 'Pedido de complemento enviado ao corretor.' : 'Recusa registrada.');
+  const ok = await gravar(() => db.collection('decisoes').doc(id).set(doc), capt && status === 'aprovada' ? 'Aprovado. O lead chega ao corretor na entrega das 7h43.' : status === 'aprovada' ? (ehRetirada(sol0) ? `Aprovado. ${sol0.ref || 'O imóvel'} saiu do site; a página some em 5 a 10 minutos.` : sol0.tipo ? 'Aprovado.' : podeDecidirCad() && Object.keys(sol0.alteracoes || {}).some((k) => !/^proprietario_/.test(k)) ? 'Aprovado. A mudança entra no site em 5 a 10 minutos.' : 'Aprovado. Falta mudar o dado: Gestão do site, botão Editar.') : status === 'complemento' ? 'Pedido de complemento enviado ao corretor.' : 'Recusa registrada.');
   if (ok) fechar();
 }
 
@@ -4397,9 +4409,9 @@ function htmlPedidoAlt(r) {
   const ks = CAMPOS_VOZ.filter(([k]) => a[k] != null && a[k] !== '').map(([k]) => k);
   const imv = r.alvo === 'imovel' ? S.meus[r.imovel_id] || {} : {};
   const atual = (k) => k === 'situacao' ? (imv.ativo ? 'Ativo' : 'Inativo') : imv[k];
-  const campo = ([k, l, t]) => `<label class="c">${esc(l)}${atual(k) != null && atual(k) !== '' ? ` <span class="mut peq">(hoje ${esc(fmtAlt(k, atual(k)))})</span>` : ''}${t === 'sel' ? `<select id="pa_${k}"><option value="">Não mudar</option>${['Ativo', 'Inativo'].map((o) => `<option ${o === a[k] ? 'selected' : ''}>${o}</option>`).join('')}</select>` : `<input id="pa_${k}" ${VLR_ALT.has(k) ? `${VLR} value="${esc(a[k] != null ? fmtVlr(a[k]) : '')}"` : `type="number" step="any" inputmode="decimal" value="${esc(a[k] ?? '')}"`} placeholder="não mudar">`}</label>`;
-  return `<fieldset class="prop-alt"><legend>Pedir alteração à diretoria${ks.length ? ` · a IA achou ${ks.length} mudança${ks.length > 1 ? 's' : ''}` : ''}</legend>
-    <p class="peq mut" style="margin:0 0 6px">Preencha só o que muda; vazio não pede nada. Vai para aprovação e nada muda no site antes disso.</p>
+  const campo = ([k, l, t]) => `<label class="c">${esc(l)}${atual(k) != null && atual(k) !== '' ? ` <span class="mut peq">(hoje ${esc(fmtAlt(k, atual(k)))})</span>` : ''}${t === 'sel' ? `<select id="pa_${k}"><option value="">Não mudar</option>${['Ativo', 'Inativo'].map((o) => `<option ${o === a[k] ? 'selected' : ''}>${o}</option>`).join('')}</select>${imv.ativo ? `<span class="mut peq">Para tirar do site, o motivo é obrigatório:</span><select id="pa_motivo_ret" aria-label="Motivo da retirada"><option value="">—</option>${MOTIVOS_RET.map((o) => `<option>${o}</option>`).join('')}</select><input id="pa_motivo_det" autocomplete="off" aria-label="Detalhe do motivo" placeholder="Vendido: por quem e por quanto">` : ''}` : `<input id="pa_${k}" ${VLR_ALT.has(k) ? `${VLR} value="${esc(a[k] != null ? fmtVlr(a[k]) : '')}"` : `type="number" step="any" inputmode="decimal" value="${esc(a[k] ?? '')}"`} placeholder="não mudar">`}</label>`;
+  return `<fieldset class="prop-alt"><legend>Alterar o imóvel${ks.length ? ` · a IA achou ${ks.length} mudança${ks.length > 1 ? 's' : ''}` : ''}</legend>
+    <p class="peq mut" style="margin:0 0 6px">Preencha só o que muda; vazio não muda nada. ${TXT_UM_OK}</p>
     ${ks.length ? '<p class="peq" style="margin:0 0 6px">✦ = valor que a IA tirou da conversa: confira cada um. Mudança de valor pede um 2º toque em Salvar.</p>' : ''}<div class="form">${CAMPOS_VOZ.filter(([k]) => ks.includes(k)).map((c) => campo(c).replace('<label class="c">', '<label class="c" data-iapre style="outline:2px solid var(--brass);outline-offset:3px;border-radius:6px">✦ ')).join('')}</div>
     ${ks.length < CAMPOS_VOZ.length ? `<details><summary class="peq">Outros dados</summary><div class="form" style="margin-top:8px">${CAMPOS_VOZ.filter(([k]) => !ks.includes(k)).map(campo).join('')}</div></details>` : ''}</fieldset>`;
 }
@@ -4427,13 +4439,15 @@ async function salvarProposta() {
     if (alt.valor && alt.valor.para > 0 && alt.valor.para < 100) { toast('Valor do imóvel muito baixo. Escreva o valor cheio (1.500.000) ou "1,5 mi".'); return; }   // trocas-usabilidade-f2 (Lucas #12)
     if (!confirmaValores(Object.entries(alt).filter(([k]) => VLR_ALT.has(k)).map(([k, x]) => `${ROT_ALT[k] || k}: ${fmtAlt(k, x.de)} → ${fmtAlt(k, x.para)}`))) return;
     const resumoAlt = Object.entries(alt).map(([k, x]) => `${ROT_ALT[k] || k}: ${fmtAlt(k, x.de)} → ${fmtAlt(k, x.para)}`).join('; ');
+    const errRet = {}, motRet = motivoRetirada(alt, errRet, 'pa'); if (motRet === null) { toast(errRet.textContent); return; }
+    let ped = null;
     if (nAlt) {
-      const ok0 = await gravar(() => db.collection('solicitacoes').doc('s-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref || '', alteracoes: alt, obs: resumo, status: 'pendente', criado_em: agora(), corretor: S.info.slug || '', origem: 'ia' }), 'Pedido de alteração enviado para aprovação.');
-      if (!ok0) return;
+      ped = await pedirAlteracao({ imovel_id: id, ref: m.ref || '', alteracoes: alt, obs: [motRet, resumo].filter(Boolean).join(' '), motivo_retirada: motRet || null, status: 'pendente', criado_em: agora(), corretor: S.info.slug || '', origem: 'ia' });
+      if (!ped) return;
     }
-    const texto = [resumo, nAlt ? 'Pedido de alteração enviado à diretoria (' + resumoAlt + ').' : ''].filter(Boolean).join(' ');
-    const ok = await gravar(() => db.collection('eventos_agenciamento').doc('e-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref || '', tipo: TIPOS_AGENC.includes(tipo) ? tipo : 'Conversa com o proprietário', texto, em: reg.em, corretor: S.info.slug || '', origem: 'ia' }), nAlt ? 'Registrado no histórico e alteração enviada para aprovação (veja em Solicitações).' : 'Atualização do agenciamento registrada.');
-    if (nAlt && !ok) toast('Pedido enviado à diretoria, mas o histórico não foi gravado: registre a atualização de novo.');
+    const texto = [resumo, ped ? ped.hist + ' (' + resumoAlt + ').' : ''].filter(Boolean).join(' ');
+    const ok = await gravar(() => db.collection('eventos_agenciamento').doc('e-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref || '', tipo: TIPOS_AGENC.includes(tipo) ? tipo : 'Conversa com o proprietário', texto, em: reg.em, corretor: S.info.slug || '', origem: 'ia' }), ped ? ped.msg : 'Atualização do agenciamento registrada.');
+    if (ped && !ok) toast((ped.feito ? 'A alteração foi feita' : 'Pedido enviado à diretoria') + ', mas o histórico não foi gravado: registre a atualização de novo.');
     if (ok || nAlt) fechar(); return;
   }
   const base = tp === 'lead' ? (S.leads[id] || {}) : {};
@@ -5134,7 +5148,7 @@ function redesenharGaveta() { const g = document.querySelector('.gaveta'), y = g
 // ---------- Escritas ----------
 async function gravar(fn, okMsg) {
   if (S.gestor) { toast(SO_LEITURA); return false; }
-  try { await fn(); toast(okMsg); return true; }
+  try { await fn(); if (okMsg) toast(okMsg); return true; }
   catch (e) {
     const c = e && e.code;
     if (c === 'invalid_argument' && !S.semPermissao) { S.semPermissao = true; toast('Você não tem permissão para gravar aqui. Fale com a diretoria.'); }
@@ -5282,8 +5296,8 @@ async function enviarAlteracao(form) {
   const obs = val('a_obs');
   if (!Object.keys(alt).length && !obs) { err.textContent = 'Nada mudou. Altere algum campo ou escreva uma observação.'; return; }
   const motRet = motivoRetirada(alt, err); if (motRet === null) return;
-  const ok = await gravar(() => db.collection('solicitacoes').doc('s-' + Date.now().toString(36)).set({ imovel_id: id, ref: m.ref, alteracoes: alt, obs: [motRet, obs].filter(Boolean).join(' '), motivo_retirada: motRet || null, status: 'pendente', criado_em: agora(), corretor: S.info.slug || '' }), 'Enviado para aprovação.');
-  if (ok) { fechar(); S.aba = 'solicitacoes'; try { sessionStorage.setItem('painel.aba', S.aba); } catch (e) {} render(); }
+  const ped = await pedirAlteracao({ imovel_id: id, ref: m.ref, alteracoes: alt, obs: [motRet, obs].filter(Boolean).join(' '), motivo_retirada: motRet || null, status: 'pendente', criado_em: agora(), corretor: S.info.slug || '' });
+  if (ped) { toast(ped.msg); fechar(); S.aba = 'solicitacoes'; try { sessionStorage.setItem('painel.aba', S.aba); } catch (e) {} render(); }
 }
 
 // ---------- Eventos ----------
